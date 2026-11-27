@@ -1,0 +1,25 @@
+# Binaries
+bin/
+dist/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test and coverage
+*.out
+*.test
+coverage.txt
+
+# Secrets and environment files
+.env
+.env.*
+!.env.example
+.apipulse.yaml
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
