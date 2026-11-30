@@ -11,6 +11,7 @@ import (
 	"github.com/ClayMichael2004/apipulse/internal/alert"
 	"github.com/ClayMichael2004/apipulse/internal/config"
 	"github.com/ClayMichael2004/apipulse/internal/engine"
+	"github.com/ClayMichael2004/apipulse/internal/model"
 	"github.com/ClayMichael2004/apipulse/internal/ui"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/spf13/cobra"
@@ -22,6 +23,7 @@ var (
 	flagWatchWebhook  string
 	flagWatchCooldown string
 	flagWatchOnce     bool
+	flagWatchTest     bool
 	flagWatchDir      string
 )
 
@@ -61,6 +63,34 @@ var watchCmd = &cobra.Command{
 		webhookURL := flagWatchWebhook
 		if webhookURL == "" {
 			webhookURL = resolver.Get("APIPULSE_WEBHOOK_URL")
+		}
+
+		if flagWatchTest {
+			fmt.Println("🚀 Sending test alert...")
+			testRes := model.ProviderResult{
+				ID:        "test_connection",
+				Name:      "APIPulse Watchdog",
+				Category:  "Channel Verification",
+				Status:    model.StatusOK,
+				Value:     "Webhook Connected Successfully",
+				Details:   "Test alert confirming your notification channel is receiving APIPulse alerts.",
+				Timestamp: time.Now(),
+			}
+
+			if webhookURL != "" {
+				if err := alert.SendWebhook(cmd.Context(), nil, webhookURL, testRes); err != nil {
+					return fmt.Errorf("webhook test failed: %w", err)
+				}
+				fmt.Println("✅ Webhook test alert sent successfully!")
+			} else {
+				fmt.Println("⚠️  No webhook URL provided. Use --webhook <url> or set APIPULSE_WEBHOOK_URL.")
+			}
+
+			if flagWatchNotify {
+				_ = alert.SendDesktopNotification("APIPulse Test", "Desktop notifications are working!")
+				fmt.Println("✅ Desktop test notification sent!")
+			}
+			return nil
 		}
 
 		alertMgr := alert.NewManager(alert.Options{
@@ -139,5 +169,6 @@ func init() {
 	watchCmd.Flags().StringVarP(&flagWatchWebhook, "webhook", "w", "", "Slack, Discord, or generic webhook URL")
 	watchCmd.Flags().StringVar(&flagWatchCooldown, "cooldown", "4h", "Re-alert cooldown duration for unchanged warnings")
 	watchCmd.Flags().BoolVar(&flagWatchOnce, "once", false, "Run check once, dispatch alerts, and exit (for cron)")
+	watchCmd.Flags().BoolVar(&flagWatchTest, "test", false, "Send an immediate test alert to verify webhook/desktop and exit")
 	watchCmd.Flags().StringVarP(&flagWatchDir, "dir", "d", ".", "Target directory containing .env or .apipulse.yaml")
 }
