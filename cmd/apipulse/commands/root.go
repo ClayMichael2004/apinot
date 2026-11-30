@@ -1,0 +1,40 @@
+package commands
+
+import (
+	"fmt"
+
+	"github.com/spf13/cobra"
+)
+
+var (
+	appVersion = "0.1.0-dev"
+	rootCmd    = &cobra.Command{
+		Use:   "apipulse",
+		Short: "⚡ APIPulse: Unified API Quota Monitor & Plain-English Error Translator",
+		Long: `APIPulse is a local-first developer watchdog that checks live API balances,
+health probes, and translates cryptic provider errors (Africa's Talking, Mobile Sasa,
+Paystack, Twilio, M-Pesa Daraja, Wasiliana, and OpenAI).`,
+	}
+)
+
+// Execute runs the Cobra CLI.
+func Execute(version string) error {
+	appVersion = version
+	return rootCmd.Execute()
+}
+
+func init() {
+	rootCmd.Version = appVersion
+	rootCmd.AddCommand(checkCmd)
+	rootCmd.AddCommand(explainCmd)
+	rootCmd.AddCommand(initCmd)
+	rootCmd.AddCommand(versionCmd)
+}
+
+var versionCmd = &cobra.Command{
+	Use:   "version",
+	Short: "Print APIPulse CLI version",
+	Run: func(cmd *cobra.Command, args []string) {
+		fmt.Printf("APIPulse CLI v%s\n", appVersion)
+	},
+}

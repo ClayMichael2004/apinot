@@ -1,0 +1,118 @@
+package mobilesasa
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/ClayMichael2004/apipulse/internal/config"
+	"github.com/ClayMichael2004/apipulse/internal/model"
+	"github.com/ClayMichael2004/apipulse/internal/providers"
+)
+
+func init() {
+	providers.Register(&MobileSasaProvider{})
+}
+
+type MobileSasaProvider struct{}
+
+func (p *MobileSasaProvider) ID() string             { return "mobilesasa" }
+func (p *MobileSasaProvider) Name() string           { return "Mobile Sasa" }
+func (p *MobileSasaProvider) Category() string       { return "SMS & Wallet" }
+func (p *MobileSasaProvider) Mode() model.ProviderMode { return model.ModeBalance }
+
+func (p *MobileSasaProvider) Detect(r *config.SecretResolver) bool {
+	token, _ := r.ResolveFirst("MOBILESASA_TOKEN", "MOBILESASA_API_KEY", "MBS_TOKEN", "MBS_API_KEY")
+	return token != ""
+}
+
+type mbsResponse struct {
+	Success bool `json:"success"`
+	Data    struct {
+		SMSBalance    int     `json:"sms_balance"`
+		WalletBalance float64 `json:"wallet_balance"`
+	} `json:"data"`
+	Message string `json:"message,omitempty"`
+}
+
+func (p *MobileSasaProvider) Check(cc *providers.CheckContext) (*model.ProviderResult, error) {
+	start := time.Now()
+	res := &model.ProviderResult{
+		ID:        p.ID(),
+		Name:      p.Name(),
+		Category:  p.Category(),
+		Mode:      p.Mode(),
+		Timestamp: start,
+	}
+
+	token, _ := cc.Resolver.ResolveFirst("MOBILESASA_TOKEN", "MOBILESASA_API_KEY", "MBS_TOKEN", "MBS_API_KEY")
+	if token == "" {
+		res.Status = model.StatusCritical
+		res.Error = "Missing Mobile Sasa token"
+		return res, nil
+	}
+
+	reqURL := "https://api.mobilesasa.com/api/v1/units/balance"
+	req, err := http.NewRequestWithContext(cc.Ctx, http.MethodGet, reqURL, nil)
+	if err != nil {
+		res.Status = model.StatusCritical
+		res.Error = err.Error()
+		res.Latency = time.Since(start)
+		return res, nil
+	}
+
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("User-Agent", "APIPulse-CLI/0.1.0")
+
+	resp, err := cc.Client.Do(req)
+	res.Latency = time.Since(start)
+	if err != nil {
+		res.Status = model.StatusCritical
+		res.Error = fmt.Sprintf("Network error: %v", err)
+		return res, nil
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 64*1024))
+	if err != nil {
+		res.Status = model.StatusCritical
+		res.Error = "Failed to read response body"
+		return res, nil
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		res.Status = model.StatusCritical
+		res.Error = fmt.Sprintf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		return res, nil
+	}
+
+	var data mbsResponse
+	if err := json.Unmarshal(body, &data); err != nil {
+		res.Status = model.StatusCritical
+		res.Error = "Invalid JSON response from Mobile Sasa"
+		return res, nil
+	}
+
+	res.Value = fmt.Sprintf("%d units / KES %.2f", data.Data.SMSBalance, data.Data.WalletBalance)
+
+	minUnits := cc.Config.MinUnits
+	if minUnits <= 0 {
+		minUnits = 300
+	}
+
+	if data.Data.SMSBalance <= 0 && data.Data.WalletBalance <= 0 {
+		res.Status = model.StatusCritical
+		res.Details = "Both SMS units and wallet balance are empty"
+	} else if data.Data.SMSBalance < minUnits {
+		res.Status = model.StatusWarn
+		res.Details = fmt.Sprintf("SMS units below warning threshold of %d", minUnits)
+	} else {
+		res.Status = model.StatusOK
+	}
+
+	return res, nil
+}

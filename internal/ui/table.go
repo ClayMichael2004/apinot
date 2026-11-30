@@ -1,0 +1,144 @@
+package ui
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
+
+	"github.com/ClayMichael2004/apipulse/internal/engine"
+	"github.com/ClayMichael2004/apipulse/internal/model"
+	"github.com/ClayMichael2004/apipulse/internal/translator"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/mattn/go-isatty"
+)
+
+var (
+	// Colors
+	green  = lipgloss.Color("#10B981")
+	yellow = lipgloss.Color("#F59E0B")
+	red    = lipgloss.Color("#EF4444")
+	gray   = lipgloss.Color("#6B7280")
+	blue   = lipgloss.Color("#3B82F6")
+
+	// Styles
+	titleStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#FFFFFF")).Background(lipgloss.Color("#2563EB")).Padding(0, 1)
+	cardStyle  = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(blue).Padding(1, 2)
+	okStyle    = lipgloss.NewStyle().Foreground(green).Bold(true)
+	warnStyle  = lipgloss.NewStyle().Foreground(yellow).Bold(true)
+	critStyle  = lipgloss.NewStyle().Foreground(red).Bold(true)
+	metaStyle  = lipgloss.NewStyle().Foreground(gray)
+)
+
+// RenderTable renders results in a formatted terminal table or falls back to plain text.
+func RenderTable(res *engine.EngineResult) {
+	isTerminal := isatty.IsTerminal(os.Stdout.Fd()) || isatty.IsCygwinTerminal(os.Stdout.Fd())
+
+	if len(res.Results) == 0 {
+		fmt.Println("No active provider credentials detected in .env or environment.")
+		fmt.Println("Run `apipulse init` to set up your configuration, or add keys to .env.")
+		return
+	}
+
+	if !isTerminal {
+		renderPlain(res)
+		return
+	}
+
+	renderStyled(res)
+}
+
+func renderStyled(res *engine.EngineResult) {
+	fmt.Println()
+	fmt.Printf("⚡ APIPulse API Health & Quota Monitor (completed in %v)\n\n", res.Duration.Round(100*1000))
+
+	// Header
+	header := fmt.Sprintf("%-18s  %-18s  %-34s  %-10s  %-8s", "PROVIDER", "CATEGORY", "STATUS / BALANCE", "HEALTH", "LATENCY")
+	fmt.Println(lipgloss.NewStyle().Bold(true).Foreground(gray).Render(header))
+	fmt.Println(lipgloss.NewStyle().Foreground(gray).Render(strings.Repeat("─", 94)))
+
+	for _, r := range res.Results {
+		name := fmt.Sprintf("%-18s", truncate(r.Name, 18))
+		cat := fmt.Sprintf("%-18s", truncate(r.Category, 18))
+		val := fmt.Sprintf("%-34s", truncate(r.Value, 34))
+		lat := fmt.Sprintf("%-8s", r.Latency.Round(100*1000).String())
+
+		var healthBadge string
+		switch r.Status {
+		case model.StatusOK:
+			healthBadge = okStyle.Render("🟢 OK     ")
+		case model.StatusWarn:
+			healthBadge = warnStyle.Render("🟡 WARN   ")
+		case model.StatusCritical:
+			healthBadge = critStyle.Render("🔴 FAIL   ")
+		default:
+			healthBadge = metaStyle.Render("⚪ UNKNOWN")
+		}
+
+		fmt.Printf("%s  %s  %s  %s  %s\n", name, cat, val, healthBadge, metaStyle.Render(lat))
+		if r.Details != "" && r.Status != model.StatusOK {
+			fmt.Printf("  └─ %s\n", metaStyle.Render(r.Details))
+		}
+		if r.Error != "" {
+			fmt.Printf("  └─ %s\n", critStyle.Render(r.Error))
+		}
+	}
+
+	fmt.Println(lipgloss.NewStyle().Foreground(gray).Render(strings.Repeat("─", 94)))
+
+	summary := fmt.Sprintf("Total: %d | OK: %d | Warnings: %d | Critical: %d", res.Total, res.OKCount, res.WarnCount, res.CritCount)
+	if res.CritCount > 0 {
+		fmt.Println(critStyle.Render(summary))
+	} else if res.WarnCount > 0 {
+		fmt.Println(warnStyle.Render(summary))
+	} else {
+		fmt.Println(okStyle.Render(summary))
+	}
+	fmt.Println()
+}
+
+func renderPlain(res *engine.EngineResult) {
+	fmt.Printf("APIPulse Check (%d providers in %v)\n", res.Total, res.Duration)
+	for _, r := range res.Results {
+		fmt.Printf("[%s] %s (%s): %s (%v)\n", r.Status, r.Name, r.Category, r.Value, r.Latency)
+		if r.Error != "" {
+			fmt.Printf("  Error: %s\n", r.Error)
+		}
+	}
+}
+
+// RenderJSON outputs the full result as formatted JSON.
+func RenderJSON(res *engine.EngineResult) error {
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	return enc.Encode(res)
+}
+
+// RenderExplanation renders a clean diagnostic card for `apipulse explain`.
+func RenderExplanation(rule *translator.Rule, rawInput string) {
+	header := titleStyle.Render(fmt.Sprintf(" 🔍 %s ", rule.Provider))
+	title := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#F3F4F6")).Render(rule.Title)
+
+	causeHeader := lipgloss.NewStyle().Bold(true).Foreground(yellow).Render("💡 What Happened:")
+	actionHeader := lipgloss.NewStyle().Bold(true).Foreground(green).Render("🛠️ How to Fix:")
+
+	content := fmt.Sprintf("%s\n\n%s\n%s\n\n%s\n%s",
+		title,
+		causeHeader,
+		rule.Explanation,
+		actionHeader,
+		rule.Action,
+	)
+
+	fmt.Println()
+	fmt.Println(header)
+	fmt.Println(cardStyle.Render(content))
+	fmt.Println()
+}
+
+func truncate(str string, length int) string {
+	if len(str) <= length {
+		return str
+	}
+	return str[:length-3] + "..."
+}
