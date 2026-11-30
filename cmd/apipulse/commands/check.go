@@ -71,6 +71,6 @@ func init() {
 	checkCmd.Flags().BoolVarP(&flagJSON, "json", "j", false, "Output results as JSON")
 	checkCmd.Flags().BoolVarP(&flagStrict, "strict", "s", false, "Exit with non-zero code if any API fails or is low")
 	checkCmd.Flags().BoolVarP(&flagAll, "all", "a", false, "Check all providers even if credentials are not in .env")
-	checkCmd.Flags().IntVarP(&flagTimeout, "timeout", "t", 2000, "Global timeout in milliseconds")
+	checkCmd.Flags().IntVarP(&flagTimeout, "timeout", "t", 6000, "Global timeout in milliseconds")
 	checkCmd.Flags().StringVarP(&flagDir, "dir", "d", ".", "Directory to search for .env or .apipulse.yaml")
 }

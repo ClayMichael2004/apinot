@@ -45,25 +45,25 @@ type Engine struct {
 
 // NewEngine creates an engine instance.
 func NewEngine(cfg *config.Config, resolver *config.SecretResolver) *Engine {
-	// Custom HTTP client configured against hanging connections and TLS downgrade
+	// Custom HTTP client configured against hanging connections and realistic WAN latency
 	transport := &http.Transport{
 		Proxy: http.ProxyFromEnvironment,
 		DialContext: (&net.Dialer{
-			Timeout:   1200 * time.Millisecond,
+			Timeout:   4000 * time.Millisecond,
 			KeepAlive: 30 * time.Second,
 		}).DialContext,
 		TLSClientConfig: &tls.Config{
 			MinVersion: tls.VersionTLS12,
 		},
-		TLSHandshakeTimeout:   1000 * time.Millisecond,
-		ResponseHeaderTimeout: 1200 * time.Millisecond,
+		TLSHandshakeTimeout:   3500 * time.Millisecond,
+		ResponseHeaderTimeout: 5000 * time.Millisecond,
 		MaxIdleConns:          20,
-		IdleConnTimeout:       10 * time.Second,
+		IdleConnTimeout:       15 * time.Second,
 	}
 
 	client := &http.Client{
 		Transport: transport,
-		Timeout:   1500 * time.Millisecond,
+		Timeout:   6000 * time.Millisecond,
 	}
 
 	return &Engine{
@@ -79,7 +79,7 @@ func (e *Engine) Run(parentCtx context.Context, opts CheckOptions) (*EngineResul
 
 	timeout := opts.Timeout
 	if timeout <= 0 {
-		timeout = 2000 * time.Millisecond
+		timeout = 6000 * time.Millisecond
 	}
 
 	ctx, cancel := context.WithTimeout(parentCtx, timeout)
