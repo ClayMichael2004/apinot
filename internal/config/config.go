@@ -109,6 +109,8 @@ func DefaultConfig() *Config {
 			"paystack":        {Enabled: true, MinBalanceKES: 5000.0},
 			"twilio":          {Enabled: true, MinBalanceUSD: 5.0},
 			"brevo":           {Enabled: true, MinCredits: 500},
+			"flutterwave":     {Enabled: true, MinBalanceKES: 5000.0},
+			"termii":          {Enabled: true, MinBalanceKES: 1000.0},
 			"wasiliana":       {Enabled: true},
 			"daraja":          {Enabled: true, Environment: "sandbox"},
 			"openai":          {Enabled: true},
