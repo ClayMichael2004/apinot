@@ -30,6 +30,7 @@ func init() {
 	rootCmd.AddCommand(explainCmd)
 	rootCmd.AddCommand(initCmd)
 	rootCmd.AddCommand(configCmd)
+	rootCmd.AddCommand(uiCmd)
 	rootCmd.AddCommand(versionCmd)
 }
 
