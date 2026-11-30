@@ -61,10 +61,10 @@ var watchCmd = &cobra.Command{
 		resolver := config.NewSecretResolver(dir)
 		eng := engine.NewEngine(cfg, resolver)
 
-		webhookURL, webhookSource := config.ResolveWebhook(flagWatchWebhook, cfg, resolver)
+		resolvedWebhooks := config.ResolveWebhooks(flagWatchWebhook, cfg, resolver)
 
 		if flagWatchSave && flagWatchWebhook != "" {
-			if err := config.SaveGlobalWebhook(flagWatchWebhook); err != nil {
+			if err := config.SaveGlobalWebhook("", flagWatchWebhook); err != nil {
 				fmt.Printf("⚠️  Failed to save global webhook: %v\n", err)
 			} else {
 				fmt.Println("💾 Webhook saved globally to ~/.config/apipulse/config.yaml!")
@@ -83,13 +83,16 @@ var watchCmd = &cobra.Command{
 				Timestamp: time.Now(),
 			}
 
-			if webhookURL != "" {
-				if err := alert.SendWebhook(cmd.Context(), nil, webhookURL, testRes); err != nil {
-					return fmt.Errorf("webhook test failed: %w", err)
+			if len(resolvedWebhooks) > 0 {
+				for _, rw := range resolvedWebhooks {
+					if err := alert.SendWebhook(cmd.Context(), nil, rw.URL, testRes); err != nil {
+						fmt.Printf("❌ Failed to send to %s (%s): %v\n", rw.Name, config.Redact(rw.URL), err)
+					} else {
+						fmt.Printf("✅ Test alert sent to %s [%s] successfully!\n", rw.Name, config.Redact(rw.URL))
+					}
 				}
-				fmt.Println("✅ Webhook test alert sent successfully!")
 			} else {
-				fmt.Println("⚠️  No webhook URL provided. Use --webhook <url> or set APIPULSE_WEBHOOK_URL.")
+				fmt.Println("⚠️  No webhook URL provided. Use --webhook <url>, `apipulse config set webhook <url>`, or set APIPULSE_WEBHOOK_URL.")
 			}
 
 			if flagWatchNotify {
@@ -99,9 +102,17 @@ var watchCmd = &cobra.Command{
 			return nil
 		}
 
+		var destinations []alert.WebhookDestination
+		for _, rw := range resolvedWebhooks {
+			destinations = append(destinations, alert.WebhookDestination{
+				Name: rw.Name,
+				URL:  rw.URL,
+			})
+		}
+
 		alertMgr := alert.NewManager(alert.Options{
 			EnableDesktop: flagWatchNotify,
-			WebhookURL:    webhookURL,
+			Webhooks:      destinations,
 			Cooldown:      cooldown,
 		})
 
@@ -115,10 +126,13 @@ var watchCmd = &cobra.Command{
 		fmt.Println(bannerStyle.Render("⚡ APIPulse Background Watchdog Started"))
 		fmt.Printf("   Interval: %s | Cooldown: %s\n", interval, cooldown)
 		fmt.Printf("   Desktop Notifications: %v\n", flagWatchNotify)
-		if webhookURL != "" {
-			fmt.Printf("   Webhook Alerts: %s (from %s)\n", config.Redact(webhookURL), webhookSource)
+		if len(resolvedWebhooks) > 0 {
+			fmt.Println("   Active Webhooks:")
+			for _, rw := range resolvedWebhooks {
+				fmt.Printf("     • %-10s : %s (%s)\n", rw.Name, config.Redact(rw.URL), rw.Source)
+			}
 		} else {
-			fmt.Println(metaStyle.Render("   Webhook Alerts: (disabled - set --webhook or APIPULSE_WEBHOOK_URL)"))
+			fmt.Println(metaStyle.Render("   Webhook Alerts: (disabled - set --webhook or `apipulse config set webhook <url>`)"))
 		}
 		fmt.Println(metaStyle.Render("   Press Ctrl+C to stop."))
 		fmt.Println()

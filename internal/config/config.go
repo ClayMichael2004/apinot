@@ -23,9 +23,10 @@ type ProviderConfig struct {
 
 // WebhookConfig defines webhook URL and triggers.
 type WebhookConfig struct {
-	URL        string `yaml:"url,omitempty"`
-	OnWarning  bool   `yaml:"on_warning,omitempty"`
-	OnCritical bool   `yaml:"on_critical,omitempty"`
+	URL        string            `yaml:"url,omitempty"`  // Single webhook support
+	URLs       map[string]string `yaml:"urls,omitempty"` // Named multiple webhooks (e.g. "discord", "slack")
+	OnWarning  bool              `yaml:"on_warning,omitempty"`
+	OnCritical bool              `yaml:"on_critical,omitempty"`
 }
 
 // AlertConfig defines alerting settings.
@@ -144,8 +145,16 @@ func LoadGlobalConfig() (*Config, error) {
 	return &cfg, nil
 }
 
-// SaveGlobalWebhook writes the webhook URL to ~/.config/apipulse/config.yaml
-func SaveGlobalWebhook(webhookURL string) error {
+// ResolvedWebhook represents a destination webhook with its identifier and origin.
+type ResolvedWebhook struct {
+	Name   string `json:"name"`
+	URL    string `json:"url"`
+	Source string `json:"source"`
+}
+
+// SaveGlobalWebhook writes a webhook URL to ~/.config/apipulse/config.yaml.
+// If name is empty, it defaults to "default".
+func SaveGlobalWebhook(name, webhookURL string) error {
 	path := GetGlobalConfigPath()
 	if path == "" {
 		return fmt.Errorf("unable to determine user home directory")
@@ -160,7 +169,25 @@ func SaveGlobalWebhook(webhookURL string) error {
 	if cfg == nil {
 		cfg = DefaultConfig()
 	}
-	cfg.Alerts.Webhook.URL = strings.TrimSpace(webhookURL)
+
+	cleanURL := strings.TrimSpace(webhookURL)
+	cleanName := strings.ToLower(strings.TrimSpace(name))
+	if cleanName == "" {
+		// Infer name if possible
+		if strings.Contains(cleanURL, "discord.com") {
+			cleanName = "discord"
+		} else if strings.Contains(cleanURL, "slack.com") {
+			cleanName = "slack"
+		} else {
+			cleanName = "default"
+		}
+	}
+
+	if cfg.Alerts.Webhook.URLs == nil {
+		cfg.Alerts.Webhook.URLs = make(map[string]string)
+	}
+	cfg.Alerts.Webhook.URLs[cleanName] = cleanURL
+	cfg.Alerts.Webhook.URL = cleanURL // Keep legacy field populated
 	cfg.Alerts.Webhook.OnWarning = true
 	cfg.Alerts.Webhook.OnCritical = true
 
@@ -174,27 +201,123 @@ func SaveGlobalWebhook(webhookURL string) error {
 	return os.WriteFile(path, full, 0644)
 }
 
-// ResolveWebhook checks CLI flag, local .env, local .apipulse.yaml, and global config.
-func ResolveWebhook(flagVal string, localCfg *Config, resolver *SecretResolver) (string, string) {
-	if clean := strings.TrimSpace(flagVal); clean != "" {
-		return clean, "CLI flag (--webhook)"
+// DeleteGlobalWebhook removes a specific named webhook from global config.
+func DeleteGlobalWebhook(name string) (bool, error) {
+	path := GetGlobalConfigPath()
+	if path == "" {
+		return false, fmt.Errorf("unable to determine user home directory")
 	}
 
-	if envVal := resolver.Get("APIPULSE_WEBHOOK_URL"); envVal != "" {
-		return envVal, ".env (APIPULSE_WEBHOOK_URL)"
+	cfg, err := LoadGlobalConfig()
+	if err != nil || cfg == nil {
+		return false, err
 	}
 
-	if localCfg != nil && strings.TrimSpace(localCfg.Alerts.Webhook.URL) != "" {
-		return strings.TrimSpace(localCfg.Alerts.Webhook.URL), "local .apipulse.yaml"
-	}
+	cleanName := strings.ToLower(strings.TrimSpace(name))
+	deleted := false
 
-	if globalCfg, _ := LoadGlobalConfig(); globalCfg != nil {
-		if strings.TrimSpace(globalCfg.Alerts.Webhook.URL) != "" {
-			return strings.TrimSpace(globalCfg.Alerts.Webhook.URL), "global config (~/.config/apipulse/config.yaml)"
+	if cfg.Alerts.Webhook.URLs != nil {
+		if _, exists := cfg.Alerts.Webhook.URLs[cleanName]; exists {
+			delete(cfg.Alerts.Webhook.URLs, cleanName)
+			deleted = true
 		}
 	}
 
-	return "", "none"
+	if cleanName == "default" || cfg.Alerts.Webhook.URL != "" {
+		if cleanName == "default" || (len(cfg.Alerts.Webhook.URLs) == 0) {
+			cfg.Alerts.Webhook.URL = ""
+			deleted = true
+		}
+	}
+
+	if !deleted {
+		return false, nil
+	}
+
+	data, err := yaml.Marshal(cfg)
+	if err != nil {
+		return false, err
+	}
+
+	header := "# APIPulse Global Configuration\n# Saved automatically by APIPulse\n\n"
+	full := append([]byte(header), data...)
+	return true, os.WriteFile(path, full, 0644)
+}
+
+// ClearGlobalWebhooks removes all configured webhooks.
+func ClearGlobalWebhooks() error {
+	path := GetGlobalConfigPath()
+	if path == "" {
+		return fmt.Errorf("unable to determine user home directory")
+	}
+
+	cfg, err := LoadGlobalConfig()
+	if err != nil || cfg == nil {
+		return nil
+	}
+
+	cfg.Alerts.Webhook.URL = ""
+	cfg.Alerts.Webhook.URLs = make(map[string]string)
+
+	data, err := yaml.Marshal(cfg)
+	if err != nil {
+		return err
+	}
+
+	header := "# APIPulse Global Configuration\n# Saved automatically by APIPulse\n\n"
+	full := append([]byte(header), data...)
+	return os.WriteFile(path, full, 0644)
+}
+
+// ResolveWebhooks returns all active webhooks across CLI flags, local env, and global config.
+func ResolveWebhooks(flagVal string, localCfg *Config, resolver *SecretResolver) []ResolvedWebhook {
+	seenURLs := make(map[string]bool)
+	var result []ResolvedWebhook
+
+	add := func(name, url, source string) {
+		clean := strings.TrimSpace(url)
+		if clean == "" || seenURLs[clean] {
+			return
+		}
+		seenURLs[clean] = true
+		result = append(result, ResolvedWebhook{
+			Name:   name,
+			URL:    clean,
+			Source: source,
+		})
+	}
+
+	// 1. CLI flag
+	if clean := strings.TrimSpace(flagVal); clean != "" {
+		add("cli", clean, "CLI flag (--webhook)")
+	}
+
+	// 2. Local .env
+	if envVal := resolver.Get("APIPULSE_WEBHOOK_URL"); envVal != "" {
+		add("env", envVal, ".env (APIPULSE_WEBHOOK_URL)")
+	}
+
+	// 3. Local .apipulse.yaml
+	if localCfg != nil {
+		if localCfg.Alerts.Webhook.URL != "" {
+			add("local", localCfg.Alerts.Webhook.URL, "local .apipulse.yaml")
+		}
+		for k, v := range localCfg.Alerts.Webhook.URLs {
+			add(k, v, "local .apipulse.yaml")
+		}
+	}
+
+	// 4. Global config (~/.config/apipulse/config.yaml)
+	if globalCfg, _ := LoadGlobalConfig(); globalCfg != nil {
+		for k, v := range globalCfg.Alerts.Webhook.URLs {
+			add(k, v, "global config")
+		}
+		if globalCfg.Alerts.Webhook.URL != "" {
+			add("global", globalCfg.Alerts.Webhook.URL, "global config")
+		}
+	}
+
+	return result
 }
 
 // Redact safely masks a secret string so it can be logged without risk of leakage.

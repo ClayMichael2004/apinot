@@ -10,10 +10,17 @@ import (
 	"github.com/ClayMichael2004/apipulse/internal/model"
 )
 
+// WebhookDestination represents a named target URL.
+type WebhookDestination struct {
+	Name string
+	URL  string
+}
+
 // Options configures the AlertManager.
 type Options struct {
 	EnableDesktop bool
-	WebhookURL    string
+	WebhookURL    string               // Single webhook support
+	Webhooks      []WebhookDestination // Multiple webhooks support
 	Cooldown      time.Duration
 }
 
@@ -96,10 +103,21 @@ func (m *Manager) Process(ctx context.Context, results []model.ProviderResult) [
 			}
 		}
 
-		// 2. Dispatch Webhook
-		if m.opts.WebhookURL != "" {
-			if err := SendWebhook(ctx, m.client, m.opts.WebhookURL, r); err != nil {
-				errors = append(errors, fmt.Errorf("webhook failed for %s: %w", r.ID, err))
+		// 2. Dispatch Webhooks
+		var targets []string
+		if len(m.opts.Webhooks) > 0 {
+			for _, w := range m.opts.Webhooks {
+				if w.URL != "" {
+					targets = append(targets, w.URL)
+				}
+			}
+		} else if m.opts.WebhookURL != "" {
+			targets = append(targets, m.opts.WebhookURL)
+		}
+
+		for _, targetURL := range targets {
+			if err := SendWebhook(ctx, m.client, targetURL, r); err != nil {
+				errors = append(errors, fmt.Errorf("webhook failed for %s (%s): %w", r.ID, targetURL, err))
 			}
 		}
 	}
