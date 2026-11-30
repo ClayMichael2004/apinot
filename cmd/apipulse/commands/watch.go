@@ -24,6 +24,7 @@ var (
 	flagWatchCooldown string
 	flagWatchOnce     bool
 	flagWatchTest     bool
+	flagWatchSave     bool
 	flagWatchDir      string
 )
 
@@ -60,9 +61,14 @@ var watchCmd = &cobra.Command{
 		resolver := config.NewSecretResolver(dir)
 		eng := engine.NewEngine(cfg, resolver)
 
-		webhookURL := flagWatchWebhook
-		if webhookURL == "" {
-			webhookURL = resolver.Get("APIPULSE_WEBHOOK_URL")
+		webhookURL, webhookSource := config.ResolveWebhook(flagWatchWebhook, cfg, resolver)
+
+		if flagWatchSave && flagWatchWebhook != "" {
+			if err := config.SaveGlobalWebhook(flagWatchWebhook); err != nil {
+				fmt.Printf("⚠️  Failed to save global webhook: %v\n", err)
+			} else {
+				fmt.Println("💾 Webhook saved globally to ~/.config/apipulse/config.yaml!")
+			}
 		}
 
 		if flagWatchTest {
@@ -110,7 +116,7 @@ var watchCmd = &cobra.Command{
 		fmt.Printf("   Interval: %s | Cooldown: %s\n", interval, cooldown)
 		fmt.Printf("   Desktop Notifications: %v\n", flagWatchNotify)
 		if webhookURL != "" {
-			fmt.Printf("   Webhook Alerts: %s\n", config.Redact(webhookURL))
+			fmt.Printf("   Webhook Alerts: %s (from %s)\n", config.Redact(webhookURL), webhookSource)
 		} else {
 			fmt.Println(metaStyle.Render("   Webhook Alerts: (disabled - set --webhook or APIPULSE_WEBHOOK_URL)"))
 		}
@@ -170,5 +176,6 @@ func init() {
 	watchCmd.Flags().StringVar(&flagWatchCooldown, "cooldown", "4h", "Re-alert cooldown duration for unchanged warnings")
 	watchCmd.Flags().BoolVar(&flagWatchOnce, "once", false, "Run check once, dispatch alerts, and exit (for cron)")
 	watchCmd.Flags().BoolVar(&flagWatchTest, "test", false, "Send an immediate test alert to verify webhook/desktop and exit")
+	watchCmd.Flags().BoolVarP(&flagWatchSave, "save", "s", false, "Save webhook URL globally to ~/.config/apipulse/config.yaml")
 	watchCmd.Flags().StringVarP(&flagWatchDir, "dir", "d", ".", "Target directory containing .env or .apipulse.yaml")
 }

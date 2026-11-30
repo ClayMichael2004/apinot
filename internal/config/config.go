@@ -21,10 +21,23 @@ type ProviderConfig struct {
 	CustomKeys    map[string]string `yaml:"keys,omitempty"`
 }
 
+// WebhookConfig defines webhook URL and triggers.
+type WebhookConfig struct {
+	URL        string `yaml:"url,omitempty"`
+	OnWarning  bool   `yaml:"on_warning,omitempty"`
+	OnCritical bool   `yaml:"on_critical,omitempty"`
+}
+
+// AlertConfig defines alerting settings.
+type AlertConfig struct {
+	Webhook WebhookConfig `yaml:"webhook,omitempty"`
+}
+
 // Config represents the full .apipulse.yaml schema.
 type Config struct {
 	Version   int                       `yaml:"version"`
 	Providers map[string]ProviderConfig `yaml:"providers"`
+	Alerts    AlertConfig               `yaml:"alerts,omitempty"`
 }
 
 // SecretResolver safely resolves secret keys from config, host env, or .env files.
@@ -100,6 +113,88 @@ func DefaultConfig() *Config {
 			"openai":          {Enabled: true},
 		},
 	}
+}
+
+// GetGlobalConfigPath returns the path to ~/.config/apipulse/config.yaml
+func GetGlobalConfigPath() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".config", "apipulse", "config.yaml")
+}
+
+// LoadGlobalConfig reads the user's global configuration file.
+func LoadGlobalConfig() (*Config, error) {
+	path := GetGlobalConfigPath()
+	if path == "" {
+		return nil, nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var cfg Config
+	if err := yaml.Unmarshal(data, &cfg); err != nil {
+		return nil, err
+	}
+	return &cfg, nil
+}
+
+// SaveGlobalWebhook writes the webhook URL to ~/.config/apipulse/config.yaml
+func SaveGlobalWebhook(webhookURL string) error {
+	path := GetGlobalConfigPath()
+	if path == "" {
+		return fmt.Errorf("unable to determine user home directory")
+	}
+
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return fmt.Errorf("failed to create config directory %s: %w", dir, err)
+	}
+
+	cfg, _ := LoadGlobalConfig()
+	if cfg == nil {
+		cfg = DefaultConfig()
+	}
+	cfg.Alerts.Webhook.URL = strings.TrimSpace(webhookURL)
+	cfg.Alerts.Webhook.OnWarning = true
+	cfg.Alerts.Webhook.OnCritical = true
+
+	data, err := yaml.Marshal(cfg)
+	if err != nil {
+		return fmt.Errorf("failed to encode config: %w", err)
+	}
+
+	header := "# APIPulse Global Configuration\n# Saved automatically by APIPulse\n\n"
+	full := append([]byte(header), data...)
+	return os.WriteFile(path, full, 0644)
+}
+
+// ResolveWebhook checks CLI flag, local .env, local .apipulse.yaml, and global config.
+func ResolveWebhook(flagVal string, localCfg *Config, resolver *SecretResolver) (string, string) {
+	if clean := strings.TrimSpace(flagVal); clean != "" {
+		return clean, "CLI flag (--webhook)"
+	}
+
+	if envVal := resolver.Get("APIPULSE_WEBHOOK_URL"); envVal != "" {
+		return envVal, ".env (APIPULSE_WEBHOOK_URL)"
+	}
+
+	if localCfg != nil && strings.TrimSpace(localCfg.Alerts.Webhook.URL) != "" {
+		return strings.TrimSpace(localCfg.Alerts.Webhook.URL), "local .apipulse.yaml"
+	}
+
+	if globalCfg, _ := LoadGlobalConfig(); globalCfg != nil {
+		if strings.TrimSpace(globalCfg.Alerts.Webhook.URL) != "" {
+			return strings.TrimSpace(globalCfg.Alerts.Webhook.URL), "global config (~/.config/apipulse/config.yaml)"
+		}
+	}
+
+	return "", "none"
 }
 
 // Redact safely masks a secret string so it can be logged without risk of leakage.
