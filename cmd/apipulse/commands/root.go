@@ -26,6 +26,7 @@ func Execute(version string) error {
 func init() {
 	rootCmd.Version = appVersion
 	rootCmd.AddCommand(checkCmd)
+	rootCmd.AddCommand(watchCmd)
 	rootCmd.AddCommand(explainCmd)
 	rootCmd.AddCommand(initCmd)
 	rootCmd.AddCommand(versionCmd)
