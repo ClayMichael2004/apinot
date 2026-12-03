@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/ClayMichael2004/apipulse/internal/engine"
 	"github.com/ClayMichael2004/apipulse/internal/model"
@@ -50,7 +51,7 @@ func RenderTable(res *engine.EngineResult) {
 
 func renderStyled(res *engine.EngineResult) {
 	fmt.Println()
-	fmt.Printf("⚡ APIPulse API Health & Quota Monitor (completed in %v)\n\n", res.Duration.Round(100*1000))
+	fmt.Printf("⚡ APIPulse API Health & Quota Monitor (completed in %v)\n\n", res.Duration.Round(time.Millisecond))
 
 	// Header
 	header := fmt.Sprintf("%-18s  %-18s  %-34s  %-10s  %-8s", "PROVIDER", "CATEGORY", "STATUS / BALANCE", "HEALTH", "LATENCY")
@@ -61,7 +62,7 @@ func renderStyled(res *engine.EngineResult) {
 		name := fmt.Sprintf("%-18s", truncate(r.Name, 18))
 		cat := fmt.Sprintf("%-18s", truncate(r.Category, 18))
 		val := fmt.Sprintf("%-34s", truncate(r.Value, 34))
-		lat := fmt.Sprintf("%-8s", r.Latency.Round(100*1000).String())
+		lat := fmt.Sprintf("%-8s", r.Latency.Round(time.Millisecond).String())
 
 		var healthBadge string
 		switch r.Status {
@@ -98,9 +99,12 @@ func renderStyled(res *engine.EngineResult) {
 }
 
 func renderPlain(res *engine.EngineResult) {
-	fmt.Printf("APIPulse Check (%d providers in %v)\n", res.Total, res.Duration)
+	fmt.Printf("APIPulse Check (%d providers in %v)\n", res.Total, res.Duration.Round(time.Millisecond))
 	for _, r := range res.Results {
-		fmt.Printf("[%s] %s (%s): %s (%v)\n", r.Status, r.Name, r.Category, r.Value, r.Latency)
+		fmt.Printf("[%s] %s (%s): %s (%v)\n", r.Status, r.Name, r.Category, r.Value, r.Latency.Round(time.Millisecond))
+		if r.Details != "" && r.Status != model.StatusOK {
+			fmt.Printf("  Details: %s\n", r.Details)
+		}
 		if r.Error != "" {
 			fmt.Printf("  Error: %s\n", r.Error)
 		}
@@ -137,8 +141,15 @@ func RenderExplanation(rule *translator.Rule, rawInput string) {
 }
 
 func truncate(str string, length int) string {
-	if len(str) <= length {
+	if length <= 0 {
+		return ""
+	}
+	runes := []rune(str)
+	if len(runes) <= length {
 		return str
 	}
-	return str[:length-3] + "..."
+	if length <= 3 {
+		return string(runes[:length])
+	}
+	return string(runes[:length-3]) + "..."
 }

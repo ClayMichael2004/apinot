@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"crypto/tls"
+	"fmt"
 	"net"
 	"net/http"
 	"sync"
@@ -45,7 +46,8 @@ type Engine struct {
 
 // NewEngine creates an engine instance.
 func NewEngine(cfg *config.Config, resolver *config.SecretResolver) *Engine {
-	// Custom HTTP client configured against hanging connections and realistic WAN latency
+	// Per-request timeout is controlled via context.WithTimeout in Run(), so we do not hardcode
+	// http.Client.Timeout here (which previously broke --timeout > 6000ms).
 	transport := &http.Transport{
 		Proxy: http.ProxyFromEnvironment,
 		DialContext: (&net.Dialer{
@@ -55,15 +57,13 @@ func NewEngine(cfg *config.Config, resolver *config.SecretResolver) *Engine {
 		TLSClientConfig: &tls.Config{
 			MinVersion: tls.VersionTLS12,
 		},
-		TLSHandshakeTimeout:   3500 * time.Millisecond,
-		ResponseHeaderTimeout: 5000 * time.Millisecond,
-		MaxIdleConns:          20,
-		IdleConnTimeout:       15 * time.Second,
+		TLSHandshakeTimeout: 3500 * time.Millisecond,
+		MaxIdleConns:        20,
+		IdleConnTimeout:     15 * time.Second,
 	}
 
 	client := &http.Client{
 		Transport: transport,
-		Timeout:   6000 * time.Millisecond,
 	}
 
 	return &Engine{
@@ -76,6 +76,10 @@ func NewEngine(cfg *config.Config, resolver *config.SecretResolver) *Engine {
 // Run executes all detected or configured provider checks concurrently.
 func (e *Engine) Run(parentCtx context.Context, opts CheckOptions) (*EngineResult, error) {
 	startTime := time.Now()
+
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
 
 	timeout := opts.Timeout
 	if timeout <= 0 {
@@ -108,26 +112,57 @@ func (e *Engine) Run(parentCtx context.Context, opts CheckOptions) (*EngineResul
 	for _, p := range targets {
 		provider := p
 		g.Go(func() error {
-			pCfg := e.cfg.Providers[provider.ID()]
-			cc := &providers.CheckContext{
-				Ctx:      gCtx,
-				Client:   e.client,
-				Resolver: e.resolver,
-				Config:   pCfg,
-			}
+			var res *model.ProviderResult
+			func() {
+				defer func() {
+					if r := recover(); r != nil {
+						res = &model.ProviderResult{
+							ID:        provider.ID(),
+							Name:      provider.Name(),
+							Category:  provider.Category(),
+							Mode:      provider.Mode(),
+							Status:    model.StatusCritical,
+							Error:     fmt.Sprintf("internal provider panic: %v", r),
+							Timestamp: time.Now(),
+						}
+					}
+				}()
 
-			res, err := provider.Check(cc)
-			if err != nil {
-				res = &model.ProviderResult{
-					ID:        provider.ID(),
-					Name:      provider.Name(),
-					Category:  provider.Category(),
-					Mode:      provider.Mode(),
-					Status:    model.StatusCritical,
-					Error:     err.Error(),
-					Timestamp: time.Now(),
+				pCfg := e.cfg.Providers[provider.ID()]
+				cc := &providers.CheckContext{
+					Ctx:      gCtx,
+					Client:   e.client,
+					Resolver: e.resolver,
+					Config:   pCfg,
 				}
-			}
+
+				checked, err := provider.Check(cc)
+				if err != nil {
+					res = &model.ProviderResult{
+						ID:        provider.ID(),
+						Name:      provider.Name(),
+						Category:  provider.Category(),
+						Mode:      provider.Mode(),
+						Status:    model.StatusCritical,
+						Error:     err.Error(),
+						Timestamp: time.Now(),
+					}
+					return
+				}
+				if checked == nil {
+					res = &model.ProviderResult{
+						ID:        provider.ID(),
+						Name:      provider.Name(),
+						Category:  provider.Category(),
+						Mode:      provider.Mode(),
+						Status:    model.StatusUnknown,
+						Error:     "provider returned empty result",
+						Timestamp: time.Now(),
+					}
+					return
+				}
+				res = checked
+			}()
 
 			mu.Lock()
 			resultsMap[provider.ID()] = *res
