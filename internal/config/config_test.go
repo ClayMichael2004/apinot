@@ -237,3 +237,51 @@ func TestThresholdFallbackAndPrecedence(t *testing.T) {
 		t.Fatalf("expected error for health probe provider daraja")
 	}
 }
+
+func TestStrictYAMLKnownFieldsAndExampleValid(t *testing.T) {
+	fakeHome := t.TempDir()
+	t.Setenv("HOME", fakeHome)
+	projDir := t.TempDir()
+
+	// Typo in config key should fail loudly under KnownFields(true)
+	badYAML := "version: 1\nproviders:\n  africas_talking:\n    enbled: true\n"
+	if err := os.WriteFile(filepath.Join(projDir, ".apipulse.yaml"), []byte(badYAML), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := config.LoadConfig(projDir); err == nil {
+		t.Fatalf("expected strict YAML parser to reject unknown field 'enbled'")
+	}
+
+	// Copy repo .apipulse.example.yaml into projDir and verify it parses cleanly
+	exampleBytes, err := os.ReadFile(filepath.Join("..", "..", ".apipulse.example.yaml"))
+	if err != nil {
+		t.Fatalf("failed to read .apipulse.example.yaml: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(projDir, ".apipulse.yaml"), exampleBytes, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := config.LoadConfig(projDir); err != nil {
+		t.Fatalf("expected .apipulse.example.yaml to pass strict YAML parsing, got: %v", err)
+	}
+}
+
+func TestScrubSecrets(t *testing.T) {
+	dir := t.TempDir()
+	secretVal := "sk_live_SUPER_SECRET_VALUE_98765"
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("PAYSTACK_SECRET_KEY="+secretVal+"\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	resolver := config.NewSecretResolver(dir)
+	got := resolver.Get("PAYSTACK_SECRET_KEY")
+	if got != secretVal {
+		t.Fatalf("expected resolved secret, got %q", got)
+	}
+
+	scrubbed := config.ScrubSecrets("upstream echoed token "+secretVal+" in body", resolver.ResolvedSecrets())
+	if strings.Contains(scrubbed, secretVal) {
+		t.Fatalf("ScrubSecrets did not redact resolved secret: %s", scrubbed)
+	}
+	if !strings.Contains(scrubbed, "[REDACTED]") {
+		t.Fatalf("expected [REDACTED] placeholder, got: %s", scrubbed)
+	}
+}

@@ -64,6 +64,9 @@ func NewEngine(cfg *config.Config, resolver *config.SecretResolver) *Engine {
 
 	client := &http.Client{
 		Transport: transport,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
 	}
 
 	return &Engine{
@@ -163,6 +166,10 @@ func (e *Engine) Run(parentCtx context.Context, opts CheckOptions) (*EngineResul
 				}
 				res = checked
 			}()
+
+			secrets := e.resolver.ResolvedSecrets()
+			res.Error = config.ScrubSecrets(res.Error, secrets)
+			res.Details = config.ScrubSecrets(res.Details, secrets)
 
 			mu.Lock()
 			resultsMap[provider.ID()] = *res

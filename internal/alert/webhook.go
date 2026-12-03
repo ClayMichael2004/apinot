@@ -31,6 +31,9 @@ var defaultWebhookClient = &http.Client{
 			MinVersion: tls.VersionTLS12,
 		},
 	},
+	CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	},
 }
 
 // SendWebhook dispatches an alert to a Slack, Discord, or generic webhook endpoint.

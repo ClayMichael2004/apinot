@@ -2,6 +2,8 @@ package engine_test
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -101,5 +103,95 @@ func TestEnginePanicIsolationAndCustomTimeout(t *testing.T) {
 	}
 	if !sawPanicRecovered {
 		t.Fatalf("did not find recovered panic provider result")
+	}
+}
+
+type redirectAndSecretTestProvider struct {
+	redirectURL string
+}
+
+func (p *redirectAndSecretTestProvider) ID() string                          { return "test_redirect_secret" }
+func (p *redirectAndSecretTestProvider) Name() string                        { return "Redirect & Secret Test" }
+func (p *redirectAndSecretTestProvider) Category() string                    { return "Test" }
+func (p *redirectAndSecretTestProvider) Mode() model.ProviderMode            { return model.ModeProbe }
+func (p *redirectAndSecretTestProvider) Detect(r *config.SecretResolver) bool { return false }
+func (p *redirectAndSecretTestProvider) Check(cc *providers.CheckContext) (*model.ProviderResult, error) {
+	sec := cc.Resolver.Get("TEST_SECRET_TOKEN")
+	req, _ := http.NewRequestWithContext(cc.Ctx, http.MethodGet, p.redirectURL, nil)
+	req.Header.Set("Authorization", "Bearer "+sec)
+	resp, err := cc.Client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	resp.Body.Close()
+	if resp.StatusCode == http.StatusFound || resp.StatusCode == http.StatusMovedPermanently {
+		return &model.ProviderResult{
+			ID:      p.ID(),
+			Name:    p.Name(),
+			Status:  model.StatusCritical,
+			Error:   "refused redirect while sending " + sec,
+			Details: "token leak test " + sec,
+		}, nil
+	}
+	return &model.ProviderResult{ID: p.ID(), Name: p.Name(), Status: model.StatusOK}, nil
+}
+
+func TestEngineBlocksRedirectsAndScrubsSecrets(t *testing.T) {
+	evilReached := false
+	evil := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		evilReached = true
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer evil.Close()
+
+	redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, evil.URL, http.StatusFound)
+	}))
+	defer redirector.Close()
+
+	providers.Register(&redirectAndSecretTestProvider{redirectURL: redirector.URL})
+
+	dir := t.TempDir()
+	secretVal := "LIVE_SECRET_NEVER_LEAK_XYZ123"
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("TEST_SECRET_TOKEN="+secretVal+"\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := &config.Config{
+		Version: 1,
+		Providers: map[string]config.ProviderConfig{
+			"test_redirect_secret": {Enabled: true},
+			"test_panic_provider":  {Enabled: false},
+			"test_deadline_provider": {Enabled: false},
+			"africas_talking":      {Enabled: false},
+			"mobilesasa":           {Enabled: false},
+			"paystack":             {Enabled: false},
+			"twilio":               {Enabled: false},
+			"brevo":                {Enabled: false},
+			"flutterwave":          {Enabled: false},
+			"termii":               {Enabled: false},
+			"wasiliana":            {Enabled: false},
+			"daraja":               {Enabled: false},
+			"openai":               {Enabled: false},
+		},
+	}
+
+	eng := engine.NewEngine(cfg, config.NewSecretResolver(dir))
+	res, err := eng.Run(context.Background(), engine.CheckOptions{Timeout: 5 * time.Second, Directory: dir, All: true})
+	if err != nil {
+		t.Fatalf("engine.Run failed: %v", err)
+	}
+	if evilReached {
+		t.Fatalf("HTTP client followed 302 redirect to external target")
+	}
+	if len(res.Results) != 1 {
+		t.Fatalf("expected 1 result, got %d", len(res.Results))
+	}
+	r := res.Results[0]
+	if strings.Contains(r.Error, secretVal) || strings.Contains(r.Details, secretVal) {
+		t.Fatalf("engine failed to scrub secret from error/details: %+v", r)
+	}
+	if !strings.Contains(r.Error, "[REDACTED]") {
+		t.Fatalf("expected [REDACTED] in scrubbed error, got %q", r.Error)
 	}
 }

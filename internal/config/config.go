@@ -1,13 +1,17 @@
 package config
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/joho/godotenv"
 	"gopkg.in/yaml.v3"
@@ -15,21 +19,20 @@ import (
 
 // ProviderConfig defines user configuration and thresholds for a provider.
 type ProviderConfig struct {
-	Enabled           bool              `yaml:"enabled"`
-	Environment       string            `yaml:"environment,omitempty"`
-	MinBalanceKES     float64           `yaml:"min_balance_kes,omitempty"`
-	MinBalanceUSD     float64           `yaml:"min_balance_usd,omitempty"`
-	MinUnits          int               `yaml:"min_units,omitempty"`
-	MinCredits        int               `yaml:"min_credits,omitempty"`
-	APIKeyEnv         string            `yaml:"api_key_env,omitempty"`
-	UsernameEnv       string            `yaml:"username_env,omitempty"`
-	TokenEnv          string            `yaml:"token_env,omitempty"`
-	SecretKeyEnv      string            `yaml:"secret_key_env,omitempty"`
-	AccountSIDEnv     string            `yaml:"account_sid_env,omitempty"`
-	AuthTokenEnv      string            `yaml:"auth_token_env,omitempty"`
-	ConsumerKeyEnv    string            `yaml:"consumer_key_env,omitempty"`
-	ConsumerSecretEnv string            `yaml:"consumer_secret_env,omitempty"`
-	CustomKeys        map[string]string `yaml:"keys,omitempty"`
+	Enabled           bool    `yaml:"enabled"`
+	Environment       string  `yaml:"environment,omitempty"`
+	MinBalanceKES     float64 `yaml:"min_balance_kes,omitempty"`
+	MinBalanceUSD     float64 `yaml:"min_balance_usd,omitempty"`
+	MinUnits          int     `yaml:"min_units,omitempty"`
+	MinCredits        int     `yaml:"min_credits,omitempty"`
+	APIKeyEnv         string  `yaml:"api_key_env,omitempty"`
+	UsernameEnv       string  `yaml:"username_env,omitempty"`
+	TokenEnv          string  `yaml:"token_env,omitempty"`
+	SecretKeyEnv      string  `yaml:"secret_key_env,omitempty"`
+	AccountSIDEnv     string  `yaml:"account_sid_env,omitempty"`
+	AuthTokenEnv      string  `yaml:"auth_token_env,omitempty"`
+	ConsumerKeyEnv    string  `yaml:"consumer_key_env,omitempty"`
+	ConsumerSecretEnv string  `yaml:"consumer_secret_env,omitempty"`
 }
 
 // WebhookConfig defines webhook URL and triggers.
@@ -55,6 +58,8 @@ type Config struct {
 // SecretResolver safely resolves secret keys from config, host env, or .env files.
 type SecretResolver struct {
 	envMap map[string]string
+	mu     sync.RWMutex
+	seen   map[string]struct{}
 }
 
 // NewSecretResolver creates a resolver scanning .env in the given dir or current working dir.
@@ -68,7 +73,37 @@ func NewSecretResolver(dir string) *SecretResolver {
 		}
 	}
 
-	return &SecretResolver{envMap: envMap}
+	return &SecretResolver{
+		envMap: envMap,
+		seen:   make(map[string]struct{}),
+	}
+}
+
+func (r *SecretResolver) recordSecret(val string) {
+	if len(val) < 6 {
+		return
+	}
+	r.mu.Lock()
+	if r.seen == nil {
+		r.seen = make(map[string]struct{})
+	}
+	r.seen[val] = struct{}{}
+	r.mu.Unlock()
+}
+
+// ResolvedSecrets returns all non-empty secret values resolved during this run.
+func (r *SecretResolver) ResolvedSecrets() []string {
+	if r == nil {
+		return nil
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	secrets := make([]string, 0, len(r.seen))
+	for s := range r.seen {
+		secrets = append(secrets, s)
+	}
+	return secrets
 }
 
 // Get resolves a key by checking host env first, then loaded .env map.
@@ -77,9 +112,27 @@ func (r *SecretResolver) Get(key string) string {
 		return ""
 	}
 	if val := os.Getenv(key); strings.TrimSpace(val) != "" {
-		return strings.TrimSpace(val)
+		clean := strings.TrimSpace(val)
+		r.recordSecret(clean)
+		return clean
 	}
-	return r.envMap[key]
+	clean := r.envMap[key]
+	if clean != "" {
+		r.recordSecret(clean)
+	}
+	return clean
+}
+
+func decodeStrictYAML(data []byte, out interface{}) error {
+	if len(bytes.TrimSpace(data)) == 0 {
+		return nil
+	}
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	if err := dec.Decode(out); err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	return nil
 }
 
 // ResolveFirst returns the first non-empty value among a list of candidate aliases.
@@ -138,7 +191,7 @@ func LoadConfig(dir string) (*Config, error) {
 	}
 
 	var localCfg Config
-	if err := yaml.Unmarshal(data, &localCfg); err != nil {
+	if err := decodeStrictYAML(data, &localCfg); err != nil {
 		return nil, fmt.Errorf("failed to parse %s: %w", configPath, err)
 	}
 
@@ -190,9 +243,6 @@ func LoadConfig(dir string) (*Config, error) {
 		}
 		if lp.ConsumerSecretEnv != "" {
 			base.ConsumerSecretEnv = lp.ConsumerSecretEnv
-		}
-		if len(lp.CustomKeys) > 0 {
-			base.CustomKeys = lp.CustomKeys
 		}
 		merged.Providers[id] = base
 	}
@@ -246,7 +296,7 @@ func LoadGlobalConfig() (*Config, error) {
 		return nil, err
 	}
 	var cfg Config
-	if err := yaml.Unmarshal(data, &cfg); err != nil {
+	if err := decodeStrictYAML(data, &cfg); err != nil {
 		return nil, err
 	}
 	return &cfg, nil
@@ -658,7 +708,7 @@ func SaveLocalThreshold(dir, providerName string, value float64, currency string
 	var cfg *Config
 	if data, err := os.ReadFile(configPath); err == nil {
 		var parsed Config
-		if err := yaml.Unmarshal(data, &parsed); err != nil {
+		if err := decodeStrictYAML(data, &parsed); err != nil {
 			return "", fmt.Errorf("failed to parse %s: %w", configPath, err)
 		}
 		cfg = &parsed
@@ -693,7 +743,7 @@ func DeleteLocalThreshold(dir, providerName string) (string, bool, error) {
 	}
 
 	var cfg Config
-	if err := yaml.Unmarshal(data, &cfg); err != nil {
+	if err := decodeStrictYAML(data, &cfg); err != nil {
 		return "", false, err
 	}
 
@@ -781,6 +831,25 @@ func Redact(secret string) string {
 	prefix := clean[:3]
 	suffix := clean[len(clean)-3:]
 	return fmt.Sprintf("%s...%s", prefix, suffix)
+}
+
+// ScrubSecrets masks any resolved API keys or sensitive values present in error or detail text.
+func ScrubSecrets(text string, secrets []string) string {
+	if text == "" || len(secrets) == 0 {
+		return text
+	}
+	sorted := make([]string, len(secrets))
+	copy(sorted, secrets)
+	sort.Slice(sorted, func(i, j int) bool {
+		return len(sorted[i]) > len(sorted[j])
+	})
+	out := text
+	for _, s := range sorted {
+		if len(s) >= 6 && strings.Contains(out, s) {
+			out = strings.ReplaceAll(out, s, "[REDACTED]")
+		}
+	}
+	return out
 }
 
 // SanitizeError removes sensitive URL query parameters, userinfo, and webhook tokens from errors.

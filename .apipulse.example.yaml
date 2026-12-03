@@ -18,6 +18,16 @@ providers:
     secret_key_env: "PAYSTACK_SECRET_KEY"
     min_balance_kes: 5000.0
 
+  flutterwave:
+    enabled: false
+    secret_key_env: "FLW_SECRET_KEY"
+    min_balance_kes: 5000.0
+
+  termii:
+    enabled: false
+    api_key_env: "TERMII_API_KEY"
+    min_balance_kes: 1000.0
+
   twilio:
     enabled: true
     account_sid_env: "TWILIO_ACCOUNT_SID"

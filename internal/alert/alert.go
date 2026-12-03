@@ -53,6 +53,9 @@ func NewManager(opts Options) *Manager {
 					MinVersion: tls.VersionTLS12,
 				},
 			},
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
 		},
 		lastStatus:    make(map[string]model.StatusLevel),
 		lastAlertTime: make(map[string]time.Time),
