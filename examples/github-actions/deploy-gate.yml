@@ -1,0 +1,31 @@
+name: APIPulse Pre-Deploy Gate
+
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  apipulse-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install APIPulse binary
+        run: curl -fsSL https://raw.githubusercontent.com/ClayMichael2004/c1Ay/main/install.sh | bash
+
+      - name: Run strict pre-flight API check
+        env:
+          AT_API_KEY: ${{ secrets.AT_API_KEY }}
+          AT_USERNAME: ${{ secrets.AT_USERNAME }}
+          PAYSTACK_SECRET_KEY: ${{ secrets.PAYSTACK_SECRET_KEY }}
+          MPESA_CONSUMER_KEY: ${{ secrets.MPESA_CONSUMER_KEY }}
+          MPESA_CONSUMER_SECRET: ${{ secrets.MPESA_CONSUMER_SECRET }}
+          MPESA_ENV: production
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          # Exit 1 on broken/missing credentials; allow soft low-balance WARN (exit 0) during hotfixes.
+          # Use --fail-on=warn if low balance warnings should block deployment too.
+          apipulse check --strict --no-dotenv --fail-on=critical

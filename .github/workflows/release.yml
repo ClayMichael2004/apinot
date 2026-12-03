@@ -20,8 +20,10 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: Run Tests
-        run: go test -race ./...
+      - name: Vet & Test
+        run: |
+          go vet ./...
+          go test -race ./...
 
       - name: Cross-Compile Static Binaries
         env:
