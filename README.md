@@ -1,135 +1,103 @@
-# APIPulse ⚡
+# APIPulse
 
-> **Unified API Quota Monitor, Health Watchdog & Plain-English Error Translator**  
-> Built for solo builders, startups, and engineering teams using usage-based African and global developer rails.
+> **Local-First API Balance Monitor, Health Watchdog & Plain-English Error Translator**  
+> Built for solo developers, startups, and engineering teams running prepaid African and global developer APIs.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Go Report Card](https://img.shields.io/badge/go-1.22+-00ADD8?style=flat&logo=go)](https://golang.org)
+[![Go Version](https://img.shields.io/badge/go-1.26-00ADD8?style=flat&logo=go)](go.mod)
 [![Platform](https://img.shields.io/badge/platform-linux%20%7C%20macos%20%7C%20windows-lightgrey)](https://github.com/ClayMichael2004/c1Ay)
 
 ---
 
-## The Problem
+## What APIPulse Does
 
-Developers integrating prepaid, usage-based APIs for SMS, payments, email, and AI face three continuous friction points:
-
-1. **The "Silent Empty Wallet" Outage:** SMS credits or payment disbursement wallets run out silently over the weekend. You only discover it when users report missing OTPs.
-2. **Dashboard Fatigue:** Checking your balances forces you to log into 5+ disparate provider dashboards (Africa's Talking, Mobile Sasa, Twilio, Paystack, Brevo) every day.
-3. **Cryptic Provider Errors:** APIs fail with opaque error strings or raw numeric codes (`ResultCode: 1037`, `UserInBlacklist`, `535-5.7.8`) that waste hours of debugging.
+1. **Monitors live prepaid balances (`BALANCE`)** across **Africa's Talking**, **Mobile Sasa**, **Paystack**, **Flutterwave**, **Termii**, **Twilio**, and **Brevo** — evaluating every active currency wallet cleanly and outputting both human-readable tables and structured `balances[]` JSON.
+2. **Runs transparent credential & reachability probes (`PROBE`)** across **M-Pesa Daraja** (OAuth + sandbox/production validation), **OpenAI** (`GET /v1/models` + rate-limit headers), and **Wasiliana** (`UNVERIFIED` TLS gateway reachability + key format check) without fabricating balance numbers.
+3. **Explains cryptic provider errors offline (`apipulse explain`)** across **M-Pesa Daraja**, **Africa's Talking**, **Wasiliana**, **Paystack**, **Twilio**, **OpenAI**, **Gemini**, **Resend**, and **Gmail SMTP**.
+4. **Alerts on low balances and recovers cleanly (`apipulse watch`)** with desktop notifications (auto-disabled in headless CI/Linux containers), multi-channel webhooks (Discord, Slack, custom JSON), and atomic persistent state (`state.json`) for `--once` cron jobs.
 
 ---
 
-## The APIPulse Approach: "Truth Over Comfort"
+## Installation (No Git Clone, No Sudo Required)
 
-APIPulse is an open-source, local-first Go CLI and watchdog. It divides integrations into two honest, transparent categories:
-
-* **💰 Live Balance Trackers:** Real money, units, and credits for providers with verified balance endpoints (Africa's Talking, Mobile Sasa, Paystack, Twilio, Brevo).
-* **🟢 Health & Credential Probes:** Non-fabricated status, token validation, environment checks, and rate-limit headers for providers that do not expose public balance APIs (M-Pesa Daraja, Wasiliana, OpenAI, Google Gemini, Gmail SMTP).
-
-```text
-┌──────────────────┬──────────────┬────────────────────────┬─────────┐
-│ PROVIDER         │ TYPE         │ STATUS / BALANCE       │ HEALTH  │
-├──────────────────┼──────────────┼────────────────────────┼─────────┤
-│ Africa's Talking │ SMS Wallet   │ KES 1,840.00           │ 🟢 OK   │
-│ Mobile Sasa      │ SMS & Wallet │ 15,200 units / KES 3.4k│ 🟢 OK   │
-│ Paystack         │ Payouts      │ KES 42,500.00          │ 🟢 OK   │
-│ Twilio           │ Voice/SMS    │ $1.20 USD (LOW)        │ 🟡 WARN │
-│ Wasiliana        │ SMS Gateway  │ Key Valid (Active)     │ 🟢 OK   │
-│ M-Pesa Daraja    │ Payments     │ Token Valid (Sandbox)  │ 🟢 OK   │
-│ OpenAI           │ AI Probe     │ Key Active (Tier 1)    │ 🟢 OK   │
-│ Gmail SMTP       │ Email        │ 535 Bad Credentials    │ 🔴 FAIL │
-└──────────────────┴──────────────┴────────────────────────┴─────────┘
+```bash
+curl -fsSL https://raw.githubusercontent.com/ClayMichael2004/c1Ay/main/install.sh | bash
 ```
 
----
+Installs the static binary into `~/.local/bin/apipulse` (verifying SHA-256 checksums on release archives).
 
-## Features
-
-* **Blazingly Fast Concurrent Execution:** Uses Go's `errgroup` with a 1.5s timeout. Queries all providers simultaneously in ~400ms.
-* **Zero-Trust & Local-First:** Secrets never leave your machine or proxy through third-party servers. All requests go directly to official provider APIs.
-* **CI/CD Deployment Gate:** `apipulse check --strict` validates that third-party credentials work and minimum balances are met before a build is deployed.
-* **Plain-English Error Translator:** `apipulse explain "<raw error>"` instantly diagnoses cryptic errors into actionable fixes.
-
----
-
-## Supported Provider Matrix
-
-| Provider | Mode | What APIPulse Surfaces |
-| :--- | :--- | :--- |
-| **Africa's Talking** | 💰 Live Balance | Exact prepaid SMS/Airtime balance (KES, USD) & low-credit warnings |
-| **Mobile Sasa** | 💰 Live Balance | Exact SMS unit count and KES wallet balance |
-| **Paystack** | 💰 Live Balance | Available merchant/payout balance per currency (KES, NGN, GHS, ZAR) |
-| **Twilio** | 💰 Live Balance | Exact account balance and currency |
-| **Brevo (Sendinblue)** | 💰 Live Balance | Remaining transactional email credits |
-| **Wasiliana** | 🟢 Health Probe | API key validity, gateway reachability, and SMS delivery error fixes |
-| **M-Pesa Daraja** | 🟢 Auth & Error | OAuth token generation, sandbox vs prod mismatch detection, 25+ ResultCode fixes |
-| **OpenAI / Gemini** | 🟢 Health Probe | Key validity, model accessibility, rate-limit headers (RPM/TPM) |
-| **Gmail SMTP** | 🟢 Health Probe | SMTP TLS handshake, App Password verification |
+Or run via minimal distroless Docker image:
+```bash
+docker build -t apipulse:v1 .
+docker run --rm --env-file .env apipulse:v1 check --no-dotenv
+```
 
 ---
 
 ## Quickstart
 
-### 1. Initialize Configuration
-In your project directory containing your `.env` file:
 ```bash
+# 1. Scaffold project config from .env
 apipulse init
-```
-This generates a safe `.apipulse.yaml` file mapping your environment variables.
 
-### 2. Run a Balance & Health Check
-```bash
+# 2. Check all detected providers concurrently
 apipulse check
-```
 
-For JSON output (suitable for scripts, extensions, and piping):
-```bash
-apipulse check --json
-```
+# 3. Inspect config & detected keys without making network calls
+apipulse check --dry-run
 
-### 3. Diagnose Cryptic Errors
-```bash
+# 4. Run a strict CI/CD gate (exits 1 on broken keys or 0 detected providers; 2 on soft WARN unless --fail-on=critical)
+apipulse check --strict --no-dotenv --fail-on=critical
+
+# 5. Configure persistent multi-channel webhooks & custom thresholds
+apipulse config set webhook discord "https://discord.com/api/webhooks/ID/TOKEN"
+apipulse config set threshold at 2500
+
+# 6. Run continuous watchdog or single-tick cron check with persisted cooldown/recovery state
+apipulse watch --interval 15m
+apipulse watch --once --no-dotenv --state-file .apipulse-state.json
+
+# 7. Translate cryptic errors offline (argument or piped log file)
 apipulse explain "ResultCode: 1037"
+cat app.log | apipulse explain
 ```
-**Output:**
-```text
-🔍 Provider: M-Pesa Daraja (STK Push)
-💡 Cause: DS Timeout — Customer's phone was offline, out of coverage, or SIM toolkit timed out.
-🛠️ Action: Verify customer phone is unlocked and active before retrying.
-```
+
+---
+
+## CI/CD Exit Codes & Copy-Paste Recipes
+
+Under `--strict` or `--fail-on`:
+- `0`: All evaluated providers are healthy (or `WARN` only when `--fail-on=critical` is set so urgent hotfixes aren't blocked by soft balance warnings).
+- `1`: At least one provider failed `CRITICAL`, config/YAML validation failed, or `0` providers were evaluated under gate mode (preventing silent missing-secret passes).
+- `2`: At least one provider reported `WARN` (when `--fail-on=warn` or `--strict` without `--fail-on=critical`).
+
+Ready-to-use GitHub Actions workflows live in:
+- [`examples/github-actions/deploy-gate.yml`](examples/github-actions/deploy-gate.yml)
+- [`examples/github-actions/watchdog-cron.yml`](examples/github-actions/watchdog-cron.yml)
+
+---
+
+## Local Documentation Web UI
+
+The minimal core `apipulse` binary keeps dependencies small and secret-auditable. To launch the local interactive documentation site:
 
 ```bash
-apipulse explain "UserInBlacklist"
-```
-**Output:**
-```text
-🔍 Provider: Africa's Talking (SMS)
-💡 Cause: Recipient phone number has opted out of promotional SMS (Do Not Disturb registry).
-🛠️ Action: Switch Sender ID from Promotional to an approved Transactional Sender ID for OTPs.
+# Dedicated standalone web binary
+go run ./cmd/web
+
+# Or build CLI with embedded web UI
+go build -tags webui -o bin/apipulse ./cmd/apipulse && ./bin/apipulse ui -p 8080
 ```
 
 ---
 
-## Documentation
+## Documentation & Security
 
-* [Product & Technical Blueprint (Original PDF)](docs/APIPulse-Product-and-Technical-Blueprint.pdf)
-* [Comprehensive Technical Specification](docs/TECHNICAL_SPECIFICATION.md)
-* [Truth-Seeking Feasibility & Viability Report](docs/FEASIBILITY_AND_VIABILITY_REPORT.md)
-
----
-
-## Roadmap
-
-- [x] Technical feasibility study & provider API verification
-- [x] Architecture design & error rules definition
-- [ ] Core Go CLI scaffolding (`cmd/apipulse`)
-- [ ] Africa's Talking, Mobile Sasa, Paystack, and Twilio balance adapters
-- [ ] M-Pesa Daraja & Wasiliana health probes
-- [ ] CI/CD `--strict` pre-flight gate
-- [ ] Headless webhook daemon (Slack / Telegram / Discord alerts)
-- [ ] VS Code / Cursor IDE status bar extension
-
----
+- [Security Policy & Threat Model](SECURITY.md)
+- [Sample Project Configuration](.apipulse.example.yaml)
+- [Comprehensive Technical Specification](docs/TECHNICAL_SPECIFICATION.md)
+- [Truth-Seeking Feasibility & Viability Report](docs/FEASIBILITY_AND_VIABILITY_REPORT.md)
+- [Parked V2 Organizations Blueprint](v2.md)
 
 ## License
 
