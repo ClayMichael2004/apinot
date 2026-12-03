@@ -51,7 +51,7 @@ func (p *FlutterwaveProvider) Check(cc *providers.CheckContext) (*model.Provider
 		Timestamp: start,
 	}
 
-	key, _ := cc.Resolver.ResolveFirst("FLW_SECRET_KEY", "FLUTTERWAVE_SECRET_KEY", "FLWSECK", "FLW_SEC_KEY")
+	key, _ := cc.Resolver.ResolveWithOverride(cc.Config.SecretKeyEnv, "FLW_SECRET_KEY", "FLUTTERWAVE_SECRET_KEY", "FLWSECK", "FLW_SEC_KEY")
 	if key == "" {
 		res.Status = model.StatusCritical
 		res.Error = "Missing Flutterwave Secret Key"
@@ -62,7 +62,7 @@ func (p *FlutterwaveProvider) Check(cc *providers.CheckContext) (*model.Provider
 	req, err := http.NewRequestWithContext(cc.Ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
 		res.Status = model.StatusCritical
-		res.Error = err.Error()
+		res.Error = config.SanitizeError(err)
 		res.Latency = time.Since(start)
 		return res, nil
 	}
@@ -75,7 +75,7 @@ func (p *FlutterwaveProvider) Check(cc *providers.CheckContext) (*model.Provider
 	res.Latency = time.Since(start)
 	if err != nil {
 		res.Status = model.StatusCritical
-		res.Error = fmt.Sprintf("Network error: %v", err)
+		res.Error = fmt.Sprintf("Network error: %s", config.SanitizeError(err))
 		return res, nil
 	}
 	defer resp.Body.Close()
@@ -100,6 +100,16 @@ func (p *FlutterwaveProvider) Check(cc *providers.CheckContext) (*model.Provider
 		return res, nil
 	}
 
+	if !strings.EqualFold(strings.TrimSpace(data.Status), "success") {
+		res.Status = model.StatusCritical
+		msg := strings.TrimSpace(data.Message)
+		if msg == "" {
+			msg = fmt.Sprintf("Flutterwave API returned status=%q", data.Status)
+		}
+		res.Error = msg
+		return res, nil
+	}
+
 	if len(data.Data) == 0 {
 		res.Value = "No active balances"
 		res.Status = model.StatusOK
@@ -108,25 +118,36 @@ func (p *FlutterwaveProvider) Check(cc *providers.CheckContext) (*model.Provider
 
 	var summaryParts []string
 	var primaryBalance float64
-	minThreshold := cc.Config.MinBalanceKES
-	if minThreshold <= 0 {
-		minThreshold = 5000.0
-	}
+	var primaryCurrency string
+	foundPrimary := false
 
 	for _, item := range data.Data {
-		summaryParts = append(summaryParts, fmt.Sprintf("%s %.2f", item.Currency, item.AvailableBalance))
-		if item.Currency == "KES" || item.Currency == "NGN" || primaryBalance == 0 {
+		curr := strings.ToUpper(strings.TrimSpace(item.Currency))
+		summaryParts = append(summaryParts, fmt.Sprintf("%s %.2f", curr, item.AvailableBalance))
+		if curr == "KES" || curr == "NGN" || !foundPrimary {
 			primaryBalance = item.AvailableBalance
+			primaryCurrency = curr
+			foundPrimary = true
 		}
+	}
+
+	minThreshold := cc.Config.MinBalanceKES
+	if primaryCurrency == "USD" {
+		minThreshold = cc.Config.MinBalanceUSD
+		if minThreshold <= 0 {
+			minThreshold = 5.0
+		}
+	} else if minThreshold <= 0 {
+		minThreshold = 5000.0
 	}
 
 	res.Value = strings.Join(summaryParts, " | ")
 	if primaryBalance < minThreshold && primaryBalance > 0 {
 		res.Status = model.StatusWarn
-		res.Details = fmt.Sprintf("Primary balance below threshold of %.2f", minThreshold)
+		res.Details = fmt.Sprintf("Primary %s balance below threshold of %.2f", primaryCurrency, minThreshold)
 	} else if primaryBalance <= 0 {
 		res.Status = model.StatusWarn
-		res.Details = "Zero available balance"
+		res.Details = fmt.Sprintf("Zero available %s balance", primaryCurrency)
 	} else {
 		res.Status = model.StatusOK
 	}

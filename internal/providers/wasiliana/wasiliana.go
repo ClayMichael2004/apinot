@@ -1,6 +1,9 @@
 package wasiliana
 
 import (
+	"fmt"
+	"io"
+	"net/http"
 	"strings"
 	"time"
 
@@ -35,26 +38,48 @@ func (p *WasilianaProvider) Check(cc *providers.CheckContext) (*model.ProviderRe
 		Timestamp: start,
 	}
 
-	key, _ := cc.Resolver.ResolveFirst("WASILIANA_API_KEY", "WASILIANA_KEY", "WASILIANA_TOKEN")
+	key, _ := cc.Resolver.ResolveWithOverride(cc.Config.APIKeyEnv, "WASILIANA_API_KEY", "WASILIANA_KEY", "WASILIANA_TOKEN")
 	if key == "" {
 		res.Status = model.StatusCritical
 		res.Error = "Missing Wasiliana API Key"
 		return res, nil
 	}
 
-	res.Latency = time.Since(start)
-
-	// Validate API key structure and prefix
+	// Validate API key structure
 	if !strings.HasPrefix(key, "wk_") && len(key) < 16 {
+		res.Latency = time.Since(start)
 		res.Status = model.StatusWarn
 		res.Value = "Unusual Key Format"
 		res.Details = "Expected Wasiliana key with wk_ prefix"
 		return res, nil
 	}
 
+	// Perform an honest TLS/HTTP reachability probe to Wasiliana gateway (no public balance endpoint exists)
+	if cc.Client != nil && cc.Ctx != nil {
+		req, err := http.NewRequestWithContext(cc.Ctx, http.MethodHead, "https://api.wasiliana.com", nil)
+		if err == nil {
+			req.Header.Set("User-Agent", "APIPulse-CLI/0.1.0")
+			resp, reqErr := cc.Client.Do(req)
+			res.Latency = time.Since(start)
+			if reqErr != nil {
+				res.Status = model.StatusCritical
+				res.Value = "Gateway Unreachable"
+				res.Error = fmt.Sprintf("Network error: %s", config.SanitizeError(reqErr))
+				return res, nil
+			}
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4*1024))
+			resp.Body.Close()
+
+			res.Value = "Gateway Reachable (Key Loaded)"
+			res.Status = model.StatusOK
+			res.Details = "Gateway TLS reachable; balance endpoint not exposed publicly by Wasiliana"
+			return res, nil
+		}
+	}
+
+	res.Latency = time.Since(start)
 	res.Value = "Key Configured"
 	res.Status = model.StatusOK
 	res.Details = "Credential loaded (public balance endpoint not exposed by provider)"
-
 	return res, nil
 }

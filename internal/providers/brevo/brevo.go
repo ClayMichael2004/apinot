@@ -49,7 +49,7 @@ func (p *BrevoProvider) Check(cc *providers.CheckContext) (*model.ProviderResult
 		Timestamp: start,
 	}
 
-	key, _ := cc.Resolver.ResolveFirst("BREVO_API_KEY", "SENDINBLUE_API_KEY", "SIB_API_KEY")
+	key, _ := cc.Resolver.ResolveWithOverride(cc.Config.APIKeyEnv, "BREVO_API_KEY", "SENDINBLUE_API_KEY", "SIB_API_KEY")
 	if key == "" {
 		res.Status = model.StatusCritical
 		res.Error = "Missing Brevo API Key"
@@ -60,7 +60,7 @@ func (p *BrevoProvider) Check(cc *providers.CheckContext) (*model.ProviderResult
 	req, err := http.NewRequestWithContext(cc.Ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
 		res.Status = model.StatusCritical
-		res.Error = err.Error()
+		res.Error = config.SanitizeError(err)
 		res.Latency = time.Since(start)
 		return res, nil
 	}
@@ -73,7 +73,7 @@ func (p *BrevoProvider) Check(cc *providers.CheckContext) (*model.ProviderResult
 	res.Latency = time.Since(start)
 	if err != nil {
 		res.Status = model.StatusCritical
-		res.Error = fmt.Sprintf("Network error: %v", err)
+		res.Error = fmt.Sprintf("Network error: %s", config.SanitizeError(err))
 		return res, nil
 	}
 	defer resp.Body.Close()

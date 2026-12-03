@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -37,6 +38,11 @@ type termiiResponse struct {
 }
 
 func (p *TermiiProvider) Check(cc *providers.CheckContext) (*model.ProviderResult, error) {
+	return p.CheckWithBaseURL(cc, "")
+}
+
+// CheckWithBaseURL allows deterministic testing against a local httptest server.
+func (p *TermiiProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBaseURL string) (*model.ProviderResult, error) {
 	start := time.Now()
 	res := &model.ProviderResult{
 		ID:        p.ID(),
@@ -46,18 +52,23 @@ func (p *TermiiProvider) Check(cc *providers.CheckContext) (*model.ProviderResul
 		Timestamp: start,
 	}
 
-	key, _ := cc.Resolver.ResolveFirst("TERMII_API_KEY", "TERMII_KEY")
+	key, _ := cc.Resolver.ResolveWithOverride(cc.Config.APIKeyEnv, "TERMII_API_KEY", "TERMII_KEY")
 	if key == "" {
 		res.Status = model.StatusCritical
 		res.Error = "Missing Termii API Key"
 		return res, nil
 	}
 
-	reqURL := fmt.Sprintf("https://api.ng.termii.com/api/get-balance?api_key=%s", key)
+	baseURL := "https://api.ng.termii.com/api/get-balance"
+	if overrideBaseURL != "" {
+		baseURL = strings.TrimRight(overrideBaseURL, "/")
+	}
+
+	reqURL := fmt.Sprintf("%s?api_key=%s", baseURL, url.QueryEscape(key))
 	req, err := http.NewRequestWithContext(cc.Ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
 		res.Status = model.StatusCritical
-		res.Error = err.Error()
+		res.Error = config.SanitizeError(err)
 		res.Latency = time.Since(start)
 		return res, nil
 	}
@@ -69,7 +80,8 @@ func (p *TermiiProvider) Check(cc *providers.CheckContext) (*model.ProviderResul
 	res.Latency = time.Since(start)
 	if err != nil {
 		res.Status = model.StatusCritical
-		res.Error = fmt.Sprintf("Network error: %v", err)
+		// SanitizeError strips ?api_key=... so secret query strings never leak into terminal/JSON/webhooks.
+		res.Error = fmt.Sprintf("Network error: %s", config.SanitizeError(err))
 		return res, nil
 	}
 	defer resp.Body.Close()
@@ -94,15 +106,20 @@ func (p *TermiiProvider) Check(cc *providers.CheckContext) (*model.ProviderResul
 		return res, nil
 	}
 
-	curr := data.Currency
+	curr := strings.ToUpper(strings.TrimSpace(data.Currency))
 	if curr == "" {
 		curr = "NGN"
 	}
 
 	res.Value = fmt.Sprintf("%s %.2f", curr, data.Balance)
 
-	minThreshold := cc.Config.MinBalanceKES // or reuse configured threshold
-	if minThreshold <= 0 {
+	minThreshold := cc.Config.MinBalanceKES
+	if curr == "USD" {
+		minThreshold = cc.Config.MinBalanceUSD
+		if minThreshold <= 0 {
+			minThreshold = 5.0
+		}
+	} else if minThreshold <= 0 {
 		minThreshold = 1000.0
 	}
 
@@ -111,7 +128,7 @@ func (p *TermiiProvider) Check(cc *providers.CheckContext) (*model.ProviderResul
 		res.Details = "Termii balance is empty (0.00)"
 	} else if data.Balance < minThreshold {
 		res.Status = model.StatusWarn
-		res.Details = fmt.Sprintf("Balance below warning threshold of %.2f %s", minThreshold, curr)
+		res.Details = fmt.Sprintf("Balance below warning threshold of %s %.2f", curr, minThreshold)
 	} else {
 		res.Status = model.StatusOK
 	}

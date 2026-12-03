@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -47,19 +48,19 @@ func (p *TwilioProvider) Check(cc *providers.CheckContext) (*model.ProviderResul
 		Timestamp: start,
 	}
 
-	sid, _ := cc.Resolver.ResolveFirst("TWILIO_ACCOUNT_SID", "TWILIO_SID")
-	token, _ := cc.Resolver.ResolveFirst("TWILIO_AUTH_TOKEN", "TWILIO_TOKEN")
+	sid, _ := cc.Resolver.ResolveWithOverride(cc.Config.AccountSIDEnv, "TWILIO_ACCOUNT_SID", "TWILIO_SID")
+	token, _ := cc.Resolver.ResolveWithOverride(cc.Config.AuthTokenEnv, "TWILIO_AUTH_TOKEN", "TWILIO_TOKEN")
 	if sid == "" || token == "" {
 		res.Status = model.StatusCritical
 		res.Error = "Missing Twilio Account SID or Auth Token"
 		return res, nil
 	}
 
-	reqURL := fmt.Sprintf("https://api.twilio.com/2010-04-01/Accounts/%s/Balance.json", sid)
+	reqURL := fmt.Sprintf("https://api.twilio.com/2010-04-01/Accounts/%s/Balance.json", url.PathEscape(sid))
 	req, err := http.NewRequestWithContext(cc.Ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
 		res.Status = model.StatusCritical
-		res.Error = err.Error()
+		res.Error = config.SanitizeError(err)
 		res.Latency = time.Since(start)
 		return res, nil
 	}
@@ -72,7 +73,7 @@ func (p *TwilioProvider) Check(cc *providers.CheckContext) (*model.ProviderResul
 	res.Latency = time.Since(start)
 	if err != nil {
 		res.Status = model.StatusCritical
-		res.Error = fmt.Sprintf("Network error: %v", err)
+		res.Error = fmt.Sprintf("Network error: %s", config.SanitizeError(err))
 		return res, nil
 	}
 	defer resp.Body.Close()
@@ -99,21 +100,23 @@ func (p *TwilioProvider) Check(cc *providers.CheckContext) (*model.ProviderResul
 
 	res.Value = fmt.Sprintf("%s %s", data.Balance, data.Currency)
 
-	val, err := strconv.ParseFloat(data.Balance, 64)
-	if err == nil {
-		minThreshold := cc.Config.MinBalanceUSD
-		if minThreshold <= 0 {
-			minThreshold = 5.0
-		}
-		if val <= 0 {
-			res.Status = model.StatusCritical
-			res.Details = "Twilio account balance is depleted"
-		} else if val < minThreshold {
-			res.Status = model.StatusWarn
-			res.Details = fmt.Sprintf("Balance below warning threshold of %.2f %s", minThreshold, data.Currency)
-		} else {
-			res.Status = model.StatusOK
-		}
+	val, err := strconv.ParseFloat(strings.TrimSpace(data.Balance), 64)
+	if err != nil {
+		res.Status = model.StatusUnknown
+		res.Details = "Unexpected balance format returned by Twilio"
+		return res, nil
+	}
+
+	minThreshold := cc.Config.MinBalanceUSD
+	if minThreshold <= 0 {
+		minThreshold = 5.0
+	}
+	if val <= 0 {
+		res.Status = model.StatusCritical
+		res.Details = "Twilio account balance is depleted"
+	} else if val < minThreshold {
+		res.Status = model.StatusWarn
+		res.Details = fmt.Sprintf("Balance below warning threshold of %.2f %s", minThreshold, data.Currency)
 	} else {
 		res.Status = model.StatusOK
 	}

@@ -48,7 +48,7 @@ func (p *MobileSasaProvider) Check(cc *providers.CheckContext) (*model.ProviderR
 		Timestamp: start,
 	}
 
-	token, _ := cc.Resolver.ResolveFirst("MOBILESASA_TOKEN", "MOBILESASA_API_KEY", "MBS_TOKEN", "MBS_API_KEY")
+	token, _ := cc.Resolver.ResolveWithOverride(cc.Config.TokenEnv, "MOBILESASA_TOKEN", "MOBILESASA_API_KEY", "MBS_TOKEN", "MBS_API_KEY")
 	if token == "" {
 		res.Status = model.StatusCritical
 		res.Error = "Missing Mobile Sasa token"
@@ -59,7 +59,7 @@ func (p *MobileSasaProvider) Check(cc *providers.CheckContext) (*model.ProviderR
 	req, err := http.NewRequestWithContext(cc.Ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
 		res.Status = model.StatusCritical
-		res.Error = err.Error()
+		res.Error = config.SanitizeError(err)
 		res.Latency = time.Since(start)
 		return res, nil
 	}
@@ -72,7 +72,7 @@ func (p *MobileSasaProvider) Check(cc *providers.CheckContext) (*model.ProviderR
 	res.Latency = time.Since(start)
 	if err != nil {
 		res.Status = model.StatusCritical
-		res.Error = fmt.Sprintf("Network error: %v", err)
+		res.Error = fmt.Sprintf("Network error: %s", config.SanitizeError(err))
 		return res, nil
 	}
 	defer resp.Body.Close()
@@ -94,6 +94,16 @@ func (p *MobileSasaProvider) Check(cc *providers.CheckContext) (*model.ProviderR
 	if err := json.Unmarshal(body, &data); err != nil {
 		res.Status = model.StatusCritical
 		res.Error = "Invalid JSON response from Mobile Sasa"
+		return res, nil
+	}
+
+	if !data.Success {
+		res.Status = model.StatusCritical
+		msg := strings.TrimSpace(data.Message)
+		if msg == "" {
+			msg = "Mobile Sasa API returned success=false"
+		}
+		res.Error = msg
 		return res, nil
 	}
 

@@ -45,8 +45,8 @@ func (p *DarajaProvider) Check(cc *providers.CheckContext) (*model.ProviderResul
 		Timestamp: start,
 	}
 
-	key, _ := cc.Resolver.ResolveFirst("MPESA_CONSUMER_KEY", "DARAJA_CONSUMER_KEY", "MPESA_KEY")
-	sec, _ := cc.Resolver.ResolveFirst("MPESA_CONSUMER_SECRET", "DARAJA_CONSUMER_SECRET", "MPESA_SECRET")
+	key, _ := cc.Resolver.ResolveWithOverride(cc.Config.ConsumerKeyEnv, "MPESA_CONSUMER_KEY", "DARAJA_CONSUMER_KEY", "MPESA_KEY")
+	sec, _ := cc.Resolver.ResolveWithOverride(cc.Config.ConsumerSecretEnv, "MPESA_CONSUMER_SECRET", "DARAJA_CONSUMER_SECRET", "MPESA_SECRET")
 	if key == "" || sec == "" {
 		res.Status = model.StatusCritical
 		res.Error = "Missing Daraja Consumer Key or Secret"
@@ -69,7 +69,7 @@ func (p *DarajaProvider) Check(cc *providers.CheckContext) (*model.ProviderResul
 	req, err := http.NewRequestWithContext(cc.Ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
 		res.Status = model.StatusCritical
-		res.Error = err.Error()
+		res.Error = config.SanitizeError(err)
 		res.Latency = time.Since(start)
 		return res, nil
 	}
@@ -82,7 +82,7 @@ func (p *DarajaProvider) Check(cc *providers.CheckContext) (*model.ProviderResul
 	res.Latency = time.Since(start)
 	if err != nil {
 		res.Status = model.StatusCritical
-		res.Error = fmt.Sprintf("Network error connecting to Daraja %s: %v", envLabel, err)
+		res.Error = fmt.Sprintf("Network error connecting to Daraja %s: %s", envLabel, config.SanitizeError(err))
 		return res, nil
 	}
 	defer resp.Body.Close()
@@ -97,6 +97,9 @@ func (p *DarajaProvider) Check(cc *providers.CheckContext) (*model.ProviderResul
 	if resp.StatusCode != http.StatusOK {
 		res.Status = model.StatusCritical
 		res.Error = fmt.Sprintf("HTTP %d (%s): %s", resp.StatusCode, envLabel, strings.TrimSpace(string(body)))
+		if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusUnauthorized {
+			res.Details = "Verify Consumer Key/Secret and ensure MPESA_ENV matches Sandbox vs Production credentials"
+		}
 		return res, nil
 	}
 

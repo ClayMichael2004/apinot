@@ -4,8 +4,10 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
-	"time"
 
 	"github.com/ClayMichael2004/apipulse/internal/config"
 	"github.com/ClayMichael2004/apipulse/internal/model"
@@ -13,48 +15,51 @@ import (
 	"github.com/ClayMichael2004/apipulse/internal/providers/termii"
 )
 
-func TestTermiiCheck(t *testing.T) {
+func TestTermiiCheckAndErrorRedaction(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("api_key") != "test_termii_key" {
+		if r.URL.Query().Get("api_key") != "SECRET_TERMII_123" {
 			w.WriteHeader(http.StatusUnauthorized)
-			w.Write([]byte(`{"message": "Unauthorized"}`))
+			_, _ = w.Write([]byte(`{"message": "Unauthorized"}`))
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"user": "Michael", "balance": 4500.50, "currency": "NGN"}`))
+		_, _ = w.Write([]byte(`{"user": "Michael", "balance": 4500.50, "currency": "NGN"}`))
 	}))
-	defer server.Close()
 
-	// Termii hardcodes URL to api.ng.termii.com, but we test parsing logic and detector
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("TERMII_API_KEY=SECRET_TERMII_123\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
 	p := &termii.TermiiProvider{}
-	if p.ID() != "termii" {
-		t.Fatalf("expected ID termii, got %s", p.ID())
-	}
-	if p.Mode() != model.ModeBalance {
-		t.Fatalf("expected ModeBalance, got %s", p.Mode())
-	}
-
-	// Test detect
-	tempDir := t.TempDir()
-	resolver := config.NewSecretResolver(tempDir)
-	if p.Detect(resolver) {
-		t.Errorf("expected Detect=false for empty env")
-	}
-
-	// Verify Check Context handling
+	resolver := config.NewSecretResolver(dir)
 	cc := &providers.CheckContext{
 		Ctx:      context.Background(),
 		Client:   server.Client(),
 		Resolver: resolver,
 		Config:   config.ProviderConfig{MinBalanceKES: 1000},
 	}
-	res, err := p.Check(cc)
+
+	res, err := p.CheckWithBaseURL(cc, server.URL)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if res.Status != model.StatusCritical {
-		t.Errorf("expected StatusCritical for missing key, got %s", res.Status)
+	if res.Status != model.StatusOK || res.Value != "NGN 4500.50" {
+		t.Fatalf("expected OK NGN 4500.50, got %s %q", res.Status, res.Value)
 	}
-	_ = time.Second
+
+	// Close server and force network error; confirm secret api_key does not leak in res.Error
+	closedURL := server.URL
+	server.Close()
+	errRes, err := p.CheckWithBaseURL(cc, closedURL)
+	if err != nil {
+		t.Fatalf("unexpected err: %v", err)
+	}
+	if errRes.Status != model.StatusCritical {
+		t.Fatalf("expected StatusCritical on closed server, got %s", errRes.Status)
+	}
+	if strings.Contains(errRes.Error, "SECRET_TERMII_123") {
+		t.Fatalf("Termii error leaked secret api_key: %s", errRes.Error)
+	}
 }

@@ -50,7 +50,7 @@ func (p *PaystackProvider) Check(cc *providers.CheckContext) (*model.ProviderRes
 		Timestamp: start,
 	}
 
-	secKey, _ := cc.Resolver.ResolveFirst("PAYSTACK_SECRET_KEY", "PAYSTACK_SECRET", "PAYSTACK_KEY")
+	secKey, _ := cc.Resolver.ResolveWithOverride(cc.Config.SecretKeyEnv, "PAYSTACK_SECRET_KEY", "PAYSTACK_SECRET", "PAYSTACK_KEY")
 	if secKey == "" {
 		res.Status = model.StatusCritical
 		res.Error = "Missing Paystack secret key"
@@ -61,7 +61,7 @@ func (p *PaystackProvider) Check(cc *providers.CheckContext) (*model.ProviderRes
 	req, err := http.NewRequestWithContext(cc.Ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
 		res.Status = model.StatusCritical
-		res.Error = err.Error()
+		res.Error = config.SanitizeError(err)
 		res.Latency = time.Since(start)
 		return res, nil
 	}
@@ -74,7 +74,7 @@ func (p *PaystackProvider) Check(cc *providers.CheckContext) (*model.ProviderRes
 	res.Latency = time.Since(start)
 	if err != nil {
 		res.Status = model.StatusCritical
-		res.Error = fmt.Sprintf("Network error: %v", err)
+		res.Error = fmt.Sprintf("Network error: %s", config.SanitizeError(err))
 		return res, nil
 	}
 	defer resp.Body.Close()
@@ -99,6 +99,16 @@ func (p *PaystackProvider) Check(cc *providers.CheckContext) (*model.ProviderRes
 		return res, nil
 	}
 
+	if !data.Status {
+		res.Status = model.StatusCritical
+		msg := strings.TrimSpace(data.Message)
+		if msg == "" {
+			msg = "Paystack API returned status=false"
+		}
+		res.Error = msg
+		return res, nil
+	}
+
 	if len(data.Data) == 0 {
 		res.Value = "No active balances"
 		res.Status = model.StatusOK
@@ -107,26 +117,37 @@ func (p *PaystackProvider) Check(cc *providers.CheckContext) (*model.ProviderRes
 
 	var summaryParts []string
 	var primaryBalance float64
-	minThreshold := cc.Config.MinBalanceKES
-	if minThreshold <= 0 {
-		minThreshold = 5000.0
-	}
+	var primaryCurrency string
+	foundPrimary := false
 
 	for _, item := range data.Data {
 		realVal := item.Balance / 100.0
-		summaryParts = append(summaryParts, fmt.Sprintf("%s %.2f", item.Currency, realVal))
-		if item.Currency == "KES" || primaryBalance == 0 {
+		curr := strings.ToUpper(strings.TrimSpace(item.Currency))
+		summaryParts = append(summaryParts, fmt.Sprintf("%s %.2f", curr, realVal))
+		if curr == "KES" || !foundPrimary {
 			primaryBalance = realVal
+			primaryCurrency = curr
+			foundPrimary = true
 		}
+	}
+
+	minThreshold := cc.Config.MinBalanceKES
+	if primaryCurrency == "USD" {
+		minThreshold = cc.Config.MinBalanceUSD
+		if minThreshold <= 0 {
+			minThreshold = 5.0
+		}
+	} else if minThreshold <= 0 {
+		minThreshold = 5000.0
 	}
 
 	res.Value = strings.Join(summaryParts, " | ")
 	if primaryBalance < minThreshold && primaryBalance > 0 {
 		res.Status = model.StatusWarn
-		res.Details = fmt.Sprintf("Balance below threshold of %.2f", minThreshold)
+		res.Details = fmt.Sprintf("%s balance below threshold of %.2f", primaryCurrency, minThreshold)
 	} else if primaryBalance <= 0 {
 		res.Status = model.StatusWarn
-		res.Details = "Zero balance"
+		res.Details = fmt.Sprintf("Zero %s balance", primaryCurrency)
 	} else {
 		res.Status = model.StatusOK
 	}

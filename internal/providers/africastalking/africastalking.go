@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -37,6 +38,11 @@ type atResponse struct {
 }
 
 func (p *AfricaTalkingProvider) Check(cc *providers.CheckContext) (*model.ProviderResult, error) {
+	return p.CheckWithBaseURL(cc, "")
+}
+
+// CheckWithBaseURL allows deterministic testing against a local httptest server.
+func (p *AfricaTalkingProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBaseURL string) (*model.ProviderResult, error) {
 	start := time.Now()
 	res := &model.ProviderResult{
 		ID:        p.ID(),
@@ -46,8 +52,14 @@ func (p *AfricaTalkingProvider) Check(cc *providers.CheckContext) (*model.Provid
 		Timestamp: start,
 	}
 
-	apiKey, _ := cc.Resolver.ResolveFirst("AT_API_KEY", "AFRICASTALKING_API_KEY", "AFRICA_TALKING_KEY", "AFRICAS_TALKING_API_KEY")
-	username, _ := cc.Resolver.ResolveFirst("AT_USERNAME", "AFRICASTALKING_USERNAME", "AFRICA_TALKING_USERNAME")
+	apiKey, _ := cc.Resolver.ResolveWithOverride(cc.Config.APIKeyEnv, "AT_API_KEY", "AFRICASTALKING_API_KEY", "AFRICA_TALKING_KEY", "AFRICAS_TALKING_API_KEY")
+	if apiKey == "" {
+		res.Status = model.StatusCritical
+		res.Error = "Missing Africa's Talking API Key"
+		return res, nil
+	}
+
+	username, _ := cc.Resolver.ResolveWithOverride(cc.Config.UsernameEnv, "AT_USERNAME", "AFRICASTALKING_USERNAME", "AFRICA_TALKING_USERNAME")
 	if username == "" {
 		username = "sandbox"
 	}
@@ -56,12 +68,15 @@ func (p *AfricaTalkingProvider) Check(cc *providers.CheckContext) (*model.Provid
 	if strings.EqualFold(username, "sandbox") {
 		baseURL = "https://api.sandbox.africastalking.com/version1/user"
 	}
+	if overrideBaseURL != "" {
+		baseURL = strings.TrimRight(overrideBaseURL, "/")
+	}
 
-	reqURL := fmt.Sprintf("%s?username=%s", baseURL, username)
+	reqURL := fmt.Sprintf("%s?username=%s", baseURL, url.QueryEscape(username))
 	req, err := http.NewRequestWithContext(cc.Ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
 		res.Status = model.StatusCritical
-		res.Error = err.Error()
+		res.Error = config.SanitizeError(err)
 		res.Latency = time.Since(start)
 		return res, nil
 	}
@@ -74,7 +89,7 @@ func (p *AfricaTalkingProvider) Check(cc *providers.CheckContext) (*model.Provid
 	res.Latency = time.Since(start)
 	if err != nil {
 		res.Status = model.StatusCritical
-		res.Error = fmt.Sprintf("Network error: %v", err)
+		res.Error = fmt.Sprintf("Network error: %s", config.SanitizeError(err))
 		return res, nil
 	}
 	defer resp.Body.Close()
@@ -100,22 +115,35 @@ func (p *AfricaTalkingProvider) Check(cc *providers.CheckContext) (*model.Provid
 	}
 
 	balanceStr := strings.TrimSpace(data.UserData.Balance)
+	if balanceStr == "" {
+		res.Status = model.StatusUnknown
+		res.Error = "Empty balance field returned by Africa's Talking"
+		return res, nil
+	}
 	res.Value = balanceStr
 
-	// Parse monetary amount: e.g. "KES 1450.0000"
+	// Parse monetary amount: e.g. "KES 1,450.0000" or "USD 12.50"
 	parts := strings.Fields(balanceStr)
 	if len(parts) >= 2 {
-		if val, err := strconv.ParseFloat(parts[1], 64); err == nil {
+		currency := strings.ToUpper(parts[0])
+		cleanNum := strings.ReplaceAll(parts[1], ",", "")
+		if val, err := strconv.ParseFloat(cleanNum, 64); err == nil {
 			threshold := cc.Config.MinBalanceKES
-			if threshold <= 0 {
+			if currency == "USD" {
+				threshold = cc.Config.MinBalanceUSD
+				if threshold <= 0 {
+					threshold = 5.0
+				}
+			} else if threshold <= 0 {
 				threshold = 500.0
 			}
+
 			if val <= 0 {
 				res.Status = model.StatusCritical
-				res.Details = "Balance is empty or negative!"
+				res.Details = "Balance is empty or negative"
 			} else if val < threshold {
 				res.Status = model.StatusWarn
-				res.Details = fmt.Sprintf("Below warning threshold of KES %.0f", threshold)
+				res.Details = fmt.Sprintf("Below warning threshold of %s %.2f", currency, threshold)
 			} else {
 				res.Status = model.StatusOK
 			}
@@ -123,6 +151,7 @@ func (p *AfricaTalkingProvider) Check(cc *providers.CheckContext) (*model.Provid
 		}
 	}
 
-	res.Status = model.StatusOK
+	res.Status = model.StatusUnknown
+	res.Details = "Unexpected balance format returned by provider"
 	return res, nil
 }
