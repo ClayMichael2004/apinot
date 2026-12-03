@@ -203,3 +203,45 @@ func TestPersistentStateAcrossManagers(t *testing.T) {
 		t.Fatalf("expected recovery webhook across restarts, got %d webhooks", received)
 	}
 }
+
+func TestFailedWebhookDoesNotAdvanceCooldown(t *testing.T) {
+	failAll := true
+	delivered := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if failAll {
+			w.WriteHeader(http.StatusBadRequest) // Non-retryable 400 keeps test instantaneous
+			return
+		}
+		delivered++
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	opts := alert.Options{
+		EnableDesktop: false,
+		WebhookURL:    server.URL,
+		Cooldown:      4 * time.Hour,
+		StateFile:     statePath,
+	}
+
+	critRes := []model.ProviderResult{
+		{ID: "paystack", Name: "Paystack", Status: model.StatusCritical, Value: "KES 0.00"},
+	}
+
+	// Tick 1: webhook fails -> Process returns error AND must NOT record cooldown/status
+	mgr1 := alert.NewManager(opts)
+	if errs := mgr1.Process(context.Background(), critRes); len(errs) != 1 {
+		t.Fatalf("expected 1 webhook failure error, got %d (%v)", len(errs), errs)
+	}
+
+	// Tick 2: webhook recovers -> fresh Manager must retry immediately instead of sleeping 4h!
+	failAll = false
+	mgr2 := alert.NewManager(opts)
+	if errs := mgr2.Process(context.Background(), critRes); len(errs) != 0 {
+		t.Fatalf("expected successful retry on tick 2, got %v", errs)
+	}
+	if delivered != 1 {
+		t.Fatalf("expected immediate retry delivery on tick 2, got %d", delivered)
+	}
+}

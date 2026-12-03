@@ -23,6 +23,11 @@ type WebhookPayload struct {
 	Action    string               `json:"action,omitempty"`
 }
 
+var webhookBackoff = []time.Duration{
+	250 * time.Millisecond,
+	750 * time.Millisecond,
+}
+
 var defaultWebhookClient = &http.Client{
 	Timeout: 5 * time.Second,
 	Transport: &http.Transport{
@@ -66,28 +71,54 @@ func SendWebhook(ctx context.Context, client *http.Client, webhookURL string, re
 		return fmt.Errorf("failed to encode webhook payload: %w", err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cleanURL, bytes.NewBuffer(payload))
-	if err != nil {
-		return fmt.Errorf("failed to create webhook request: %s", config.SanitizeWebhookError(err))
-	}
+	maxAttempts := 1 + len(webhookBackoff)
+	var lastErr error
 
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "APINot-AlertEngine/0.1.0")
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		if attempt > 0 {
+			delay := webhookBackoff[attempt-1]
+			timer := time.NewTimer(delay)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return fmt.Errorf("webhook retry aborted: %w", ctx.Err())
+			case <-timer.C:
+			}
+		}
 
-	resp, err := client.Do(req)
-	if err != nil {
-		return fmt.Errorf("webhook request failed: %s", config.SanitizeWebhookError(err))
-	}
-	defer func() {
+		req, reqErr := http.NewRequestWithContext(ctx, http.MethodPost, cleanURL, bytes.NewReader(payload))
+		if reqErr != nil {
+			return fmt.Errorf("failed to create webhook request: %s", config.SanitizeWebhookError(reqErr))
+		}
+
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("User-Agent", "APINot-AlertEngine/0.1.0")
+
+		resp, doErr := client.Do(req)
+		if doErr != nil {
+			lastErr = fmt.Errorf("webhook request failed: %s", config.SanitizeWebhookError(doErr))
+			if ctx.Err() != nil {
+				return lastErr
+			}
+			continue // Transient network error: retry
+		}
+
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 8*1024))
 		resp.Body.Close()
-	}()
 
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("webhook returned HTTP %d", resp.StatusCode)
+		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+			return nil
+		}
+
+		lastErr = fmt.Errorf("webhook returned HTTP %d", resp.StatusCode)
+		// Retry only on rate limit (429) or upstream 5xx errors.
+		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
+			continue
+		}
+		return lastErr
 	}
 
-	return nil
+	return lastErr
 }
 
 func formatSlackPayload(res model.ProviderResult) ([]byte, error) {

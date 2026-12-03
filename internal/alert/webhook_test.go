@@ -1,9 +1,14 @@
 package alert
 
 import (
+	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/ClayMichael2004/apinot/internal/model"
 )
@@ -55,5 +60,48 @@ func TestIsHeadlessDetection(t *testing.T) {
 	t.Setenv("APINOT_HEADLESS", "1")
 	if !IsHeadless() {
 		t.Fatalf("expected IsHeadless=true when APINOT_HEADLESS=1")
+	}
+}
+
+func TestWebhookRetriesTransientErrorsAndSkips400(t *testing.T) {
+	orig := webhookBackoff
+	webhookBackoff = []time.Duration{time.Millisecond, time.Millisecond}
+	defer func() { webhookBackoff = orig }()
+
+	var attempts atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := attempts.Add(1)
+		switch n {
+		case 1:
+			w.WriteHeader(http.StatusServiceUnavailable)
+		case 2:
+			w.WriteHeader(http.StatusTooManyRequests)
+		default:
+			w.WriteHeader(http.StatusOK)
+		}
+	}))
+	defer srv.Close()
+
+	res := model.ProviderResult{ID: "paystack", Name: "Paystack", Status: model.StatusCritical, Value: "KES 0.00"}
+	if err := SendWebhook(context.Background(), srv.Client(), srv.URL, res); err != nil {
+		t.Fatalf("expected SendWebhook to recover on 3rd attempt, got: %v", err)
+	}
+	if attempts.Load() != 3 {
+		t.Fatalf("expected 3 attempts (503 -> 429 -> 200), got %d", attempts.Load())
+	}
+
+	// Non-retryable 400 Bad Request must stop after 1 attempt
+	var badAttempts atomic.Int32
+	badSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		badAttempts.Add(1)
+		w.WriteHeader(http.StatusBadRequest)
+	}))
+	defer badSrv.Close()
+
+	if err := SendWebhook(context.Background(), badSrv.Client(), badSrv.URL, res); err == nil {
+		t.Fatalf("expected HTTP 400 to return an error")
+	}
+	if badAttempts.Load() != 1 {
+		t.Fatalf("expected 400 Bad Request not to retry, got %d attempts", badAttempts.Load())
 	}
 }

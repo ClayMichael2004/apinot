@@ -126,16 +126,17 @@ func (m *Manager) Process(ctx context.Context, results []model.ProviderResult) [
 			isRecovery = true
 		}
 
-		m.lastStatus[r.ID] = r.Status
-
 		if !shouldAlert {
+			m.lastStatus[r.ID] = r.Status
 			continue
 		}
 
-		m.lastAlertTime[r.ID] = now
+		attempted := 0
+		succeeded := 0
 
 		// 1. Dispatch Desktop Notification
 		if m.opts.EnableDesktop {
+			attempted++
 			title := fmt.Sprintf("APINot: %s Alert", r.Name)
 			msg := fmt.Sprintf("[%s] %s: %s", r.Status, r.Category, r.Value)
 			if isRecovery {
@@ -149,6 +150,8 @@ func (m *Manager) Process(ctx context.Context, results []model.ProviderResult) [
 
 			if err := SendDesktopNotification(title, msg); err != nil {
 				errs = append(errs, fmt.Errorf("desktop alert failed for %s: %w", r.ID, err))
+			} else {
+				succeeded++
 			}
 		}
 
@@ -165,9 +168,19 @@ func (m *Manager) Process(ctx context.Context, results []model.ProviderResult) [
 		}
 
 		for _, target := range targets {
+			attempted++
 			if err := SendWebhook(ctx, m.client, target.URL, r); err != nil {
 				errs = append(errs, fmt.Errorf("webhook %q (%s) failed for %s: %w", target.Name, config.Redact(target.URL), r.ID, err))
+			} else {
+				succeeded++
 			}
+		}
+
+		// Only advance status & cooldown when at least one alert channel succeeded (or none were configured).
+		// If every delivery target failed, preserve previous state so the next cycle retries immediately.
+		if attempted == 0 || succeeded > 0 {
+			m.lastStatus[r.ID] = r.Status
+			m.lastAlertTime[r.ID] = now
 		}
 	}
 
