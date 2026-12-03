@@ -43,9 +43,10 @@ type ProviderResult struct {
 	Value     string          `json:"value"`
 	Balances  []BalanceMetric `json:"balances,omitempty"`
 	Details   string          `json:"details,omitempty"`
-	Latency   time.Duration   `json:"latency"`
-	Timestamp time.Time       `json:"timestamp"`
-	Error     string          `json:"error,omitempty"`
+	Latency    time.Duration   `json:"latency"`
+	Timestamp  time.Time       `json:"timestamp"`
+	Error      string          `json:"error,omitempty"`
+	Suggestion string          `json:"suggestion,omitempty"`
 }
 
 // MarshalJSON provides clean JSON serialization (converting latency to ms).

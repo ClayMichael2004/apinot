@@ -85,6 +85,9 @@ func renderStyled(res *engine.EngineResult) {
 		if r.Error != "" {
 			fmt.Printf("  └─ %s\n", critStyle.Render(r.Error))
 		}
+		if r.Suggestion != "" {
+			fmt.Printf("  └─ %s\n", metaStyle.Render("Fix: "+r.Suggestion))
+		}
 	}
 
 	fmt.Println(lipgloss.NewStyle().Foreground(gray).Render(strings.Repeat("─", 94)))
@@ -109,6 +112,9 @@ func renderPlain(res *engine.EngineResult) {
 		}
 		if r.Error != "" {
 			fmt.Printf("  Error: %s\n", r.Error)
+		}
+		if r.Suggestion != "" {
+			fmt.Printf("  Fix: %s\n", r.Suggestion)
 		}
 	}
 }

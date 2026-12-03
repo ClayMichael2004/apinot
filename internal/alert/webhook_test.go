@@ -15,12 +15,13 @@ import (
 
 func TestWebhookPayloadFormatters(t *testing.T) {
 	res := model.ProviderResult{
-		ID:       "paystack",
-		Name:     "Paystack",
-		Category: "Payouts / Merchant",
-		Status:   model.StatusCritical,
-		Value:    "KES 0.00",
-		Details:  "Zero balance",
+		ID:         "paystack",
+		Name:       "Paystack",
+		Category:   "Payouts / Merchant",
+		Status:     model.StatusCritical,
+		Value:      "KES 0.00",
+		Details:    "Zero balance",
+		Suggestion: "Top up Paystack settlement balance",
 	}
 
 	slackRaw, err := formatSlackPayload(res)
@@ -34,6 +35,9 @@ func TestWebhookPayloadFormatters(t *testing.T) {
 	if _, ok := slackObj["attachments"]; !ok {
 		t.Fatalf("expected Slack payload to include attachments, got: %s", string(slackRaw))
 	}
+	if !strings.Contains(string(slackRaw), "Top up Paystack") {
+		t.Fatalf("expected Slack payload to include Suggestion fix, got: %s", string(slackRaw))
+	}
 
 	discordRaw, err := formatDiscordPayload(res)
 	if err != nil {
@@ -46,13 +50,16 @@ func TestWebhookPayloadFormatters(t *testing.T) {
 	if _, ok := discordObj["embeds"]; !ok {
 		t.Fatalf("expected Discord payload to include embeds, got: %s", string(discordRaw))
 	}
+	if !strings.Contains(string(discordRaw), "Top up Paystack") {
+		t.Fatalf("expected Discord payload to include Suggestion fix, got: %s", string(discordRaw))
+	}
 
 	genericRaw, err := formatGenericPayload(res)
 	if err != nil {
 		t.Fatalf("formatGenericPayload error: %v", err)
 	}
-	if !strings.Contains(string(genericRaw), `"event":"apinot.alert"`) {
-		t.Fatalf("expected generic payload event field, got: %s", string(genericRaw))
+	if !strings.Contains(string(genericRaw), `"event":"apinot.alert"`) || !strings.Contains(string(genericRaw), `"action":"Top up Paystack`) {
+		t.Fatalf("expected generic payload event and action fields, got: %s", string(genericRaw))
 	}
 }
 

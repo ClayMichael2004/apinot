@@ -140,6 +140,9 @@ func formatSlackPayload(res model.ProviderResult) ([]byte, error) {
 	if res.Error != "" {
 		text += fmt.Sprintf("\n*Error:* `%s`", res.Error)
 	}
+	if res.Suggestion != "" {
+		text += fmt.Sprintf("\n*Fix:* %s", res.Suggestion)
+	}
 
 	slackBody := map[string]interface{}{
 		"text": title,
@@ -173,6 +176,9 @@ func formatDiscordPayload(res model.ProviderResult) ([]byte, error) {
 	if res.Error != "" {
 		desc += fmt.Sprintf("\n**Error:** `%s`", res.Error)
 	}
+	if res.Suggestion != "" {
+		desc += fmt.Sprintf("\n**Fix:** %s", res.Suggestion)
+	}
 
 	discordBody := map[string]interface{}{
 		"embeds": []map[string]interface{}{
@@ -196,6 +202,7 @@ func formatGenericPayload(res model.ProviderResult) ([]byte, error) {
 		Event:     "apinot.alert",
 		Timestamp: time.Now().UTC().Format(time.RFC3339),
 		Result:    res,
+		Action:    res.Suggestion,
 	}
 	return json.Marshal(p)
 }

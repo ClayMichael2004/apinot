@@ -2,11 +2,13 @@ package engine_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -246,5 +248,85 @@ func TestEngineRunsExplicitEnabledProvidersWhenMissingAndDryRun(t *testing.T) {
 	}
 	if dryRes.Total != 1 || dryRes.Results[0].Value != "DRY-RUN (no network call)" {
 		t.Fatalf("unexpected dry-run result: %+v", dryRes.Results)
+	}
+}
+
+type retryAndExplainTestProvider struct {
+	id  string
+	url string
+}
+
+func (p *retryAndExplainTestProvider) ID() string                          { return p.id }
+func (p *retryAndExplainTestProvider) Name() string                        { return p.id }
+func (p *retryAndExplainTestProvider) Category() string                    { return "Test" }
+func (p *retryAndExplainTestProvider) Mode() model.ProviderMode            { return model.ModeProbe }
+func (p *retryAndExplainTestProvider) Detect(r *config.SecretResolver) bool { return false }
+func (p *retryAndExplainTestProvider) Check(cc *providers.CheckContext) (*model.ProviderResult, error) {
+	req, _ := http.NewRequestWithContext(cc.Ctx, http.MethodGet, p.url, nil)
+	resp, err := cc.Client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return &model.ProviderResult{
+			ID:     p.ID(),
+			Name:   p.Name(),
+			Status: model.StatusCritical,
+			Error:  fmt.Sprintf("HTTP %d ResultCode: 1037", resp.StatusCode),
+		}, nil
+	}
+	return &model.ProviderResult{ID: p.ID(), Name: p.Name(), Status: model.StatusOK, Value: "OK"}, nil
+}
+
+func TestEngineTransientRetryAndAutoExplainSuggestion(t *testing.T) {
+	// 1. 503 followed by 200 succeeds cleanly via engine retryingTransport
+	var hits503 atomic.Int32
+	srv503 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if hits503.Add(1) == 1 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv503.Close()
+
+	// 2. 401 does NOT retry (1 hit) and auto-attaches translator.Explain suggestion for ResultCode: 1037
+	var hits401 atomic.Int32
+	srv401 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits401.Add(1)
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer srv401.Close()
+
+	providers.Register(&retryAndExplainTestProvider{id: "test_retry_503", url: srv503.URL})
+	providers.Register(&retryAndExplainTestProvider{id: "test_noret_401", url: srv401.URL})
+
+	dir := t.TempDir()
+	eng := engine.NewEngine(config.DefaultConfig(), config.NewSecretResolver(dir))
+	res, err := eng.Run(context.Background(), engine.CheckOptions{
+		Timeout:   5 * time.Second,
+		Directory: dir,
+		Providers: []string{"test_retry_503", "test_noret_401"},
+	})
+	if err != nil {
+		t.Fatalf("engine.Run failed: %v", err)
+	}
+	if hits503.Load() != 2 {
+		t.Fatalf("expected 503 endpoint to be retried once (2 hits), got %d", hits503.Load())
+	}
+	if hits401.Load() != 1 {
+		t.Fatalf("expected 401 endpoint not to retry (1 hit), got %d", hits401.Load())
+	}
+
+	for _, r := range res.Results {
+		if r.ID == "test_retry_503" && r.Status != model.StatusOK {
+			t.Fatalf("expected retry 503 to recover to OK, got %+v", r)
+		}
+		if r.ID == "test_noret_401" {
+			if !strings.Contains(r.Suggestion, "DS Timeout") {
+				t.Fatalf("expected auto-attached DS Timeout suggestion, got %q", r.Suggestion)
+			}
+		}
 	}
 }

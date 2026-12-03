@@ -4,14 +4,18 @@ import (
 	"context"
 	"crypto/tls"
 	"fmt"
+	"io"
+	"math/rand"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/ClayMichael2004/apinot/internal/config"
 	"github.com/ClayMichael2004/apinot/internal/model"
 	"github.com/ClayMichael2004/apinot/internal/providers"
+	"github.com/ClayMichael2004/apinot/internal/translator"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -46,6 +50,51 @@ type Engine struct {
 	client   *http.Client
 }
 
+type retryingTransport struct {
+	base http.RoundTripper
+}
+
+func (rt *retryingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := rt.base.RoundTrip(req)
+
+	// Retry once for idempotent GET/HEAD requests on transient network errors or 429/502/503/504.
+	if (req.Method != http.MethodGet && req.Method != http.MethodHead) || req.Body != nil {
+		return resp, err
+	}
+	shouldRetry := false
+	if err != nil && req.Context().Err() == nil {
+		shouldRetry = true
+	} else if err == nil && resp != nil && (resp.StatusCode == http.StatusTooManyRequests ||
+		resp.StatusCode == http.StatusBadGateway ||
+		resp.StatusCode == http.StatusServiceUnavailable ||
+		resp.StatusCode == http.StatusGatewayTimeout) {
+		shouldRetry = true
+	}
+
+	if !shouldRetry {
+		return resp, err
+	}
+
+	if resp != nil {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4*1024))
+		resp.Body.Close()
+	}
+
+	jitter := 150*time.Millisecond + time.Duration(rand.Intn(150))*time.Millisecond
+	timer := time.NewTimer(jitter)
+	select {
+	case <-req.Context().Done():
+		timer.Stop()
+		if err != nil {
+			return nil, err
+		}
+		return nil, req.Context().Err()
+	case <-timer.C:
+	}
+
+	return rt.base.RoundTrip(req.Clone(req.Context()))
+}
+
 // NewEngine creates an engine instance.
 func NewEngine(cfg *config.Config, resolver *config.SecretResolver) *Engine {
 	// Per-request timeout is controlled via context.WithTimeout in Run(), so we do not hardcode
@@ -65,7 +114,7 @@ func NewEngine(cfg *config.Config, resolver *config.SecretResolver) *Engine {
 	}
 
 	client := &http.Client{
-		Transport: transport,
+		Transport: &retryingTransport{base: transport},
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
@@ -213,6 +262,11 @@ func (e *Engine) Run(parentCtx context.Context, opts CheckOptions) (*EngineResul
 			secrets := e.resolver.ResolvedSecrets()
 			res.Error = config.ScrubSecrets(res.Error, secrets)
 			res.Details = config.ScrubSecrets(res.Details, secrets)
+			if (res.Status == model.StatusCritical || res.Status == model.StatusWarn) && res.Suggestion == "" {
+				if rule, matched := translator.Explain(strings.TrimSpace(res.Error + " " + res.Details)); matched {
+					res.Suggestion = config.ScrubSecrets(fmt.Sprintf("%s — %s", rule.Title, rule.Action), secrets)
+				}
+			}
 
 			mu.Lock()
 			resultsMap[provider.ID()] = *res
