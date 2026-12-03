@@ -1,0 +1,52 @@
+name: Release APIPulse Binaries
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Run Tests
+        run: go test -race ./...
+
+      - name: Cross-Compile Static Binaries
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          mkdir -p dist
+          VER="${VERSION#v}"
+          LDFLAGS="-s -w -X main.version=${VER}"
+
+          for pair in "linux amd64" "linux arm64" "darwin amd64" "darwin arm64"; do
+            set -- $pair
+            GOOS=$1 GOARCH=$2 CGO_ENABLED=0 go build -ldflags="${LDFLAGS}" -o dist/apipulse ./cmd/apipulse
+            tar -czf "dist/apipulse_${1}_${2}.tar.gz" -C dist apipulse
+            rm -f dist/apipulse
+          done
+
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="${LDFLAGS}" -o dist/apipulse.exe ./cmd/apipulse
+          (cd dist && zip -q "apipulse_windows_amd64.zip" apipulse.exe && rm -f apipulse.exe)
+
+          (cd dist && sha256sum apipulse_* > checksums.txt)
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ github.ref_name }}" dist/* \
+            --title "APIPulse ${{ github.ref_name }}" \
+            --generate-notes
