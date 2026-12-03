@@ -72,7 +72,12 @@ templ DocsUserManualPage() {
 								<tr>
 									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-s, --strict</td>
 									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">false</td>
-									<td class="py-2.5 px-5 text-gray-700">Exits with status code 1 when any checked provider is in WARN or CRITICAL state.</td>
+									<td class="py-2.5 px-5 text-gray-700">Exits non-zero when any provider warns/fails or when 0 providers are evaluated (use --fail-on=critical for deploys).</td>
+								</tr>
+								<tr>
+									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">--fail-on</td>
+									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">"" (critical | warn)</td>
+									<td class="py-2.5 px-5 text-gray-700">CI severity policy: critical exits 1 only on CRITICAL (0 on soft WARN); warn exits 2 on WARN and 1 on CRITICAL.</td>
 								</tr>
 								<tr>
 									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-a, --all</td>
@@ -80,9 +85,34 @@ templ DocsUserManualPage() {
 									<td class="py-2.5 px-5 text-gray-700">Checks all 10 supported providers even if credentials are not found locally.</td>
 								</tr>
 								<tr>
+									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">--provider</td>
+									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">"" (comma list)</td>
+									<td class="py-2.5 px-5 text-gray-700">Limits the run to specific provider IDs or aliases (e.g. --provider paystack,daraja).</td>
+								</tr>
+								<tr>
 									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-d, --dir</td>
 									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">.</td>
 									<td class="py-2.5 px-5 text-gray-700">Target directory to scan for .env and .apipulse.yaml.</td>
+								</tr>
+								<tr>
+									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-c, --config</td>
+									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">""</td>
+									<td class="py-2.5 px-5 text-gray-700">Explicit path to a .apipulse.yaml file (fails immediately if missing or invalid).</td>
+								</tr>
+								<tr>
+									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">--env-file</td>
+									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">""</td>
+									<td class="py-2.5 px-5 text-gray-700">Explicit path to a .env file (fails immediately if missing).</td>
+								</tr>
+								<tr>
+									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">--no-dotenv</td>
+									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">false</td>
+									<td class="py-2.5 px-5 text-gray-700">Ignores .env files on disk and reads host environment variables only (recommended for CI/containers).</td>
+								</tr>
+								<tr>
+									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">--dry-run</td>
+									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">false</td>
+									<td class="py-2.5 px-5 text-gray-700">Verifies config and credential presence locally without opening outbound sockets.</td>
 								</tr>
 								<tr>
 									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-t, --timeout</td>
@@ -123,7 +153,7 @@ templ DocsUserManualPage() {
 								<tr>
 									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-n, --notify</td>
 									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">true</td>
-									<td class="py-2.5 px-5 text-gray-700">Enables native desktop popup notifications on Linux, macOS, and Windows.</td>
+									<td class="py-2.5 px-5 text-gray-700">Enables desktop popups (automatically suppressed in headless CI/Linux containers unless explicitly forced).</td>
 								</tr>
 								<tr>
 									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-w, --webhook</td>
@@ -136,14 +166,24 @@ templ DocsUserManualPage() {
 									<td class="py-2.5 px-5 text-gray-700">Minimum wait before re-alerting on an unchanged warning or critical state.</td>
 								</tr>
 								<tr>
-									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">--once</td>
-									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">false</td>
-									<td class="py-2.5 px-5 text-gray-700">Runs one check cycle, sends any triggered alerts, and exits immediately (for cron jobs and GitHub Actions).</td>
+									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">--state-file</td>
+									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">~/.local/state/apipulse/state.json</td>
+									<td class="py-2.5 px-5 text-gray-700">Persists alert cooldown and recovery transitions across --once cron executions (0600 permissions; empty disables).</td>
 								</tr>
 								<tr>
-									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">--strict</td>
+									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">--once</td>
 									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">false</td>
-									<td class="py-2.5 px-5 text-gray-700">Used with --once; exits with status code 1 when any provider is WARN or CRITICAL.</td>
+									<td class="py-2.5 px-5 text-gray-700">Runs one check cycle, updates persisted state, dispatches triggered alerts, and exits immediately.</td>
+								</tr>
+								<tr>
+									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">--strict / --fail-on</td>
+									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">false / ""</td>
+									<td class="py-2.5 px-5 text-gray-700">Used with --once to enforce CI exit codes (1 on CRITICAL or 0 providers, 2 on WARN when enabled).</td>
+								</tr>
+								<tr>
+									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">--no-dotenv / -c / --env-file / --provider</td>
+									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">(optional)</td>
+									<td class="py-2.5 px-5 text-gray-700">Host-env-only mode, explicit YAML config path, explicit .env path, and provider filtering reloaded per cycle.</td>
 								</tr>
 								<tr>
 									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-t, --timeout</td>
@@ -464,11 +504,15 @@ templ DocsUserManualPage() {
 								<tbody class="divide-y divide-gray-200">
 									<tr>
 										<td class="py-2.5 px-5 font-mono text-xs font-bold text-[#0f2d52] whitespace-nowrap">0</td>
-										<td class="py-2.5 px-5 text-gray-700">Command succeeded, or all checked providers are healthy (or --strict was not set).</td>
+										<td class="py-2.5 px-5 text-gray-700">Command succeeded and evaluated providers are healthy (or only WARN when --fail-on=critical is set).</td>
 									</tr>
 									<tr>
 										<td class="py-2.5 px-5 font-mono text-xs font-bold text-[#0f2d52] whitespace-nowrap">1</td>
-										<td class="py-2.5 px-5 text-gray-700">Invalid CLI arguments/config, or at least one provider reported WARN or CRITICAL under check --strict or watch --once --strict.</td>
+										<td class="py-2.5 px-5 text-gray-700">Invalid CLI arguments or strict YAML key, 0 providers evaluated under gate mode, or any CRITICAL failure.</td>
+									</tr>
+									<tr>
+										<td class="py-2.5 px-5 font-mono text-xs font-bold text-[#0f2d52] whitespace-nowrap">2</td>
+										<td class="py-2.5 px-5 text-gray-700">At least one evaluated provider reported WARN (and no CRITICAL) under --strict or --fail-on=warn.</td>
 									</tr>
 								</tbody>
 							</table>
@@ -480,7 +524,7 @@ templ DocsUserManualPage() {
 				<div class="bg-white border border-gray-300 rounded-lg overflow-hidden">
 					<div class="bg-gray-50 border-b border-gray-200 px-5 py-3 flex flex-wrap items-baseline justify-between gap-2">
 						<h2 class="text-base font-bold text-[#0f2d52]">Built-in Default Thresholds &amp; YAML Keys</h2>
-						<span class="text-xs text-gray-600">Used automatically when no custom global, local, or CLI threshold is set.</span>
+						<span class="text-xs text-gray-600">All providers also accept currency-keyed warn_below / critical_below maps (e.g. warn_below: &#123; NGN: 50000 &#125;).</span>
 					</div>
 					<div class="overflow-x-auto">
 						<table class="w-full text-left border-collapse text-sm">
@@ -693,9 +737,9 @@ templ DocsReleaseNotesPage() {
 					<div class="bg-white border border-gray-300 rounded-lg p-6">
 						<h3 class="text-base font-bold text-[#0f2d52] mb-3">Unified Balance &amp; Health Monitoring</h3>
 						<ul class="space-y-2 text-sm text-[#171a21] leading-relaxed">
-							<li>Live monetary and unit balance checks for Africa's Talking, Mobile Sasa, Paystack, Flutterwave, Termii, Twilio, and Brevo.</li>
-							<li>Transparent credential and environment checks for M-Pesa Daraja, Wasiliana, and OpenAI.</li>
-							<li>Machine-readable JSON output and strict deployment exit codes for CI/CD gates.</li>
+							<li>Live monetary and unit balance checks for Africa's Talking, Mobile Sasa, Paystack, Flutterwave, Termii, Twilio, and Brevo—evaluating every active currency wallet with structured balances[] JSON output.</li>
+							<li>Transparent credential and environment validation for M-Pesa Daraja and OpenAI, plus honest UNVERIFIED reachability checks for Wasiliana.</li>
+							<li>Distinct CI/CD deployment exit codes (0/1/2), 0-provider gate protection, --fail-on=critical|warn, --no-dotenv, and --dry-run inspection.</li>
 						</ul>
 					</div>
 
@@ -711,19 +755,18 @@ templ DocsReleaseNotesPage() {
 					<div class="bg-white border border-gray-300 rounded-lg p-6">
 						<h3 class="text-base font-bold text-[#0f2d52] mb-3">Automated Desktop &amp; Team Alerts</h3>
 						<ul class="space-y-2 text-sm text-[#171a21] leading-relaxed">
-							<li>Scheduled background monitoring with automatic .env and .apipulse.yaml reloading per cycle, plus a single-run mode for cloud cron jobs and GitHub Actions.</li>
-							<li>Native desktop notifications across Linux, macOS, and Windows.</li>
+							<li>Scheduled background monitoring with automatic .env and .apipulse.yaml reloading per cycle, plus persistent state.json deduplication for --once cron jobs and GitHub Actions.</li>
+							<li>Native desktop notifications across Linux, macOS, and Windows (auto-disabled safely in headless CI or containers).</li>
 							<li>Simultaneous Discord, Slack, and custom webhook delivery with anti-spam cooldowns, recovery notifications, and on_warning/on_critical alert filters.</li>
 						</ul>
 					</div>
 
 					<div class="bg-white border border-gray-300 rounded-lg p-6">
-						<h3 class="text-base font-bold text-[#0f2d52] mb-3">Zero-Friction Setup &amp; Configuration</h3>
+						<h3 class="text-base font-bold text-[#0f2d52] mb-3">Zero-Friction Setup &amp; Security Hardening</h3>
 						<ul class="space-y-2 text-sm text-[#171a21] leading-relaxed">
-							<li>Global webhook persistence across all local projects using simple config commands with private owner-only file permissions.</li>
-							<li>User-defined global, project-local, and per-run balance thresholds with automatic fallback to built-in defaults.</li>
-							<li>Prebuilt static binary installation with SHA-256 verification requiring no sudo permissions or repository cloning.</li>
-							<li>Automatic masking of API keys and webhook tokens in terminal summaries and network error output.</li>
+							<li>Global webhook persistence across all local projects using simple config commands with private 0700/0600 owner-only file permissions.</li>
+							<li>User-defined global, project-local, per-currency, and per-run balance thresholds validated strictly with KnownFields YAML checking.</li>
+							<li>HTTP redirects disabled, TLS 1.2+ enforced, and resolved API keys plus webhook tokens scrubbed automatically from terminal and error output.</li>
 						</ul>
 					</div>
 				</div>
