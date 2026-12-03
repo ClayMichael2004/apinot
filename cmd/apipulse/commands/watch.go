@@ -31,6 +31,11 @@ var (
 	flagWatchDir        string
 	flagWatchThresholds []string
 	flagWatchStateFile  string
+	flagWatchConfig     string
+	flagWatchEnvFile    string
+	flagWatchNoDotenv   bool
+	flagWatchProviders  []string
+	flagWatchFailOn     string
 )
 
 var watchCmd = &cobra.Command{
@@ -43,6 +48,10 @@ var watchCmd = &cobra.Command{
   apipulse watch --webhook https://hooks.slack.com/services/...
   apipulse watch --once # Runs once and alerts (ideal for cron jobs)`,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if err := validateFailOn(flagWatchFailOn); err != nil {
+			return err
+		}
+
 		dir := flagWatchDir
 		if dir == "" {
 			dir = "."
@@ -70,7 +79,7 @@ var watchCmd = &cobra.Command{
 			}
 		}
 
-		cfg, err := config.LoadConfig(dir)
+		cfg, err := config.LoadConfigFromPath(dir, flagWatchConfig)
 		if err != nil {
 			return fmt.Errorf("config error: %w", err)
 		}
@@ -81,7 +90,10 @@ var watchCmd = &cobra.Command{
 			}
 		}
 
-		resolver := config.NewSecretResolver(dir)
+		resolver, err := config.NewSecretResolverWithOptions(dir, flagWatchEnvFile, flagWatchNoDotenv)
+		if err != nil {
+			return err
+		}
 		resolvedWebhooks := config.ResolveWebhooks(flagWatchWebhook, cfg, resolver)
 
 		if flagWatchSave && strings.TrimSpace(flagWatchWebhook) != "" {
@@ -178,29 +190,34 @@ var watchCmd = &cobra.Command{
 		fmt.Println(metaStyle.Render("   Press Ctrl+C to stop."))
 		fmt.Println()
 
-		runCheck := func(t time.Time) bool {
+		runCheck := func(t time.Time) *engine.EngineResult {
 			// Reload config and .env per cycle so updated keys or thresholds take effect without restarting.
-			cycleCfg, loadErr := config.LoadConfig(dir)
+			cycleCfg, loadErr := config.LoadConfigFromPath(dir, flagWatchConfig)
 			if loadErr != nil {
 				fmt.Printf("[%s] ❌ Config reload error: %v\n", t.Format("15:04:05"), loadErr)
-				return true
+				return nil
 			}
 			for _, spec := range flagWatchThresholds {
 				_, _ = config.ParseThresholdArg(cycleCfg, spec)
 			}
-			cycleResolver := config.NewSecretResolver(dir)
+			cycleResolver, resErr := config.NewSecretResolverWithOptions(dir, flagWatchEnvFile, flagWatchNoDotenv)
+			if resErr != nil {
+				fmt.Printf("[%s] ❌ Env reload error: %v\n", t.Format("15:04:05"), resErr)
+				return nil
+			}
 			eng := engine.NewEngine(cycleCfg, cycleResolver)
 
 			opts := engine.CheckOptions{
 				Timeout:   time.Duration(flagWatchTimeout) * time.Millisecond,
 				Directory: dir,
 				All:       false,
+				Providers: flagWatchProviders,
 			}
 
 			res, err := eng.Run(ctx, opts)
 			if err != nil {
 				fmt.Printf("[%s] ❌ Engine run error: %v\n", t.Format("15:04:05"), err)
-				return true
+				return nil
 			}
 
 			ui.RenderTable(res)
@@ -209,16 +226,18 @@ var watchCmd = &cobra.Command{
 			for _, aErr := range alertErrors {
 				fmt.Printf("[%s] ⚠️ Alert error: %v\n", t.Format("15:04:05"), aErr)
 			}
-			return res.HasFailures()
+			return res
 		}
 
 		// Initial check immediately on startup
-		hadFailure := runCheck(time.Now())
+		firstRes := runCheck(time.Now())
 
 		if flagWatchOnce {
 			fmt.Println("Completed single watch cycle (--once). Exiting.")
-			if flagWatchStrict && hadFailure {
-				os.Exit(1)
+			if flagWatchStrict || flagWatchFailOn != "" {
+				if exitCode := evaluateCIExitCode(firstRes, flagWatchStrict, flagWatchFailOn); exitCode != 0 {
+					os.Exit(exitCode)
+				}
 			}
 			return nil
 		}
@@ -251,4 +270,9 @@ func init() {
 	watchCmd.Flags().StringVarP(&flagWatchDir, "dir", "d", ".", "Target directory containing .env or .apipulse.yaml")
 	watchCmd.Flags().StringArrayVar(&flagWatchThresholds, "threshold", nil, "Override provider warning threshold (e.g. --threshold at=2000)")
 	watchCmd.Flags().StringVar(&flagWatchStateFile, "state-file", alert.DefaultStatePath(), "Path to persist alert cooldown/recovery state (empty disables)")
+	watchCmd.Flags().StringVarP(&flagWatchConfig, "config", "c", "", "Explicit path to .apipulse.yaml config file")
+	watchCmd.Flags().StringVar(&flagWatchEnvFile, "env-file", "", "Explicit path to .env file")
+	watchCmd.Flags().BoolVar(&flagWatchNoDotenv, "no-dotenv", false, "Ignore .env files and read host environment variables only")
+	watchCmd.Flags().StringSliceVar(&flagWatchProviders, "provider", nil, "Filter to specific provider IDs or aliases (comma-separated)")
+	watchCmd.Flags().StringVar(&flagWatchFailOn, "fail-on", "", "With --once, CI exit severity policy: critical or warn")
 }

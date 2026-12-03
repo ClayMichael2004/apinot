@@ -195,3 +195,56 @@ func TestEngineBlocksRedirectsAndScrubsSecrets(t *testing.T) {
 		t.Fatalf("expected [REDACTED] in scrubbed error, got %q", r.Error)
 	}
 }
+
+type missingKeyTestProvider struct{}
+
+func (p *missingKeyTestProvider) ID() string                          { return "test_explicit_missing" }
+func (p *missingKeyTestProvider) Name() string                        { return "Explicit Missing Test" }
+func (p *missingKeyTestProvider) Category() string                    { return "Test" }
+func (p *missingKeyTestProvider) Mode() model.ProviderMode            { return model.ModeProbe }
+func (p *missingKeyTestProvider) Detect(r *config.SecretResolver) bool { return false }
+func (p *missingKeyTestProvider) Check(cc *providers.CheckContext) (*model.ProviderResult, error) {
+	return &model.ProviderResult{
+		ID:     p.ID(),
+		Name:   p.Name(),
+		Status: model.StatusCritical,
+		Error:  "Missing required env var",
+	}, nil
+}
+
+func TestEngineRunsExplicitEnabledProvidersWhenMissingAndDryRun(t *testing.T) {
+	providers.Register(&missingKeyTestProvider{})
+
+	dir := t.TempDir()
+	cfg := config.DefaultConfig()
+	cfg.ExplicitProviders = map[string]bool{
+		"test_explicit_missing": true,
+	}
+
+	eng := engine.NewEngine(cfg, config.NewSecretResolver(dir))
+	res, err := eng.Run(context.Background(), engine.CheckOptions{
+		Timeout:   5 * time.Second,
+		Directory: dir,
+		Providers: []string{"test_explicit_missing"},
+	})
+	if err != nil {
+		t.Fatalf("engine.Run failed: %v", err)
+	}
+	if res.Total != 1 || res.CritCount != 1 {
+		t.Fatalf("expected explicitly enabled missing provider to run and fail CRITICAL, got %+v", res)
+	}
+
+	// Dry-run mode checks config & detection without calling Check()
+	dryRes, err := eng.Run(context.Background(), engine.CheckOptions{
+		Timeout:   5 * time.Second,
+		Directory: dir,
+		Providers: []string{"test_explicit_missing"},
+		DryRun:    true,
+	})
+	if err != nil {
+		t.Fatalf("engine.Run DryRun failed: %v", err)
+	}
+	if dryRes.Total != 1 || dryRes.Results[0].Value != "DRY-RUN (no network call)" {
+		t.Fatalf("unexpected dry-run result: %+v", dryRes.Results)
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -21,23 +22,66 @@ var (
 	flagTimeout    int
 	flagDir        string
 	flagThresholds []string
+	flagConfigPath string
+	flagEnvFile    string
+	flagNoDotenv   bool
+	flagProviders  []string
+	flagDryRun     bool
+	flagFailOn     string
 )
+
+func validateFailOn(failOn string) error {
+	clean := strings.ToLower(strings.TrimSpace(failOn))
+	if clean == "" || clean == "critical" || clean == "warn" {
+		return nil
+	}
+	return fmt.Errorf("invalid --fail-on value %q (supported: critical, warn)", failOn)
+}
+
+// evaluateCIExitCode enforces non-zero exits for strict/CI gates:
+//   - 0: OK (or soft WARN when --fail-on=critical)
+//   - 1: Zero providers evaluated under gate mode, or CRITICAL failure
+//   - 2: WARN under --strict / --fail-on=warn
+func evaluateCIExitCode(res *engine.EngineResult, strict bool, failOn string) int {
+	cleanFailOn := strings.ToLower(strings.TrimSpace(failOn))
+	if !strict && cleanFailOn == "" {
+		return 0
+	}
+	if res == nil || len(res.Results) == 0 {
+		return 1
+	}
+	if res.CritCount > 0 {
+		return 1
+	}
+	if res.WarnCount > 0 {
+		if cleanFailOn == "critical" {
+			return 0
+		}
+		return 2
+	}
+	return 0
+}
 
 var checkCmd = &cobra.Command{
 	Use:   "check",
 	Short: "Check live balances and health of all configured APIs",
 	Long: `Queries all detected or configured third-party APIs concurrently.
-Use --json for automated scripts/extensions, or --strict for CI/CD deploy gates.`,
+Use --json for automated scripts/extensions, or --strict / --fail-on for CI/CD deploy gates.`,
 	Example: `  apipulse check
   apipulse check --threshold at=2000 --threshold twilio=10
-  apipulse check --strict`,
+  apipulse check --strict --no-dotenv --fail-on=critical
+  apipulse check --provider paystack,daraja --dry-run`,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if err := validateFailOn(flagFailOn); err != nil {
+			return err
+		}
+
 		dir := flagDir
 		if dir == "" {
 			dir = "."
 		}
 
-		cfg, err := config.LoadConfig(dir)
+		cfg, err := config.LoadConfigFromPath(dir, flagConfigPath)
 		if err != nil {
 			return fmt.Errorf("config error: %w", err)
 		}
@@ -48,13 +92,18 @@ Use --json for automated scripts/extensions, or --strict for CI/CD deploy gates.
 			}
 		}
 
-		resolver := config.NewSecretResolver(dir)
+		resolver, err := config.NewSecretResolverWithOptions(dir, flagEnvFile, flagNoDotenv)
+		if err != nil {
+			return err
+		}
 		eng := engine.NewEngine(cfg, resolver)
 
 		opts := engine.CheckOptions{
 			Timeout:   time.Duration(flagTimeout) * time.Millisecond,
 			Directory: dir,
 			All:       flagAll,
+			Providers: flagProviders,
+			DryRun:    flagDryRun,
 		}
 
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -73,8 +122,8 @@ Use --json for automated scripts/extensions, or --strict for CI/CD deploy gates.
 			ui.RenderTable(result)
 		}
 
-		if flagStrict && result.HasFailures() {
-			os.Exit(1)
+		if exitCode := evaluateCIExitCode(result, flagStrict, flagFailOn); exitCode != 0 {
+			os.Exit(exitCode)
 		}
 
 		return nil
@@ -83,9 +132,15 @@ Use --json for automated scripts/extensions, or --strict for CI/CD deploy gates.
 
 func init() {
 	checkCmd.Flags().BoolVarP(&flagJSON, "json", "j", false, "Output results as JSON")
-	checkCmd.Flags().BoolVarP(&flagStrict, "strict", "s", false, "Exit with non-zero code if any API fails or is low")
+	checkCmd.Flags().BoolVarP(&flagStrict, "strict", "s", false, "Exit non-zero if any API fails, warns, or 0 providers match")
 	checkCmd.Flags().BoolVarP(&flagAll, "all", "a", false, "Check all providers even if credentials are not in .env")
 	checkCmd.Flags().IntVarP(&flagTimeout, "timeout", "t", 6000, "Global timeout in milliseconds")
 	checkCmd.Flags().StringVarP(&flagDir, "dir", "d", ".", "Directory to search for .env or .apipulse.yaml")
 	checkCmd.Flags().StringArrayVar(&flagThresholds, "threshold", nil, "Override provider warning threshold (e.g. --threshold at=2000)")
+	checkCmd.Flags().StringVarP(&flagConfigPath, "config", "c", "", "Explicit path to .apipulse.yaml config file")
+	checkCmd.Flags().StringVar(&flagEnvFile, "env-file", "", "Explicit path to .env file")
+	checkCmd.Flags().BoolVar(&flagNoDotenv, "no-dotenv", false, "Ignore .env files and read host environment variables only")
+	checkCmd.Flags().StringSliceVar(&flagProviders, "provider", nil, "Filter to specific provider IDs or aliases (comma-separated)")
+	checkCmd.Flags().BoolVar(&flagDryRun, "dry-run", false, "Inspect local config and credential detection without sending network requests")
+	checkCmd.Flags().StringVar(&flagFailOn, "fail-on", "", "CI exit severity policy: critical (exit 1 on CRITICAL only) or warn (exit 2 on WARN, 1 on CRITICAL)")
 }

@@ -19,7 +19,9 @@ import (
 type CheckOptions struct {
 	Timeout   time.Duration
 	Directory string
-	All       bool // Check all registered providers even if keys not auto-detected
+	All       bool     // Check all registered providers even if keys not auto-detected
+	Providers []string // Optional provider IDs/aliases filter
+	DryRun    bool     // Inspect local config & credential presence without network requests
 }
 
 // EngineResult aggregates results from all executed provider checks.
@@ -94,17 +96,58 @@ func (e *Engine) Run(parentCtx context.Context, opts CheckOptions) (*EngineResul
 
 	allProviders := providers.GetAll()
 
-	// Filter providers to execute
+	filterSet := make(map[string]bool)
+	for _, raw := range opts.Providers {
+		norm := config.NormalizeProviderID(raw)
+		if norm != "" {
+			filterSet[norm] = true
+		}
+	}
+
+	// Filter providers to execute.
+	// Providers explicitly marked enabled:true in config are always included even if keys are missing,
+	// so CI catches omitted production secrets instead of silently passing.
 	var targets []providers.Provider
 	for _, p := range allProviders {
+		if len(filterSet) > 0 && !filterSet[p.ID()] {
+			continue
+		}
+
 		pCfg, hasCfg := e.cfg.Providers[p.ID()]
-		if hasCfg && !pCfg.Enabled {
+		if hasCfg && !pCfg.Enabled && !filterSet[p.ID()] {
 			continue // Explicitly disabled
 		}
 
-		if opts.All || p.Detect(e.resolver) {
+		explicitlyEnabled := e.cfg.ExplicitProviders != nil && e.cfg.ExplicitProviders[p.ID()]
+		if opts.All || len(filterSet) > 0 || explicitlyEnabled || p.Detect(e.resolver) {
 			targets = append(targets, p)
 		}
+	}
+
+	if opts.DryRun {
+		var dryResults []model.ProviderResult
+		for _, p := range targets {
+			statusLabel := "Credentials detected locally (ready)"
+			if !p.Detect(e.resolver) {
+				statusLabel = "Credentials not detected locally (live check would report missing keys)"
+			}
+			dryResults = append(dryResults, model.ProviderResult{
+				ID:        p.ID(),
+				Name:      p.Name(),
+				Category:  p.Category(),
+				Mode:      p.Mode(),
+				Status:    model.StatusOK,
+				Value:     "DRY-RUN (no network call)",
+				Details:   statusLabel,
+				Timestamp: time.Now(),
+			})
+		}
+		return &EngineResult{
+			Results:  dryResults,
+			Duration: time.Since(startTime),
+			Total:    len(dryResults),
+			OKCount:  len(dryResults),
+		}, nil
 	}
 
 	var mu sync.Mutex

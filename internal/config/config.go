@@ -19,20 +19,50 @@ import (
 
 // ProviderConfig defines user configuration and thresholds for a provider.
 type ProviderConfig struct {
-	Enabled           bool    `yaml:"enabled"`
-	Environment       string  `yaml:"environment,omitempty"`
-	MinBalanceKES     float64 `yaml:"min_balance_kes,omitempty"`
-	MinBalanceUSD     float64 `yaml:"min_balance_usd,omitempty"`
-	MinUnits          int     `yaml:"min_units,omitempty"`
-	MinCredits        int     `yaml:"min_credits,omitempty"`
-	APIKeyEnv         string  `yaml:"api_key_env,omitempty"`
-	UsernameEnv       string  `yaml:"username_env,omitempty"`
-	TokenEnv          string  `yaml:"token_env,omitempty"`
-	SecretKeyEnv      string  `yaml:"secret_key_env,omitempty"`
-	AccountSIDEnv     string  `yaml:"account_sid_env,omitempty"`
-	AuthTokenEnv      string  `yaml:"auth_token_env,omitempty"`
-	ConsumerKeyEnv    string  `yaml:"consumer_key_env,omitempty"`
-	ConsumerSecretEnv string  `yaml:"consumer_secret_env,omitempty"`
+	Enabled           bool               `yaml:"enabled"`
+	Environment       string             `yaml:"environment,omitempty"`
+	MinBalanceKES     float64            `yaml:"min_balance_kes,omitempty"`
+	MinBalanceUSD     float64            `yaml:"min_balance_usd,omitempty"`
+	MinUnits          int                `yaml:"min_units,omitempty"`
+	MinCredits        int                `yaml:"min_credits,omitempty"`
+	WarnBelow         map[string]float64 `yaml:"warn_below,omitempty"`
+	CriticalBelow     map[string]float64 `yaml:"critical_below,omitempty"`
+	APIKeyEnv         string             `yaml:"api_key_env,omitempty"`
+	UsernameEnv       string             `yaml:"username_env,omitempty"`
+	TokenEnv          string             `yaml:"token_env,omitempty"`
+	SecretKeyEnv      string             `yaml:"secret_key_env,omitempty"`
+	AccountSIDEnv     string             `yaml:"account_sid_env,omitempty"`
+	AuthTokenEnv      string             `yaml:"auth_token_env,omitempty"`
+	ConsumerKeyEnv    string             `yaml:"consumer_key_env,omitempty"`
+	ConsumerSecretEnv string             `yaml:"consumer_secret_env,omitempty"`
+}
+
+// ResolveCurrencyThresholds determines the warning and critical thresholds for a currency wallet.
+func (p ProviderConfig) ResolveCurrencyThresholds(currency string, defaultWarn float64) (warn float64, crit float64, hasCrit bool) {
+	curr := strings.ToUpper(strings.TrimSpace(currency))
+
+	for k, v := range p.WarnBelow {
+		if strings.ToUpper(strings.TrimSpace(k)) == curr && v > 0 {
+			warn = v
+			break
+		}
+	}
+	if warn <= 0 {
+		if curr == "USD" && p.MinBalanceUSD > 0 {
+			warn = p.MinBalanceUSD
+		} else if curr != "USD" && p.MinBalanceKES > 0 {
+			warn = p.MinBalanceKES
+		} else {
+			warn = defaultWarn
+		}
+	}
+
+	for k, v := range p.CriticalBelow {
+		if strings.ToUpper(strings.TrimSpace(k)) == curr && v >= 0 {
+			return warn, v, true
+		}
+	}
+	return warn, 0, false
 }
 
 // WebhookConfig defines webhook URL and triggers.
@@ -50,9 +80,10 @@ type AlertConfig struct {
 
 // Config represents the full .apipulse.yaml schema.
 type Config struct {
-	Version   int                       `yaml:"version"`
-	Providers map[string]ProviderConfig `yaml:"providers"`
-	Alerts    AlertConfig               `yaml:"alerts,omitempty"`
+	Version           int                       `yaml:"version"`
+	Providers         map[string]ProviderConfig `yaml:"providers"`
+	Alerts            AlertConfig               `yaml:"alerts,omitempty"`
+	ExplicitProviders map[string]bool           `yaml:"-"`
 }
 
 // SecretResolver safely resolves secret keys from config, host env, or .env files.
@@ -64,19 +95,37 @@ type SecretResolver struct {
 
 // NewSecretResolver creates a resolver scanning .env in the given dir or current working dir.
 func NewSecretResolver(dir string) *SecretResolver {
+	r, _ := NewSecretResolverWithOptions(dir, "", false)
+	return r
+}
+
+// NewSecretResolverWithOptions creates a resolver supporting explicit --env-file or --no-dotenv (host env only).
+func NewSecretResolverWithOptions(dir, envFile string, noDotenv bool) (*SecretResolver, error) {
 	envMap := make(map[string]string)
 
-	targetFile := filepath.Join(dir, ".env")
-	if loaded, err := godotenv.Read(targetFile); err == nil {
-		for k, v := range loaded {
-			envMap[k] = strings.TrimSpace(v)
+	if !noDotenv {
+		explicit := strings.TrimSpace(envFile) != ""
+		targetFile := filepath.Join(dir, ".env")
+		if explicit {
+			targetFile = strings.TrimSpace(envFile)
+		}
+
+		loaded, err := godotenv.Read(targetFile)
+		if err != nil {
+			if explicit || !os.IsNotExist(err) {
+				return nil, fmt.Errorf("failed to read env file %s: %w", targetFile, err)
+			}
+		} else {
+			for k, v := range loaded {
+				envMap[k] = strings.TrimSpace(v)
+			}
 		}
 	}
 
 	return &SecretResolver{
 		envMap: envMap,
 		seen:   make(map[string]struct{}),
-	}
+	}, nil
 }
 
 func (r *SecretResolver) recordSecret(val string) {
@@ -157,7 +206,15 @@ func (r *SecretResolver) ResolveWithOverride(overrideEnv string, aliases ...stri
 
 // LoadConfig merges built-in defaults -> global thresholds -> local .apipulse.yaml overrides.
 func LoadConfig(dir string) (*Config, error) {
+	return LoadConfigFromPath(dir, "")
+}
+
+// LoadConfigFromPath merges built-in defaults -> global thresholds -> explicit configPath or <dir>/.apipulse.yaml.
+func LoadConfigFromPath(dir, configPath string) (*Config, error) {
 	merged := DefaultConfig()
+	if merged.ExplicitProviders == nil {
+		merged.ExplicitProviders = make(map[string]bool)
+	}
 
 	// Layer 2: Global user thresholds (~/.config/apipulse/config.yaml)
 	if globalCfg, err := LoadGlobalConfig(); err == nil && globalCfg != nil {
@@ -175,24 +232,37 @@ func LoadConfig(dir string) (*Config, error) {
 			if gp.MinCredits > 0 {
 				base.MinCredits = gp.MinCredits
 			}
+			if len(gp.WarnBelow) > 0 {
+				base.WarnBelow = mergeThresholdMap(base.WarnBelow, gp.WarnBelow)
+			}
+			if len(gp.CriticalBelow) > 0 {
+				base.CriticalBelow = mergeThresholdMap(base.CriticalBelow, gp.CriticalBelow)
+			}
 			merged.Providers[id] = base
 		}
 	}
 
-	// Layer 3: Local project .apipulse.yaml
-	configPath := filepath.Join(dir, ".apipulse.yaml")
-	if _, err := os.Stat(configPath); os.IsNotExist(err) {
+	// Layer 3: Explicit --config or project-local .apipulse.yaml
+	explicit := strings.TrimSpace(configPath) != ""
+	targetPath := filepath.Join(dir, ".apipulse.yaml")
+	if explicit {
+		targetPath = strings.TrimSpace(configPath)
+	}
+	if _, err := os.Stat(targetPath); os.IsNotExist(err) {
+		if explicit {
+			return nil, fmt.Errorf("config file not found: %s", targetPath)
+		}
 		return merged, nil
 	}
 
-	data, err := os.ReadFile(configPath)
+	data, err := os.ReadFile(targetPath)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read %s: %w", configPath, err)
+		return nil, fmt.Errorf("failed to read %s: %w", targetPath, err)
 	}
 
 	var localCfg Config
 	if err := decodeStrictYAML(data, &localCfg); err != nil {
-		return nil, fmt.Errorf("failed to parse %s: %w", configPath, err)
+		return nil, fmt.Errorf("failed to parse %s: %w", targetPath, err)
 	}
 
 	if localCfg.Version > 0 {
@@ -205,6 +275,9 @@ func LoadConfig(dir string) (*Config, error) {
 			base = ProviderConfig{}
 		}
 		base.Enabled = lp.Enabled
+		if lp.Enabled {
+			merged.ExplicitProviders[id] = true
+		}
 		if lp.Environment != "" {
 			base.Environment = lp.Environment
 		}
@@ -219,6 +292,12 @@ func LoadConfig(dir string) (*Config, error) {
 		}
 		if lp.MinCredits > 0 {
 			base.MinCredits = lp.MinCredits
+		}
+		if len(lp.WarnBelow) > 0 {
+			base.WarnBelow = mergeThresholdMap(base.WarnBelow, lp.WarnBelow)
+		}
+		if len(lp.CriticalBelow) > 0 {
+			base.CriticalBelow = mergeThresholdMap(base.CriticalBelow, lp.CriticalBelow)
 		}
 		if lp.APIKeyEnv != "" {
 			base.APIKeyEnv = lp.APIKeyEnv
@@ -252,6 +331,17 @@ func LoadConfig(dir string) (*Config, error) {
 	}
 
 	return merged, nil
+}
+
+func mergeThresholdMap(dst, src map[string]float64) map[string]float64 {
+	out := make(map[string]float64, len(dst)+len(src))
+	for k, v := range dst {
+		out[strings.ToUpper(strings.TrimSpace(k))] = v
+	}
+	for k, v := range src {
+		out[strings.ToUpper(strings.TrimSpace(k))] = v
+	}
+	return out
 }
 
 // DefaultConfig returns reasonable defaults when no .apipulse.yaml is present.

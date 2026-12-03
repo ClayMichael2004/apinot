@@ -285,3 +285,60 @@ func TestScrubSecrets(t *testing.T) {
 		t.Fatalf("expected [REDACTED] placeholder, got: %s", scrubbed)
 	}
 }
+
+func TestConfigAndEnvOptionsAndCurrencyThresholds(t *testing.T) {
+	fakeHome := t.TempDir()
+	t.Setenv("HOME", fakeHome)
+	projDir := t.TempDir()
+
+	// Write .env file, verify --no-dotenv ignores it and falls back only to host env
+	if err := os.WriteFile(filepath.Join(projDir, ".env"), []byte("PAYSTACK_SECRET_KEY=dotenv_only_123456\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	resNoDotenv, err := config.NewSecretResolverWithOptions(projDir, "", true)
+	if err != nil {
+		t.Fatalf("NewSecretResolverWithOptions failed: %v", err)
+	}
+	if val := resNoDotenv.Get("PAYSTACK_SECRET_KEY"); val != "" {
+		t.Fatalf("expected --no-dotenv to ignore .env file, got %q", val)
+	}
+
+	// Missing explicit --env-file and --config must fail loudly
+	if _, err := config.NewSecretResolverWithOptions(projDir, filepath.Join(projDir, "missing.env"), false); err == nil {
+		t.Fatalf("expected error for missing explicit --env-file")
+	}
+	if _, err := config.LoadConfigFromPath(projDir, filepath.Join(projDir, "missing.yaml")); err == nil {
+		t.Fatalf("expected error for missing explicit --config")
+	}
+
+	// Verify explicit config populates ExplicitProviders and currency-aware warn_below / critical_below
+	customCfgPath := filepath.Join(projDir, "custom.yaml")
+	customYAML := `version: 1
+providers:
+  paystack:
+    enabled: true
+    warn_below:
+      NGN: 50000
+      USD: 25
+    critical_below:
+      NGN: 10000
+`
+	if err := os.WriteFile(customCfgPath, []byte(customYAML), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.LoadConfigFromPath(projDir, customCfgPath)
+	if err != nil {
+		t.Fatalf("LoadConfigFromPath failed: %v", err)
+	}
+	if !cfg.ExplicitProviders["paystack"] {
+		t.Fatalf("expected paystack in ExplicitProviders")
+	}
+	warnNGN, critNGN, hasCrit := cfg.Providers["paystack"].ResolveCurrencyThresholds("ngn", 5000)
+	if warnNGN != 50000 || critNGN != 10000 || !hasCrit {
+		t.Fatalf("unexpected NGN thresholds: warn=%v crit=%v hasCrit=%v", warnNGN, critNGN, hasCrit)
+	}
+	warnUSD, _, hasUSDCrit := cfg.Providers["paystack"].ResolveCurrencyThresholds("USD", 5)
+	if warnUSD != 25 || hasUSDCrit {
+		t.Fatalf("unexpected USD thresholds: warn=%v hasCrit=%v", warnUSD, hasUSDCrit)
+	}
+}
