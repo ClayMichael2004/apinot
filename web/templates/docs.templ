@@ -31,10 +31,10 @@ templ docsSubHeader(title string, subtitle string, active string) {
 }
 
 templ DocsUserManualPage() {
-	@Layout("User Manual - APIPulse Documentation") {
+	@Layout("User Manual - APINot Documentation") {
 		@docsSubHeader(
 			"User Manual",
-			"Reference guide for APIPulse CLI commands, supported environment variables, threshold settings, and error diagnostics.",
+			"Reference guide for APINot CLI commands, supported environment variables, threshold settings, and error diagnostics.",
 			"manual",
 		)
 
@@ -48,10 +48,10 @@ templ DocsUserManualPage() {
 					</p>
 				</div>
 
-				<!-- 1. apipulse check -->
+				<!-- 1. apinot check -->
 				<div class="bg-white border border-gray-300 rounded-lg overflow-hidden">
 					<div class="bg-gray-50 border-b border-gray-200 px-5 py-3 flex flex-wrap items-baseline justify-between gap-2">
-						<code class="font-mono text-sm font-bold text-[#0f2d52]">apipulse check [flags]</code>
+						<code class="font-mono text-sm font-bold text-[#0f2d52]">apinot check [flags]</code>
 						<span class="text-xs text-gray-600">Checks balances and credential health across all detected or configured providers at once.</span>
 					</div>
 					<div class="overflow-x-auto">
@@ -92,12 +92,12 @@ templ DocsUserManualPage() {
 								<tr>
 									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-d, --dir</td>
 									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">.</td>
-									<td class="py-2.5 px-5 text-gray-700">Target directory to scan for .env and .apipulse.yaml.</td>
+									<td class="py-2.5 px-5 text-gray-700">Target directory to scan for .env and .apinot.yaml.</td>
 								</tr>
 								<tr>
 									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-c, --config</td>
 									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">""</td>
-									<td class="py-2.5 px-5 text-gray-700">Explicit path to a .apipulse.yaml file (fails immediately if missing or invalid).</td>
+									<td class="py-2.5 px-5 text-gray-700">Explicit path to a .apinot.yaml file (fails immediately if missing or invalid).</td>
 								</tr>
 								<tr>
 									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">--env-file</td>
@@ -129,11 +129,11 @@ templ DocsUserManualPage() {
 					</div>
 				</div>
 
-				<!-- 2. apipulse watch -->
+				<!-- 2. apinot watch -->
 				<div class="bg-white border border-gray-300 rounded-lg overflow-hidden">
 					<div class="bg-gray-50 border-b border-gray-200 px-5 py-3 flex flex-wrap items-baseline justify-between gap-2">
-						<code class="font-mono text-sm font-bold text-[#0f2d52]">apipulse watch [flags]</code>
-						<span class="text-xs text-gray-600">Monitors providers on a schedule, reloads .env and .apipulse.yaml each cycle, and dispatches alerts.</span>
+						<code class="font-mono text-sm font-bold text-[#0f2d52]">apinot watch [flags]</code>
+						<span class="text-xs text-gray-600">Monitors providers on a schedule, reloads .env and .apinot.yaml each cycle, and dispatches alerts.</span>
 					</div>
 					<div class="overflow-x-auto">
 						<table class="w-full text-left border-collapse text-sm">
@@ -167,7 +167,7 @@ templ DocsUserManualPage() {
 								</tr>
 								<tr>
 									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">--state-file</td>
-									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">~/.local/state/apipulse/state.json</td>
+									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">~/.local/state/apinot/state.json</td>
 									<td class="py-2.5 px-5 text-gray-700">Persists alert cooldown and recovery transitions across --once cron executions (0600 permissions; empty disables).</td>
 								</tr>
 								<tr>
@@ -203,22 +203,22 @@ templ DocsUserManualPage() {
 								<tr>
 									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-s, --save</td>
 									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">false</td>
-									<td class="py-2.5 px-5 text-gray-700">Saves the URL passed via --webhook globally to ~/.config/apipulse/config.yaml.</td>
+									<td class="py-2.5 px-5 text-gray-700">Saves the URL passed via --webhook globally to ~/.config/apinot/config.yaml.</td>
 								</tr>
 								<tr>
 									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-d, --dir</td>
 									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">.</td>
-									<td class="py-2.5 px-5 text-gray-700">Target directory containing .env and .apipulse.yaml.</td>
+									<td class="py-2.5 px-5 text-gray-700">Target directory containing .env and .apinot.yaml.</td>
 								</tr>
 							</tbody>
 						</table>
 					</div>
 				</div>
 
-				<!-- 3. apipulse config -->
+				<!-- 3. apinot config -->
 				<div class="bg-white border border-gray-300 rounded-lg overflow-hidden">
 					<div class="bg-gray-50 border-b border-gray-200 px-5 py-3 flex flex-wrap items-baseline justify-between gap-2">
-						<code class="font-mono text-sm font-bold text-[#0f2d52]">apipulse config &lt;subcommand&gt;</code>
+						<code class="font-mono text-sm font-bold text-[#0f2d52]">apinot config &lt;subcommand&gt;</code>
 						<span class="text-xs text-gray-600">Manages persistent global webhooks and custom balance thresholds (falls back to defaults when unset).</span>
 					</div>
 					<div class="overflow-x-auto">
@@ -239,7 +239,7 @@ templ DocsUserManualPage() {
 								<tr>
 									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">set threshold &lt;provider&gt; &lt;val&gt;</td>
 									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">-l, --local, -d, --dir, --currency</td>
-									<td class="py-2.5 px-5 text-gray-700">Sets a custom warning threshold globally, or in .apipulse.yaml with --local. Use --currency usd for USD wallets.</td>
+									<td class="py-2.5 px-5 text-gray-700">Sets a custom warning threshold globally, or in .apinot.yaml with --local. Use --currency usd for USD wallets.</td>
 								</tr>
 								<tr>
 									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">unset webhook &lt;name&gt;</td>
@@ -266,11 +266,11 @@ templ DocsUserManualPage() {
 					</div>
 				</div>
 
-				<!-- 4. apipulse init -->
+				<!-- 4. apinot init -->
 				<div class="bg-white border border-gray-300 rounded-lg overflow-hidden">
 					<div class="bg-gray-50 border-b border-gray-200 px-5 py-3 flex flex-wrap items-baseline justify-between gap-2">
-						<code class="font-mono text-sm font-bold text-[#0f2d52]">apipulse init [flags]</code>
-						<span class="text-xs text-gray-600">Scans .env for known provider keys and scaffolds a starter .apipulse.yaml file.</span>
+						<code class="font-mono text-sm font-bold text-[#0f2d52]">apinot init [flags]</code>
+						<span class="text-xs text-gray-600">Scans .env for known provider keys and scaffolds a starter .apinot.yaml file.</span>
 					</div>
 					<div class="overflow-x-auto">
 						<table class="w-full text-left border-collapse text-sm">
@@ -285,23 +285,23 @@ templ DocsUserManualPage() {
 								<tr>
 									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-d, --dir</td>
 									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">.</td>
-									<td class="py-2.5 px-5 text-gray-700">Directory containing .env where .apipulse.yaml will be written.</td>
+									<td class="py-2.5 px-5 text-gray-700">Directory containing .env where .apinot.yaml will be written.</td>
 								</tr>
 								<tr>
 									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-f, --force</td>
 									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">false</td>
-									<td class="py-2.5 px-5 text-gray-700">Overwrites an existing .apipulse.yaml file instead of skipping.</td>
+									<td class="py-2.5 px-5 text-gray-700">Overwrites an existing .apinot.yaml file instead of skipping.</td>
 								</tr>
 							</tbody>
 						</table>
 					</div>
 				</div>
 
-				<!-- 5. apipulse explain, ui, version -->
+				<!-- 5. apinot explain, ui, version -->
 				<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 					<div class="bg-white border border-gray-300 rounded-lg overflow-hidden">
 						<div class="bg-gray-50 border-b border-gray-200 px-5 py-3 flex flex-wrap items-baseline justify-between gap-2">
-							<code class="font-mono text-sm font-bold text-[#0f2d52]">apipulse explain [error]</code>
+							<code class="font-mono text-sm font-bold text-[#0f2d52]">apinot explain [error]</code>
 							<span class="text-xs text-gray-600">Translates cryptic provider errors offline.</span>
 						</div>
 						<div class="overflow-x-auto">
@@ -319,7 +319,7 @@ templ DocsUserManualPage() {
 									</tr>
 									<tr>
 										<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">piped stdin</td>
-										<td class="py-2.5 px-5 text-gray-700">Scans up to 2 MiB of piped logs (e.g. cat app.log | apipulse explain).</td>
+										<td class="py-2.5 px-5 text-gray-700">Scans up to 2 MiB of piped logs (e.g. cat app.log | apinot explain).</td>
 									</tr>
 								</tbody>
 							</table>
@@ -328,7 +328,7 @@ templ DocsUserManualPage() {
 
 					<div class="bg-white border border-gray-300 rounded-lg overflow-hidden">
 						<div class="bg-gray-50 border-b border-gray-200 px-5 py-3 flex flex-wrap items-baseline justify-between gap-2">
-							<code class="font-mono text-sm font-bold text-[#0f2d52]">apipulse ui / version</code>
+							<code class="font-mono text-sm font-bold text-[#0f2d52]">apinot ui / version</code>
 							<span class="text-xs text-gray-600">Local web documentation and version inspection.</span>
 						</div>
 						<div class="overflow-x-auto">
@@ -346,7 +346,7 @@ templ DocsUserManualPage() {
 									</tr>
 									<tr>
 										<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">version / -v</td>
-										<td class="py-2.5 px-5 text-gray-700">Prints the installed APIPulse CLI version string.</td>
+										<td class="py-2.5 px-5 text-gray-700">Prints the installed APINot CLI version string.</td>
 									</tr>
 								</tbody>
 							</table>
@@ -437,8 +437,8 @@ templ DocsUserManualPage() {
 							<tr>
 								<td class="py-2.5 px-4 font-medium">Alert Webhooks</td>
 								<td class="py-2.5 px-4 font-mono text-xs text-gray-600">NOTIFY</td>
-								<td class="py-2.5 px-4 font-mono text-xs font-semibold text-[#171a21]">APIPULSE_WEBHOOK_URL</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-gray-600">(or saved via apipulse config set webhook)</td>
+								<td class="py-2.5 px-4 font-mono text-xs font-semibold text-[#171a21]">APINOT_WEBHOOK_URL</td>
+								<td class="py-2.5 px-4 font-mono text-xs text-gray-600">(or saved via apinot config set webhook)</td>
 							</tr>
 						</tbody>
 					</table>
@@ -476,12 +476,12 @@ templ DocsUserManualPage() {
 									</tr>
 									<tr>
 										<td class="py-2.5 px-5 font-mono text-xs font-bold text-[#0f2d52] whitespace-nowrap">3</td>
-										<td class="py-2.5 px-5 font-mono text-xs whitespace-nowrap">.env &amp; .apipulse.yaml</td>
+										<td class="py-2.5 px-5 font-mono text-xs whitespace-nowrap">.env &amp; .apinot.yaml</td>
 										<td class="py-2.5 px-5 text-gray-700">Project-local secrets and threshold overrides</td>
 									</tr>
 									<tr>
 										<td class="py-2.5 px-5 font-mono text-xs font-bold text-[#0f2d52] whitespace-nowrap">4</td>
-										<td class="py-2.5 px-5 font-mono text-xs whitespace-nowrap">~/.config/apipulse/config.yaml</td>
+										<td class="py-2.5 px-5 font-mono text-xs whitespace-nowrap">~/.config/apinot/config.yaml</td>
 										<td class="py-2.5 px-5 text-gray-700">Global saved webhooks and user thresholds (falls back to built-in defaults)</td>
 									</tr>
 								</tbody>
@@ -597,7 +597,7 @@ templ DocsUserManualPage() {
 		<!-- Band 4: Grey - Error Diagnostics Reference (Per-Error Rows) -->
 		<section id="errors" class="bg-[#f3f4f6] text-[#171a21] py-12">
 			<div class="w-[92%] mx-auto">
-				<h2 class="text-xl font-bold text-[#0f2d52] mb-1">Error Diagnostics Reference (apipulse explain)</h2>
+				<h2 class="text-xl font-bold text-[#0f2d52] mb-1">Error Diagnostics Reference (apinot explain)</h2>
 				<p class="text-sm text-gray-600 mb-4">
 					Individual error codes and patterns recognized offline by the error translator.
 				</p>
@@ -710,10 +710,10 @@ templ DocsUserManualPage() {
 }
 
 templ DocsReleaseNotesPage() {
-	@Layout("Release Notes - APIPulse Documentation") {
+	@Layout("Release Notes - APINot Documentation") {
 		@docsSubHeader(
 			"Release Notes",
-			"Product updates and new capabilities delivered in each APIPulse release.",
+			"Product updates and new capabilities delivered in each APINot release.",
 			"releases",
 		)
 
@@ -725,7 +725,7 @@ templ DocsReleaseNotesPage() {
 					<span class="text-sm font-medium text-gray-600">Initial Core, Watchdog &amp; Multi-Provider Release</span>
 				</div>
 				<p class="mt-4 text-sm text-[#171a21] leading-relaxed max-w-4xl">
-					First release of APIPulse providing unified live balance monitoring, credential verification, offline error diagnostics, and automated desktop and team webhook alerts across African and global developer platforms.
+					First release of APINot providing unified live balance monitoring, credential verification, offline error diagnostics, and automated desktop and team webhook alerts across African and global developer platforms.
 				</p>
 			</div>
 		</section>
@@ -755,7 +755,7 @@ templ DocsReleaseNotesPage() {
 					<div class="bg-white border border-gray-300 rounded-lg p-6">
 						<h3 class="text-base font-bold text-[#0f2d52] mb-3">Automated Desktop &amp; Team Alerts</h3>
 						<ul class="space-y-2 text-sm text-[#171a21] leading-relaxed">
-							<li>Scheduled background monitoring with automatic .env and .apipulse.yaml reloading per cycle, plus persistent state.json deduplication for --once cron jobs and GitHub Actions.</li>
+							<li>Scheduled background monitoring with automatic .env and .apinot.yaml reloading per cycle, plus persistent state.json deduplication for --once cron jobs and GitHub Actions.</li>
 							<li>Native desktop notifications across Linux, macOS, and Windows (auto-disabled safely in headless CI or containers).</li>
 							<li>Simultaneous Discord, Slack, and custom webhook delivery with anti-spam cooldowns, recovery notifications, and on_warning/on_critical alert filters.</li>
 						</ul>
@@ -776,7 +776,7 @@ templ DocsReleaseNotesPage() {
 }
 
 templ DocsTipsPage() {
-	@Layout("Usage Tips - APIPulse Documentation") {
+	@Layout("Usage Tips - APINot Documentation") {
 		@docsSubHeader(
 			"Usage Tips",
 			"Practical command patterns for automation, deployment protection, and daily troubleshooting.",
@@ -787,37 +787,37 @@ templ DocsTipsPage() {
 			<div class="w-[92%] mx-auto">
 				@CommandBlock(
 					"1. Extract a single provider balance inside shell scripts or monitoring dashboards:",
-					"apipulse check --json | jq -r '.results[] | select(.id==\"africas_talking\") | .value'",
+					"apinot check --json | jq -r '.results[] | select(.id==\"africas_talking\") | .value'",
 				)
 
 				@CommandBlock(
 					"2. Scan an entire backend error log at once to identify provider failures:",
-					"cat app.log | apipulse explain",
+					"cat app.log | apinot explain",
 				)
 
 				@CommandBlock(
 					"3. Check another project folder without leaving your current terminal directory:",
-					"apipulse check --dir /path/to/another-project",
+					"apinot check --dir /path/to/another-project",
 				)
 
 				@CommandBlock(
 					"4. Block git push automatically whenever credentials fail or balances are depleted:",
-					"printf \"apipulse check --strict\\n\" >> .git/hooks/pre-push && chmod +x .git/hooks/pre-push",
+					"printf \"apinot check --strict\\n\" >> .git/hooks/pre-push && chmod +x .git/hooks/pre-push",
 				)
 
 				@CommandBlock(
 					"5. Test all saved Discord and Slack webhooks right away without waiting for a balance drop:",
-					"apipulse watch --test",
+					"apinot watch --test",
 				)
 
 				@CommandBlock(
 					"6. Allow extra time on high-latency or mobile hotspot connections:",
-					"apipulse check --timeout 8000",
+					"apinot check --timeout 8000",
 				)
 
 				@CommandBlock(
 					"7. Set a custom global warning threshold for one provider while keeping built-in defaults for the rest:",
-					"apipulse config set threshold at 2500",
+					"apinot config set threshold at 2500",
 				)
 			</div>
 		</section>

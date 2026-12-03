@@ -9,11 +9,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ClayMichael2004/apipulse/internal/alert"
-	"github.com/ClayMichael2004/apipulse/internal/config"
-	"github.com/ClayMichael2004/apipulse/internal/engine"
-	"github.com/ClayMichael2004/apipulse/internal/model"
-	"github.com/ClayMichael2004/apipulse/internal/ui"
+	"github.com/ClayMichael2004/apinot/internal/alert"
+	"github.com/ClayMichael2004/apinot/internal/config"
+	"github.com/ClayMichael2004/apinot/internal/engine"
+	"github.com/ClayMichael2004/apinot/internal/model"
+	"github.com/ClayMichael2004/apinot/internal/ui"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/spf13/cobra"
 )
@@ -43,10 +43,10 @@ var watchCmd = &cobra.Command{
 	Short: "Run background watchdog with desktop & webhook alerts",
 	Long: `Periodically checks all configured API balances and dispatches instant alerts
 (desktop notifications and Slack/Discord/generic webhooks) when any balance drops below threshold.`,
-	Example: `  apipulse watch
-  apipulse watch --interval 10m
-  apipulse watch --webhook https://hooks.slack.com/services/...
-  apipulse watch --once # Runs once and alerts (ideal for cron jobs)`,
+	Example: `  apinot watch
+  apinot watch --interval 10m
+  apinot watch --webhook https://hooks.slack.com/services/...
+  apinot watch --once # Runs once and alerts (ideal for cron jobs)`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if err := validateFailOn(flagWatchFailOn); err != nil {
 			return err
@@ -100,7 +100,7 @@ var watchCmd = &cobra.Command{
 			if err := config.SaveGlobalWebhook("", flagWatchWebhook); err != nil {
 				fmt.Printf("⚠️  Failed to save global webhook: %v\n", err)
 			} else {
-				fmt.Println("💾 Webhook saved globally to ~/.config/apipulse/config.yaml!")
+				fmt.Println("💾 Webhook saved globally to ~/.config/apinot/config.yaml!")
 			}
 		}
 
@@ -111,11 +111,11 @@ var watchCmd = &cobra.Command{
 			fmt.Println("🚀 Sending test alert...")
 			testRes := model.ProviderResult{
 				ID:        "test_connection",
-				Name:      "APIPulse Watchdog",
+				Name:      "APINot Watchdog",
 				Category:  "Channel Verification",
 				Status:    model.StatusOK,
 				Value:     "Webhook Connected Successfully",
-				Details:   "Test alert confirming your notification channel is receiving APIPulse alerts.",
+				Details:   "Test alert confirming your notification channel is receiving APINot alerts.",
 				Timestamp: time.Now(),
 			}
 
@@ -128,11 +128,11 @@ var watchCmd = &cobra.Command{
 					}
 				}
 			} else {
-				fmt.Println("⚠️  No webhook URL provided. Use --webhook <url>, `apipulse config set webhook <url>`, or set APIPULSE_WEBHOOK_URL.")
+				fmt.Println("⚠️  No webhook URL provided. Use --webhook <url>, `apinot config set webhook <url>`, or set APINOT_WEBHOOK_URL.")
 			}
 
 			if flagWatchNotify {
-				if err := alert.SendDesktopNotification("APIPulse Test", "Desktop notifications are working!"); err != nil {
+				if err := alert.SendDesktopNotification("APINot Test", "Desktop notifications are working!"); err != nil {
 					fmt.Printf("⚠️  Desktop notification unavailable: %v\n", err)
 				} else {
 					fmt.Println("✅ Desktop test notification sent!")
@@ -169,7 +169,7 @@ var watchCmd = &cobra.Command{
 		metaStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("#6B7280"))
 
 		fmt.Println()
-		fmt.Println(bannerStyle.Render("⚡ APIPulse Background Watchdog Started"))
+		fmt.Println(bannerStyle.Render("⚡ APINot Background Watchdog Started"))
 		fmt.Printf("   Interval: %s | Cooldown: %s\n", interval, cooldown)
 		if headlessSkipped {
 			fmt.Println("   Desktop Notifications: auto-disabled (headless environment)")
@@ -185,7 +185,7 @@ var watchCmd = &cobra.Command{
 				fmt.Printf("     • %-10s : %s (%s)\n", rw.Name, config.Redact(rw.URL), rw.Source)
 			}
 		} else {
-			fmt.Println(metaStyle.Render("   Webhook Alerts: (disabled - set --webhook or `apipulse config set webhook <url>`)"))
+			fmt.Println(metaStyle.Render("   Webhook Alerts: (disabled - set --webhook or `apinot config set webhook <url>`)"))
 		}
 		fmt.Println(metaStyle.Render("   Press Ctrl+C to stop."))
 		fmt.Println()
@@ -248,7 +248,7 @@ var watchCmd = &cobra.Command{
 		for {
 			select {
 			case <-ctx.Done():
-				fmt.Println("\n🛑 Stopping APIPulse watchdog...")
+				fmt.Println("\n🛑 Stopping APINot watchdog...")
 				return nil
 			case t := <-ticker.C:
 				runCheck(t)
@@ -264,13 +264,13 @@ func init() {
 	watchCmd.Flags().StringVar(&flagWatchCooldown, "cooldown", "4h", "Re-alert cooldown duration for unchanged warnings")
 	watchCmd.Flags().BoolVar(&flagWatchOnce, "once", false, "Run check once, dispatch alerts, and exit (for cron)")
 	watchCmd.Flags().BoolVar(&flagWatchTest, "test", false, "Send an immediate test alert to verify webhook/desktop and exit")
-	watchCmd.Flags().BoolVarP(&flagWatchSave, "save", "s", false, "Save webhook URL globally to ~/.config/apipulse/config.yaml")
+	watchCmd.Flags().BoolVarP(&flagWatchSave, "save", "s", false, "Save webhook URL globally to ~/.config/apinot/config.yaml")
 	watchCmd.Flags().BoolVar(&flagWatchStrict, "strict", false, "With --once, exit non-zero if any provider fails or is low")
 	watchCmd.Flags().IntVarP(&flagWatchTimeout, "timeout", "t", 6000, "Global timeout in milliseconds per cycle")
-	watchCmd.Flags().StringVarP(&flagWatchDir, "dir", "d", ".", "Target directory containing .env or .apipulse.yaml")
+	watchCmd.Flags().StringVarP(&flagWatchDir, "dir", "d", ".", "Target directory containing .env or .apinot.yaml")
 	watchCmd.Flags().StringArrayVar(&flagWatchThresholds, "threshold", nil, "Override provider warning threshold (e.g. --threshold at=2000)")
 	watchCmd.Flags().StringVar(&flagWatchStateFile, "state-file", alert.DefaultStatePath(), "Path to persist alert cooldown/recovery state (empty disables)")
-	watchCmd.Flags().StringVarP(&flagWatchConfig, "config", "c", "", "Explicit path to .apipulse.yaml config file")
+	watchCmd.Flags().StringVarP(&flagWatchConfig, "config", "c", "", "Explicit path to .apinot.yaml config file")
 	watchCmd.Flags().StringVar(&flagWatchEnvFile, "env-file", "", "Explicit path to .env file")
 	watchCmd.Flags().BoolVar(&flagWatchNoDotenv, "no-dotenv", false, "Ignore .env files and read host environment variables only")
 	watchCmd.Flags().StringSliceVar(&flagWatchProviders, "provider", nil, "Filter to specific provider IDs or aliases (comma-separated)")

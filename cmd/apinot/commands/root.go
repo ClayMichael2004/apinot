@@ -9,9 +9,9 @@ import (
 var (
 	appVersion = "0.1.0-dev"
 	rootCmd    = &cobra.Command{
-		Use:   "apipulse",
-		Short: "⚡ APIPulse: Unified API Quota Monitor & Plain-English Error Translator",
-		Long: `APIPulse is a local-first developer watchdog that checks live API balances,
+		Use:   "apinot",
+		Short: "⚡ APINot: Unified API Quota Monitor & Plain-English Error Translator",
+		Long: `APINot is a local-first developer watchdog that checks live API balances,
 health probes, and translates cryptic provider errors across Africa's Talking,
 Mobile Sasa, Paystack, Flutterwave, Termii, Twilio, Brevo, M-Pesa Daraja,
 Wasiliana, and OpenAI.`,
@@ -38,8 +38,8 @@ func init() {
 
 var versionCmd = &cobra.Command{
 	Use:   "version",
-	Short: "Print APIPulse CLI version",
+	Short: "Print APINot CLI version",
 	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Printf("APIPulse CLI v%s\n", appVersion)
+		fmt.Printf("APINot CLI v%s\n", appVersion)
 	},
 }

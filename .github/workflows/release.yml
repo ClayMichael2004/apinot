@@ -1,4 +1,4 @@
-name: Release APIPulse Binaries
+name: Release APINot Binaries
 
 on:
   push:
@@ -35,20 +35,20 @@ jobs:
 
           for pair in "linux amd64" "linux arm64" "darwin amd64" "darwin arm64"; do
             set -- $pair
-            GOOS=$1 GOARCH=$2 CGO_ENABLED=0 go build -ldflags="${LDFLAGS}" -o dist/apipulse ./cmd/apipulse
-            tar -czf "dist/apipulse_${1}_${2}.tar.gz" -C dist apipulse
-            rm -f dist/apipulse
+            GOOS=$1 GOARCH=$2 CGO_ENABLED=0 go build -ldflags="${LDFLAGS}" -o dist/apinot ./cmd/apinot
+            tar -czf "dist/apinot_${1}_${2}.tar.gz" -C dist apinot
+            rm -f dist/apinot
           done
 
-          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="${LDFLAGS}" -o dist/apipulse.exe ./cmd/apipulse
-          (cd dist && zip -q "apipulse_windows_amd64.zip" apipulse.exe && rm -f apipulse.exe)
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="${LDFLAGS}" -o dist/apinot.exe ./cmd/apinot
+          (cd dist && zip -q "apinot_windows_amd64.zip" apinot.exe && rm -f apinot.exe)
 
-          (cd dist && sha256sum apipulse_* > checksums.txt)
+          (cd dist && sha256sum apinot_* > checksums.txt)
 
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "${{ github.ref_name }}" dist/* \
-            --title "APIPulse ${{ github.ref_name }}" \
+            --title "APINot ${{ github.ref_name }}" \
             --generate-notes

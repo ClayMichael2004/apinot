@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ClayMichael2004/apipulse/internal/engine"
-	"github.com/ClayMichael2004/apipulse/internal/model"
-	"github.com/ClayMichael2004/apipulse/internal/translator"
+	"github.com/ClayMichael2004/apinot/internal/engine"
+	"github.com/ClayMichael2004/apinot/internal/model"
+	"github.com/ClayMichael2004/apinot/internal/translator"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/mattn/go-isatty"
 )
@@ -37,7 +37,7 @@ func RenderTable(res *engine.EngineResult) {
 
 	if len(res.Results) == 0 {
 		fmt.Println("No active provider credentials detected in .env or environment.")
-		fmt.Println("Run `apipulse init` to set up your configuration, or add keys to .env.")
+		fmt.Println("Run `apinot init` to set up your configuration, or add keys to .env.")
 		return
 	}
 
@@ -51,7 +51,7 @@ func RenderTable(res *engine.EngineResult) {
 
 func renderStyled(res *engine.EngineResult) {
 	fmt.Println()
-	fmt.Printf("⚡ APIPulse API Health & Quota Monitor (completed in %v)\n\n", res.Duration.Round(time.Millisecond))
+	fmt.Printf("⚡ APINot API Health & Quota Monitor (completed in %v)\n\n", res.Duration.Round(time.Millisecond))
 
 	// Header
 	header := fmt.Sprintf("%-18s  %-18s  %-34s  %-10s  %-8s", "PROVIDER", "CATEGORY", "STATUS / BALANCE", "HEALTH", "LATENCY")
@@ -101,7 +101,7 @@ func renderStyled(res *engine.EngineResult) {
 }
 
 func renderPlain(res *engine.EngineResult) {
-	fmt.Printf("APIPulse Check (%d providers in %v)\n", res.Total, res.Duration.Round(time.Millisecond))
+	fmt.Printf("APINot Check (%d providers in %v)\n", res.Total, res.Duration.Round(time.Millisecond))
 	for _, r := range res.Results {
 		fmt.Printf("[%s] %s (%s): %s (%v)\n", r.Status, r.Name, r.Category, r.Value, r.Latency.Round(time.Millisecond))
 		if r.Details != "" && r.Status != model.StatusOK {
@@ -120,7 +120,7 @@ func RenderJSON(res *engine.EngineResult) error {
 	return enc.Encode(res)
 }
 
-// RenderExplanation renders a clean diagnostic card for `apipulse explain`.
+// RenderExplanation renders a clean diagnostic card for `apinot explain`.
 func RenderExplanation(rule *translator.Rule, rawInput string) {
 	header := titleStyle.Render(fmt.Sprintf(" 🔍 %s ", rule.Provider))
 	title := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#F3F4F6")).Render(rule.Title)

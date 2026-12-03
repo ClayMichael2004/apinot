@@ -1,4 +1,4 @@
-name: APIPulse Pre-Deploy Gate
+name: APINot Pre-Deploy Gate
 
 on:
   pull_request:
@@ -7,14 +7,14 @@ on:
     branches: [main]
 
 jobs:
-  apipulse-gate:
+  apinot-gate:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install APIPulse binary
-        run: curl -fsSL https://raw.githubusercontent.com/ClayMichael2004/c1Ay/main/install.sh | bash
+      - name: Install APINot binary
+        run: curl -fsSL https://raw.githubusercontent.com/ClayMichael2004/apinot/main/install.sh | bash
 
       - name: Run strict pre-flight API check
         env:
@@ -28,4 +28,4 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH"
           # Exit 1 on broken/missing credentials; allow soft low-balance WARN (exit 0) during hotfixes.
           # Use --fail-on=warn if low balance warnings should block deployment too.
-          apipulse check --strict --no-dotenv --fail-on=critical
+          apinot check --strict --no-dotenv --fail-on=critical

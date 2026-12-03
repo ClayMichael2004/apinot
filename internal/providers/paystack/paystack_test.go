@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/ClayMichael2004/apipulse/internal/config"
-	"github.com/ClayMichael2004/apipulse/internal/model"
-	"github.com/ClayMichael2004/apipulse/internal/providers"
-	"github.com/ClayMichael2004/apipulse/internal/providers/paystack"
+	"github.com/ClayMichael2004/apinot/internal/config"
+	"github.com/ClayMichael2004/apinot/internal/model"
+	"github.com/ClayMichael2004/apinot/internal/providers"
+	"github.com/ClayMichael2004/apinot/internal/providers/paystack"
 )
 
 func TestPaystackMultiCurrencyAndHTTPFixtures(t *testing.T) {

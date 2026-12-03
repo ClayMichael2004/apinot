@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"sync"
 
-	"github.com/ClayMichael2004/apipulse/internal/config"
-	"github.com/ClayMichael2004/apipulse/internal/model"
+	"github.com/ClayMichael2004/apinot/internal/config"
+	"github.com/ClayMichael2004/apinot/internal/model"
 )
 
 // CheckContext encapsulates all resources needed to perform an API check.

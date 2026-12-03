@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ClayMichael2004/apipulse/internal/model"
+	"github.com/ClayMichael2004/apinot/internal/model"
 )
 
 // ProviderAlertState stores persistent cooldown and recovery status for one provider.
@@ -24,16 +24,16 @@ type PersistedState struct {
 	Providers map[string]ProviderAlertState `json:"providers"`
 }
 
-// DefaultStatePath returns $XDG_STATE_HOME/apipulse/state.json or ~/.local/state/apipulse/state.json.
+// DefaultStatePath returns $XDG_STATE_HOME/apinot/state.json or ~/.local/state/apinot/state.json.
 func DefaultStatePath() string {
 	if xdg := strings.TrimSpace(os.Getenv("XDG_STATE_HOME")); xdg != "" {
-		return filepath.Join(xdg, "apipulse", "state.json")
+		return filepath.Join(xdg, "apinot", "state.json")
 	}
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
 		return ""
 	}
-	return filepath.Join(home, ".local", "state", "apipulse", "state.json")
+	return filepath.Join(home, ".local", "state", "apinot", "state.json")
 }
 
 // LoadState reads a persisted state file. If missing, an empty initialized state is returned.

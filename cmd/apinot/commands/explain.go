@@ -6,8 +6,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/ClayMichael2004/apipulse/internal/translator"
-	"github.com/ClayMichael2004/apipulse/internal/ui"
+	"github.com/ClayMichael2004/apinot/internal/translator"
+	"github.com/ClayMichael2004/apinot/internal/ui"
 	"github.com/spf13/cobra"
 )
 
@@ -18,9 +18,9 @@ var explainCmd = &cobra.Command{
 	Short: "Translate cryptic API errors into plain-English fixes",
 	Long: `Diagnoses error codes from M-Pesa Daraja, Africa's Talking, Paystack,
 Twilio, Wasiliana, and OpenAI. Reads from arguments or piped stdin.`,
-	Example: `  apipulse explain "ResultCode: 1037"
-  apipulse explain "UserInBlacklist"
-  cat app.log | apipulse explain`,
+	Example: `  apinot explain "ResultCode: 1037"
+  apinot explain "UserInBlacklist"
+  cat app.log | apinot explain`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		var input string
 
@@ -39,7 +39,7 @@ Twilio, Wasiliana, and OpenAI. Reads from arguments or piped stdin.`,
 
 		cleanInput := strings.TrimSpace(input)
 		if cleanInput == "" {
-			fmt.Println("Usage: apipulse explain \"<error code or string>\"")
+			fmt.Println("Usage: apinot explain \"<error code or string>\"")
 			fmt.Println("\nAvailable diagnostic rules:")
 			for _, r := range translator.GetAllRules() {
 				fmt.Printf("  • %-30s [%s]\n", r.Title, r.Provider)

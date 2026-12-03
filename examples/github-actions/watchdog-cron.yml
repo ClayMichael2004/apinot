@@ -1,4 +1,4 @@
-name: APIPulse Scheduled Watchdog
+name: APINot Scheduled Watchdog
 
 on:
   schedule:
@@ -15,20 +15,20 @@ jobs:
       - name: Restore watchdog alert state
         uses: actions/cache@v4
         with:
-          path: .apipulse-state.json
-          key: apipulse-state-${{ github.run_id }}
+          path: .apinot-state.json
+          key: apinot-state-${{ github.run_id }}
           restore-keys: |
-            apipulse-state-
+            apinot-state-
 
-      - name: Install APIPulse binary
-        run: curl -fsSL https://raw.githubusercontent.com/ClayMichael2004/c1Ay/main/install.sh | bash
+      - name: Install APINot binary
+        run: curl -fsSL https://raw.githubusercontent.com/ClayMichael2004/apinot/main/install.sh | bash
 
       - name: Run single watchdog cycle
         env:
           AT_API_KEY: ${{ secrets.AT_API_KEY }}
           AT_USERNAME: ${{ secrets.AT_USERNAME }}
           PAYSTACK_SECRET_KEY: ${{ secrets.PAYSTACK_SECRET_KEY }}
-          APIPULSE_WEBHOOK_URL: ${{ secrets.APIPULSE_WEBHOOK_URL }}
+          APINOT_WEBHOOK_URL: ${{ secrets.APINOT_WEBHOOK_URL }}
         run: |
           export PATH="$HOME/.local/bin:$PATH"
-          apipulse watch --once --no-dotenv --state-file .apipulse-state.json
+          apinot watch --once --no-dotenv --state-file .apinot-state.json

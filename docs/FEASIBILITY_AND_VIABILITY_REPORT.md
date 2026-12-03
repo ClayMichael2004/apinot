@@ -1,6 +1,6 @@
-# APIPulse: Feasibility, Buildability & Commercial Viability Report
+# APINot: Feasibility, Buildability & Commercial Viability Report
 
-**Document Evaluated:** `docs/APIPulse-Product-and-Technical-Blueprint.pdf`  
+**Document Evaluated:** `docs/APINot-Product-and-Technical-Blueprint.pdf`  
 **Evaluation Standard:** Seek truth, not comfort. Technical rigor, developer habits, and economic reality.  
 **Author:** Antigravity Engineering & Product Review  
 **Date:** November 2026  
@@ -40,17 +40,17 @@ The original blueprint divides 9 target integrations into Mode A (Balance), Mode
   * *The Reality:* Wasiliana operates on a unified shared wallet for SMS, WhatsApp, and Voice. Their public developer REST API currently does not expose an open `/balance` endpoint (balances are monitored inside the web dashboard at `v3.wasiliana.com`).
   * *Honest Maneuver:* Perform key authentication and gateway health verification, while including Wasiliana's error rules in the diagnostic engine. Do not fake balance data.
 * **M-Pesa Daraja:**
-  * *The Reality:* Generating an OAuth token (`/oauth/v1/generate`) validates credentials, but STK push and C2B have no balance to monitor. The true empty wallet danger in Kenya is B2C disbursements (which requires asynchronous encrypted callback queries). Daraja in APIPulse is best used as a credential environment validator (Sandbox vs. Production) and a deep error translator.
+  * *The Reality:* Generating an OAuth token (`/oauth/v1/generate`) validates credentials, but STK push and C2B have no balance to monitor. The true empty wallet danger in Kenya is B2C disbursements (which requires asynchronous encrypted callback queries). Daraja in APINot is best used as a credential environment validator (Sandbox vs. Production) and a deep error translator.
 
 ### 2.3 The `.env` Security Friction & Log Piping Pitfalls
 * **Parsing `.env` Silently:**
   * Variable naming is fragmented (`AT_KEY` vs `AFRICASTALKING_API_KEY` vs `SMS_SECRET`).
   * Developers using secret managers (`direnv`, Doppler, Infisical, 1Password CLI) do not commit plain-text keys to root `.env`.
   * Silently scanning `.env` files without explicit opt-in triggers developer suspicion.
-  * *Solution:* An explicit, user-controlled `.apipulse.yaml` config file.
-* **The Log Piping Myth (`npm run dev | apipulse watch`):**
+  * *Solution:* An explicit, user-controlled `.apinot.yaml` config file.
+* **The Log Piping Myth (`npm run dev | apinot watch`):**
   * Modern dev servers (Next.js, Vite, Turbo, Go Air) require an interactive TTY for hot reloading and colored outputs. Piping stdout through a filter strips ANSI escape sequences, buffers lines, and breaks keyboard shortcuts.
-  * *Solution:* Provide an explicit diagnostic CLI command: `apipulse explain "<error string>"`.
+  * *Solution:* Provide an explicit diagnostic CLI command: `apinot explain "<error string>"`.
 
 ---
 
@@ -64,7 +64,7 @@ The original blueprint divides 9 target integrations into Mode A (Balance), Mode
 
 ### 3.2 Why Open Source Is the Winning Strategy
 1. **Zero-Trust Verification:** In open source, developers can inspect the Go code, confirming that their production API secrets are sent directly to official endpoints and never to a telemetry server.
-2. **Ecosystem Authority & Community Wedge:** In the African tech space, developers constantly wrestle with Daraja, Africa's Talking, and Mobile Sasa. An elegant, blazingly fast Go CLI (`brew install apipulse`) will garner stars, community pull requests, and reputational leverage.
+2. **Ecosystem Authority & Community Wedge:** In the African tech space, developers constantly wrestle with Daraja, Africa's Talking, and Mobile Sasa. An elegant, blazingly fast Go CLI (`brew install apinot`) will garner stars, community pull requests, and reputational leverage.
 3. **Future Commercial Path (If Desired):** The open-source CLI serves as the top of the funnel. A future commercial tier could offer a hosted multi-cloud watchdog that pings team Slack channels 24/7 without requiring developer machines to stay awake.
 
 ---
@@ -87,9 +87,9 @@ The original blueprint divides 9 target integrations into Mode A (Balance), Mode
 
 ## 5. Strategic Recommendations
 
-1. **Build the Go CLI First:** Do not start with the VS Code extension. Deliver a standalone Go binary (`apipulse check` and `apipulse explain`) with rich terminal styling.
+1. **Build the Go CLI First:** Do not start with the VS Code extension. Deliver a standalone Go binary (`apinot check` and `apinot explain`) with rich terminal styling.
 2. **Launch with 4 Balance Providers + 2 Local Rails:**
    * Africa's Talking, Mobile Sasa, Paystack, and Twilio.
    * Add Daraja and Wasiliana health probes and error rulebooks.
-3. **Implement CI/CD Pre-Flight:** Enable `apipulse check --strict` so developers can fail bad builds in GitHub Actions before deployment.
+3. **Implement CI/CD Pre-Flight:** Enable `apinot check --strict` so developers can fail bad builds in GitHub Actions before deployment.
 4. **Publish Open Source on GitHub:** Provide clear documentation, installation scripts, and transparent provider documentation.

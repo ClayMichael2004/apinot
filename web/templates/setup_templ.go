@@ -95,50 +95,50 @@ func SetupSection() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = CommandBlock(
-			"Install the APIPulse binary directly into ~/.local/bin (no sudo, no git clone required):",
-			"curl -fsSL https://raw.githubusercontent.com/ClayMichael2004/c1Ay/main/install.sh | bash",
+			"Install the APINot binary directly into ~/.local/bin (no sudo, no git clone required):",
+			"curl -fsSL https://raw.githubusercontent.com/ClayMichael2004/apinot/main/install.sh | bash",
 		).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = CommandBlock(
-			"Initialize your project by scanning your local .env file and generating .apipulse.yaml:",
-			"apipulse init",
+			"Initialize your project by scanning your local .env file and generating .apinot.yaml:",
+			"apinot init",
 		).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = CommandBlock(
 			"Check live balances and credential health across all detected providers concurrently:",
-			"apipulse check",
+			"apinot check",
 		).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = CommandBlock(
 			"Run a strict pre-flight gate in CI/CD pipelines (exits with status 1 if any balance is low or invalid):",
-			"apipulse check --strict",
+			"apinot check --strict",
 		).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = CommandBlock(
 			"Save a Discord or Slack webhook globally so alerts work across all projects:",
-			"apipulse config set webhook discord \"https://discord.com/api/webhooks/ID/TOKEN\"",
+			"apinot config set webhook discord \"https://discord.com/api/webhooks/ID/TOKEN\"",
 		).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = CommandBlock(
 			"Start the background watchdog to monitor balances and dispatch desktop and webhook alerts:",
-			"apipulse watch --interval 15m",
+			"apinot watch --interval 15m",
 		).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = CommandBlock(
 			"Translate cryptic provider error codes into plain-English fixes offline:",
-			"apipulse explain \"ResultCode: 1037\"",
+			"apinot explain \"ResultCode: 1037\"",
 		).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

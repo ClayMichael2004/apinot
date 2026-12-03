@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ClayMichael2004/apipulse/internal/alert"
-	"github.com/ClayMichael2004/apipulse/internal/model"
+	"github.com/ClayMichael2004/apinot/internal/alert"
+	"github.com/ClayMichael2004/apinot/internal/model"
 )
 
 func TestAlertCooldownAndRecovery(t *testing.T) {

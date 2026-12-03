@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ClayMichael2004/apipulse/internal/config"
-	"github.com/ClayMichael2004/apipulse/internal/model"
+	"github.com/ClayMichael2004/apinot/internal/config"
+	"github.com/ClayMichael2004/apinot/internal/model"
 )
 
 // WebhookDestination represents a named target URL.
@@ -136,10 +136,10 @@ func (m *Manager) Process(ctx context.Context, results []model.ProviderResult) [
 
 		// 1. Dispatch Desktop Notification
 		if m.opts.EnableDesktop {
-			title := fmt.Sprintf("APIPulse: %s Alert", r.Name)
+			title := fmt.Sprintf("APINot: %s Alert", r.Name)
 			msg := fmt.Sprintf("[%s] %s: %s", r.Status, r.Category, r.Value)
 			if isRecovery {
-				title = fmt.Sprintf("APIPulse: %s Recovered", r.Name)
+				title = fmt.Sprintf("APINot: %s Recovered", r.Name)
 				msg = fmt.Sprintf("✅ Balance restored to %s", r.Value)
 			} else if r.Details != "" {
 				msg += fmt.Sprintf(" (%s)", r.Details)

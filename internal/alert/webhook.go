@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ClayMichael2004/apipulse/internal/config"
-	"github.com/ClayMichael2004/apipulse/internal/model"
+	"github.com/ClayMichael2004/apinot/internal/config"
+	"github.com/ClayMichael2004/apinot/internal/model"
 )
 
 // WebhookPayload represents the standard JSON payload sent to generic webhooks.
@@ -72,7 +72,7 @@ func SendWebhook(ctx context.Context, client *http.Client, webhookURL string, re
 	}
 
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "APIPulse-AlertEngine/0.1.0")
+	req.Header.Set("User-Agent", "APINot-AlertEngine/0.1.0")
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -101,7 +101,7 @@ func formatSlackPayload(res model.ProviderResult) ([]byte, error) {
 		statusIcon = "✅"
 	}
 
-	title := fmt.Sprintf("%s [APIPulse] %s - %s", statusIcon, res.Name, res.Status)
+	title := fmt.Sprintf("%s [APINot] %s - %s", statusIcon, res.Name, res.Status)
 	text := fmt.Sprintf("*Provider:* %s (%s)\n*Balance / Status:* `%s`", res.Name, res.Category, res.Value)
 	if res.Details != "" {
 		text += fmt.Sprintf("\n*Details:* %s", res.Details)
@@ -117,7 +117,7 @@ func formatSlackPayload(res model.ProviderResult) ([]byte, error) {
 				"color":  color,
 				"title":  title,
 				"text":   text,
-				"footer": "APIPulse API Watchdog",
+				"footer": "APINot API Watchdog",
 				"ts":     time.Now().Unix(),
 			},
 		},
@@ -150,7 +150,7 @@ func formatDiscordPayload(res model.ProviderResult) ([]byte, error) {
 				"description": desc,
 				"color":       color,
 				"footer": map[string]string{
-					"text": "APIPulse Watchdog",
+					"text": "APINot Watchdog",
 				},
 				"timestamp": time.Now().UTC().Format(time.RFC3339),
 			},
@@ -162,7 +162,7 @@ func formatDiscordPayload(res model.ProviderResult) ([]byte, error) {
 
 func formatGenericPayload(res model.ProviderResult) ([]byte, error) {
 	p := WebhookPayload{
-		Event:     "apipulse.alert",
+		Event:     "apinot.alert",
 		Timestamp: time.Now().UTC().Format(time.RFC3339),
 		Result:    res,
 	}

@@ -10,11 +10,11 @@ COPY . .
 ARG VERSION=0.1.0
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath \
     -ldflags="-s -w -X main.version=${VERSION}" \
-    -o /out/apipulse ./cmd/apipulse
+    -o /out/apinot ./cmd/apinot
 
 FROM gcr.io/distroless/static-debian12:nonroot
 
-COPY --from=builder /out/apipulse /usr/local/bin/apipulse
+COPY --from=builder /out/apinot /usr/local/bin/apinot
 USER nonroot:nonroot
-ENTRYPOINT ["/usr/local/bin/apipulse"]
+ENTRYPOINT ["/usr/local/bin/apinot"]
 CMD ["check", "--no-dotenv"]

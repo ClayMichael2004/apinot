@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ClayMichael2004/apipulse/internal/config"
+	"github.com/ClayMichael2004/apinot/internal/config"
 	"github.com/spf13/cobra"
 )
 
@@ -20,27 +20,27 @@ var configCmd = &cobra.Command{
 	Use:   "config",
 	Short: "Manage saved webhooks, alert thresholds, and global defaults",
 	Long: `View, set, or reset persistent webhooks and custom balance thresholds.
-Global settings live in ~/.config/apipulse/config.yaml and apply across all projects unless overridden locally in .apipulse.yaml.`,
+Global settings live in ~/.config/apinot/config.yaml and apply across all projects unless overridden locally in .apinot.yaml.`,
 }
 
 var configSetCmd = &cobra.Command{
 	Use:   "set <webhook|threshold> ...",
 	Short: "Save a webhook or custom alert threshold",
 	Example: `  # Save a global threshold (falls back to built-in defaults for all other providers):
-  apipulse config set threshold africas_talking 2000
-  apipulse config set threshold at 2000
-  apipulse config set threshold twilio 15
-  apipulse config set threshold mobilesasa 500
+  apinot config set threshold africas_talking 2000
+  apinot config set threshold at 2000
+  apinot config set threshold twilio 15
+  apinot config set threshold mobilesasa 500
 
-  # Save a threshold only for the current project's .apipulse.yaml:
-  apipulse config set threshold at 3500 --local
+  # Save a threshold only for the current project's .apinot.yaml:
+  apinot config set threshold at 3500 --local
 
   # Save a Discord or Slack webhook globally:
-  apipulse config set webhook discord "https://discord.com/api/webhooks/..."
-  apipulse config set webhook slack "https://hooks.slack.com/services/..."`,
+  apinot config set webhook discord "https://discord.com/api/webhooks/..."
+  apinot config set webhook slack "https://hooks.slack.com/services/..."`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if len(args) == 0 {
-			return fmt.Errorf("usage: apipulse config set <webhook|threshold> ...")
+			return fmt.Errorf("usage: apinot config set <webhook|threshold> ...")
 		}
 
 		key := strings.ToLower(strings.TrimSpace(args[0]))
@@ -53,7 +53,7 @@ var configSetCmd = &cobra.Command{
 				name = strings.TrimSpace(args[1])
 				urlStr = strings.TrimSpace(args[2])
 			} else {
-				return fmt.Errorf("missing webhook URL. Usage: apipulse config set webhook [name] <url>")
+				return fmt.Errorf("missing webhook URL. Usage: apinot config set webhook [name] <url>")
 			}
 
 			if err := config.SaveGlobalWebhook(name, urlStr); err != nil {
@@ -68,12 +68,12 @@ var configSetCmd = &cobra.Command{
 					fmt.Printf("  • %-10s : %s\n", k, config.Redact(v))
 				}
 			}
-			fmt.Println("\nAPIPulse will now notify all configured channels simultaneously.")
+			fmt.Println("\nAPINot will now notify all configured channels simultaneously.")
 			return nil
 
 		case "threshold", "thresholds":
 			if len(args) < 3 {
-				return fmt.Errorf("usage: apipulse config set threshold <provider> <value> [--local] [--currency usd]")
+				return fmt.Errorf("usage: apinot config set threshold <provider> <value> [--local] [--currency usd]")
 			}
 			providerArg := args[1]
 			valStr := strings.TrimSpace(args[2])
@@ -92,7 +92,7 @@ var configSetCmd = &cobra.Command{
 				if err != nil {
 					return err
 				}
-				fmt.Printf("Saved project-local threshold for %s in %s/.apipulse.yaml.\n", id, dir)
+				fmt.Printf("Saved project-local threshold for %s in %s/.apinot.yaml.\n", id, dir)
 				return nil
 			}
 
@@ -113,12 +113,12 @@ var configSetCmd = &cobra.Command{
 var configUnsetCmd = &cobra.Command{
 	Use:   "unset <webhook|threshold> <name>",
 	Short: "Remove a saved webhook or revert a threshold to its default",
-	Example: `  apipulse config unset webhook slack
-  apipulse config unset threshold africas_talking
-  apipulse config unset threshold at --local`,
+	Example: `  apinot config unset webhook slack
+  apinot config unset threshold africas_talking
+  apinot config unset threshold at --local`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if len(args) < 2 {
-			return fmt.Errorf("usage: apipulse config unset <webhook|threshold> <name>")
+			return fmt.Errorf("usage: apinot config unset <webhook|threshold> <name>")
 		}
 
 		key := strings.ToLower(strings.TrimSpace(args[0]))
@@ -149,7 +149,7 @@ var configUnsetCmd = &cobra.Command{
 					return err
 				}
 				if !deleted {
-					fmt.Printf("No local threshold override found for %q in %s/.apipulse.yaml.\n", id, dir)
+					fmt.Printf("No local threshold override found for %q in %s/.apinot.yaml.\n", id, dir)
 					return nil
 				}
 				fmt.Printf("Removed local threshold override for %s (reverted to global/default).\n", id)
@@ -241,11 +241,11 @@ var configGetCmd = &cobra.Command{
 }
 
 func init() {
-	configSetCmd.Flags().BoolVarP(&flagConfigLocal, "local", "l", false, "Save threshold in current directory's .apipulse.yaml instead of global config")
+	configSetCmd.Flags().BoolVarP(&flagConfigLocal, "local", "l", false, "Save threshold in current directory's .apinot.yaml instead of global config")
 	configSetCmd.Flags().StringVarP(&flagConfigDir, "dir", "d", ".", "Project directory when using --local")
 	configSetCmd.Flags().StringVar(&flagConfigCurrency, "currency", "", "Currency override for multi-currency accounts (e.g. usd)")
 
-	configUnsetCmd.Flags().BoolVarP(&flagConfigLocal, "local", "l", false, "Remove threshold from local .apipulse.yaml instead of global config")
+	configUnsetCmd.Flags().BoolVarP(&flagConfigLocal, "local", "l", false, "Remove threshold from local .apinot.yaml instead of global config")
 	configUnsetCmd.Flags().StringVarP(&flagConfigDir, "dir", "d", ".", "Project directory when using --local")
 
 	configGetCmd.Flags().StringVarP(&flagConfigDir, "dir", "d", ".", "Project directory to evaluate effective thresholds")

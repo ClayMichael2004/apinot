@@ -3,7 +3,7 @@ package translator_test
 import (
 	"testing"
 
-	"github.com/ClayMichael2004/apipulse/internal/translator"
+	"github.com/ClayMichael2004/apinot/internal/translator"
 )
 
 func TestExplain(t *testing.T) {

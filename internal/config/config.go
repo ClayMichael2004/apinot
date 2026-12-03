@@ -78,7 +78,7 @@ type AlertConfig struct {
 	Webhook WebhookConfig `yaml:"webhook,omitempty"`
 }
 
-// Config represents the full .apipulse.yaml schema.
+// Config represents the full .apinot.yaml schema.
 type Config struct {
 	Version           int                       `yaml:"version"`
 	Providers         map[string]ProviderConfig `yaml:"providers"`
@@ -204,19 +204,19 @@ func (r *SecretResolver) ResolveWithOverride(overrideEnv string, aliases ...stri
 	return r.ResolveFirst(aliases...)
 }
 
-// LoadConfig merges built-in defaults -> global thresholds -> local .apipulse.yaml overrides.
+// LoadConfig merges built-in defaults -> global thresholds -> local .apinot.yaml overrides.
 func LoadConfig(dir string) (*Config, error) {
 	return LoadConfigFromPath(dir, "")
 }
 
-// LoadConfigFromPath merges built-in defaults -> global thresholds -> explicit configPath or <dir>/.apipulse.yaml.
+// LoadConfigFromPath merges built-in defaults -> global thresholds -> explicit configPath or <dir>/.apinot.yaml.
 func LoadConfigFromPath(dir, configPath string) (*Config, error) {
 	merged := DefaultConfig()
 	if merged.ExplicitProviders == nil {
 		merged.ExplicitProviders = make(map[string]bool)
 	}
 
-	// Layer 2: Global user thresholds (~/.config/apipulse/config.yaml)
+	// Layer 2: Global user thresholds (~/.config/apinot/config.yaml)
 	if globalCfg, err := LoadGlobalConfig(); err == nil && globalCfg != nil {
 		for id, gp := range globalCfg.Providers {
 			base := merged.Providers[id]
@@ -242,9 +242,9 @@ func LoadConfigFromPath(dir, configPath string) (*Config, error) {
 		}
 	}
 
-	// Layer 3: Explicit --config or project-local .apipulse.yaml
+	// Layer 3: Explicit --config or project-local .apinot.yaml
 	explicit := strings.TrimSpace(configPath) != ""
-	targetPath := filepath.Join(dir, ".apipulse.yaml")
+	targetPath := filepath.Join(dir, ".apinot.yaml")
 	if explicit {
 		targetPath = strings.TrimSpace(configPath)
 	}
@@ -344,7 +344,7 @@ func mergeThresholdMap(dst, src map[string]float64) map[string]float64 {
 	return out
 }
 
-// DefaultConfig returns reasonable defaults when no .apipulse.yaml is present.
+// DefaultConfig returns reasonable defaults when no .apinot.yaml is present.
 func DefaultConfig() *Config {
 	return &Config{
 		Version: 1,
@@ -363,13 +363,13 @@ func DefaultConfig() *Config {
 	}
 }
 
-// GetGlobalConfigPath returns the path to ~/.config/apipulse/config.yaml.
+// GetGlobalConfigPath returns the path to ~/.config/apinot/config.yaml.
 func GetGlobalConfigPath() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(home, ".config", "apipulse", "config.yaml")
+	return filepath.Join(home, ".config", "apinot", "config.yaml")
 }
 
 // LoadGlobalConfig reads the user's global configuration file.
@@ -418,7 +418,7 @@ func ValidateWebhookURL(raw string) error {
 	return nil
 }
 
-// SaveGlobalWebhook writes a webhook URL to ~/.config/apipulse/config.yaml with 0600 permissions.
+// SaveGlobalWebhook writes a webhook URL to ~/.config/apinot/config.yaml with 0600 permissions.
 func SaveGlobalWebhook(name, webhookURL string) error {
 	if err := ValidateWebhookURL(webhookURL); err != nil {
 		return err
@@ -486,7 +486,7 @@ func SaveGlobalWebhook(name, webhookURL string) error {
 		return fmt.Errorf("failed to encode config: %w", err)
 	}
 
-	header := "# APIPulse Global Configuration\n# Saved automatically by APIPulse\n\n"
+	header := "# APINot Global Configuration\n# Saved automatically by APINot\n\n"
 	full := append([]byte(header), data...)
 	return os.WriteFile(path, full, 0600)
 }
@@ -531,7 +531,7 @@ func DeleteGlobalWebhook(name string) (bool, error) {
 		return false, err
 	}
 
-	header := "# APIPulse Global Configuration\n# Saved automatically by APIPulse\n\n"
+	header := "# APINot Global Configuration\n# Saved automatically by APINot\n\n"
 	full := append([]byte(header), data...)
 	return true, os.WriteFile(path, full, 0600)
 }
@@ -556,7 +556,7 @@ func ClearGlobalWebhooks() error {
 		return err
 	}
 
-	header := "# APIPulse Global Configuration\n# Saved automatically by APIPulse\n\n"
+	header := "# APINot Global Configuration\n# Saved automatically by APINot\n\n"
 	full := append([]byte(header), data...)
 	return os.WriteFile(path, full, 0600)
 }
@@ -586,22 +586,22 @@ func ResolveWebhooks(flagVal string, localCfg *Config, resolver *SecretResolver)
 
 	// 2. Local .env
 	if resolver != nil {
-		if envVal := resolver.Get("APIPULSE_WEBHOOK_URL"); envVal != "" {
-			add("env", envVal, ".env (APIPULSE_WEBHOOK_URL)")
+		if envVal := resolver.Get("APINOT_WEBHOOK_URL"); envVal != "" {
+			add("env", envVal, ".env (APINOT_WEBHOOK_URL)")
 		}
 	}
 
-	// 3. Local .apipulse.yaml
+	// 3. Local .apinot.yaml
 	if localCfg != nil {
 		if localCfg.Alerts.Webhook.URL != "" {
-			add("local", localCfg.Alerts.Webhook.URL, "local .apipulse.yaml")
+			add("local", localCfg.Alerts.Webhook.URL, "local .apinot.yaml")
 		}
 		for k, v := range localCfg.Alerts.Webhook.URLs {
-			add(k, v, "local .apipulse.yaml")
+			add(k, v, "local .apinot.yaml")
 		}
 	}
 
-	// 4. Global config (~/.config/apipulse/config.yaml)
+	// 4. Global config (~/.config/apinot/config.yaml)
 	if globalCfg, _ := LoadGlobalConfig(); globalCfg != nil {
 		for k, v := range globalCfg.Alerts.Webhook.URLs {
 			add(k, v, "global config")
@@ -728,7 +728,7 @@ func ParseThresholdArg(cfg *Config, spec string) (string, error) {
 	return ApplyThreshold(cfg, provPart, val, currency)
 }
 
-// SaveGlobalThreshold persists a custom provider threshold to ~/.config/apipulse/config.yaml.
+// SaveGlobalThreshold persists a custom provider threshold to ~/.config/apinot/config.yaml.
 func SaveGlobalThreshold(providerName string, value float64, currency string) (string, error) {
 	path := GetGlobalConfigPath()
 	if path == "" {
@@ -752,7 +752,7 @@ func SaveGlobalThreshold(providerName string, value float64, currency string) (s
 	if err != nil {
 		return "", fmt.Errorf("failed to encode config: %w", err)
 	}
-	header := "# APIPulse Global Configuration\n# Saved automatically by APIPulse\n\n"
+	header := "# APINot Global Configuration\n# Saved automatically by APINot\n\n"
 	return id, os.WriteFile(path, append([]byte(header), data...), 0600)
 }
 
@@ -788,13 +788,13 @@ func DeleteGlobalThreshold(providerName string) (string, bool, error) {
 	if err != nil {
 		return id, false, err
 	}
-	header := "# APIPulse Global Configuration\n# Saved automatically by APIPulse\n\n"
+	header := "# APINot Global Configuration\n# Saved automatically by APINot\n\n"
 	return id, true, os.WriteFile(path, append([]byte(header), data...), 0600)
 }
 
-// SaveLocalThreshold writes a custom provider threshold into <dir>/.apipulse.yaml.
+// SaveLocalThreshold writes a custom provider threshold into <dir>/.apinot.yaml.
 func SaveLocalThreshold(dir, providerName string, value float64, currency string) (string, error) {
-	configPath := filepath.Join(dir, ".apipulse.yaml")
+	configPath := filepath.Join(dir, ".apinot.yaml")
 	var cfg *Config
 	if data, err := os.ReadFile(configPath); err == nil {
 		var parsed Config
@@ -817,13 +817,13 @@ func SaveLocalThreshold(dir, providerName string, value float64, currency string
 	if err != nil {
 		return "", fmt.Errorf("failed to encode config: %w", err)
 	}
-	header := "# APIPulse Configuration File\n\n"
+	header := "# APINot Configuration File\n\n"
 	return id, os.WriteFile(configPath, append([]byte(header), data...), 0644)
 }
 
-// DeleteLocalThreshold resets a provider's threshold in <dir>/.apipulse.yaml back to default/global.
+// DeleteLocalThreshold resets a provider's threshold in <dir>/.apinot.yaml back to default/global.
 func DeleteLocalThreshold(dir, providerName string) (string, bool, error) {
-	configPath := filepath.Join(dir, ".apipulse.yaml")
+	configPath := filepath.Join(dir, ".apinot.yaml")
 	data, err := os.ReadFile(configPath)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -853,7 +853,7 @@ func DeleteLocalThreshold(dir, providerName string) (string, bool, error) {
 	if err != nil {
 		return id, false, err
 	}
-	header := "# APIPulse Configuration File\n\n"
+	header := "# APINot Configuration File\n\n"
 	return id, true, os.WriteFile(configPath, append([]byte(header), out...), 0644)
 }
 
@@ -872,7 +872,7 @@ func ClearGlobalThresholds() error {
 	if err != nil {
 		return err
 	}
-	header := "# APIPulse Global Configuration\n# Saved automatically by APIPulse\n\n"
+	header := "# APINot Global Configuration\n# Saved automatically by APINot\n\n"
 	return os.WriteFile(path, append([]byte(header), data...), 0600)
 }
 

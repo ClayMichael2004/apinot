@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/ClayMichael2004/apipulse/web/templates"
+	"github.com/ClayMichael2004/apinot/web/templates"
 	"github.com/a-h/templ"
 )
 
@@ -39,7 +39,7 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 
-	fmt.Printf("⚡ APIPulse Web UI running at http://localhost%s\n", port)
+	fmt.Printf("⚡ APINot Web UI running at http://localhost%s\n", port)
 	if err := server.ListenAndServe(); err != nil {
 		log.Fatalf("Server failed: %v", err)
 	}

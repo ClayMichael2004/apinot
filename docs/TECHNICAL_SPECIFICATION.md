@@ -1,4 +1,4 @@
-# APIPulse Technical Specification & Implementation Guide
+# APINot Technical Specification & Implementation Guide
 
 **Document Version:** 1.1.0  
 **Status:** Active Draft  
@@ -8,20 +8,20 @@
 
 ## 1. System Vision & Architecture
 
-APIPulse is a local-first, zero-trust developer watchdog and error translator designed for developers and startups building on usage-based third-party APIs (SMS, payments, email, and AI).
+APINot is a local-first, zero-trust developer watchdog and error translator designed for developers and startups building on usage-based third-party APIs (SMS, payments, email, and AI).
 
 ### 1.1 Architectural Philosophy: "Truth Over Comfort"
-Unlike tools that guess or scrape dashboards, APIPulse operates on two strict, non-negotiable operational modes:
+Unlike tools that guess or scrape dashboards, APINot operates on two strict, non-negotiable operational modes:
 1. **Mode A (Live Balance Trackers):** Only for providers that expose a verified programmatic balance/units endpoint. Exact numbers and remaining credits are surfaced.
-2. **Mode B & C (Health, Auth & Rate-Limit Probes):** For providers that do not have balance APIs (e.g. OpenAI, Wasiliana, Gmail SMTP, M-Pesa Daraja). APIPulse explicitly verifies credential validity, token generation, gateway reachability, and rate-limit headers without fabricating quota metrics.
+2. **Mode B & C (Health, Auth & Rate-Limit Probes):** For providers that do not have balance APIs (e.g. OpenAI, Wasiliana, Gmail SMTP, M-Pesa Daraja). APINot explicitly verifies credential validity, token generation, gateway reachability, and rate-limit headers without fabricating quota metrics.
 
 ### 1.2 System Topology
 
 ```mermaid
 flowchart TD
     subgraph LocalDev["Developer Environment (Local-First)"]
-        Config[".apipulse.yaml / Safe .env Parser"]
-        Engine["APIPulse Go Engine (Single Binary ~8MB)"]
+        Config[".apinot.yaml / Safe .env Parser"]
+        Engine["APINot Go Engine (Single Binary ~8MB)"]
         
         Config --> Engine
         
@@ -43,9 +43,9 @@ flowchart TD
     
     subgraph Outputs["Surfaces & Interfaces"]
         CLI["Terminal CLI (lipgloss / pterm table)"]
-        CI["CI/CD Gate (apipulse check --strict, exit code 0/1)"]
+        CI["CI/CD Gate (apinot check --strict, exit code 0/1)"]
         JSON["Machine-Readable stdout (--json)"]
-        Explain["CLI Diagnostic Tool (apipulse explain '<error>')"]
+        Explain["CLI Diagnostic Tool (apinot explain '<error>')"]
         IDE["VS Code / Cursor Status Bar (via json IPC)"]
         Hook["Headless Alerts (Slack, Telegram, Webhook)"]
     end
@@ -183,7 +183,7 @@ flowchart TD
 * **Authentication:** API Key (`wk_...`).
 * **Technical Reality:** Wasiliana uses a single unified M-Pesa wallet across SMS, WhatsApp, and Voice. As of currently documented APIs, no public endpoint exposes raw wallet balances programmatically.
 * **Probe Mechanism:** Issue an authenticated lightweight ping/status check.
-* **What APIPulse Surfaces:**
+* **What APINot Surfaces:**
   * `Key Valid (Active)` or `401 Unauthorized (Invalid API Key)`.
   * Comprehensive error code explanations for SMS dispatch failures.
 
@@ -213,7 +213,7 @@ flowchart TD
   * OpenAI: `GET https://api.openai.com/v1/models` (`Authorization: Bearer <KEY>`)
   * Gemini: `GET https://generativelanguage.googleapis.com/v1beta/models?key=<KEY>`
 * **Technical Reality:** Neither provider exposes customer credit/dollar balances over basic API keys.
-* **What APIPulse Surfaces:**
+* **What APINot Surfaces:**
   * HTTP status (`200 OK` vs `401 Invalid Key` vs `403 Forbidden`).
   * Rate-limit headers (`x-ratelimit-remaining-requests`, `x-ratelimit-remaining-tokens`).
   * Explicit disclaimer: *"Key Active (Quota balance not exposed by OpenAI API)"*.
@@ -222,11 +222,11 @@ flowchart TD
 
 ### 2.9 Gmail SMTP (Mode B: Auth & Connection Check)
 * **Probe Mechanism:** Standard Go `net/smtp` package connection to `smtp.gmail.com:587` with `STARTTLS` followed by `AUTH PLAIN` and `NOOP`.
-* **Technical Reality:** SMTP does not track daily email volumes (500/day free, 2000/day Workspace). APIPulse only verifies credential acceptance and alerts if an App Password is required.
+* **Technical Reality:** SMTP does not track daily email volumes (500/day free, 2000/day Workspace). APINot only verifies credential acceptance and alerts if an App Password is required.
 
 ---
 
-## 3. Plain-English Error Translation Engine (`apipulse explain`)
+## 3. Plain-English Error Translation Engine (`apinot explain`)
 
 The error translation engine operates offline using a fast compiled regex pattern matcher.
 
@@ -293,7 +293,7 @@ rules:
 
 ---
 
-## 4. Configuration Schema (`.apipulse.yaml`)
+## 4. Configuration Schema (`.apinot.yaml`)
 
 ```yaml
 version: 1
@@ -340,7 +340,7 @@ alerts:
 
 ```mermaid
 gantt
-    title APIPulse Open-Source Development Roadmap
+    title APINot Open-Source Development Roadmap
     dateFormat  YYYY-MM-DD
     section Phase 1: Go Core & Local Balances
     Cobra CLI & Config Scanner        :2026-12-01, 4d
@@ -360,18 +360,18 @@ gantt
 ```
 
 ### Phase 1: The Core Go Engine
-* Stand up Go module (`github.com/ClayMichael2004/apipulse`).
-* Build `apipulse init` interactive wizard.
+* Stand up Go module (`github.com/ClayMichael2004/apinot`).
+* Build `apinot init` interactive wizard.
 * Implement concurrent balance fetchers using Go's `golang.org/x/sync/errgroup` with strict 1.5s context timeouts.
 * Implement rich terminal table output with ANSI colors using `charmbracelet/lipgloss`.
 
 ### Phase 2: Diagnostic Rulebook & CI/CD Gate
-* Implement `apipulse check --strict` returning POSIX exit code `0` on healthy status and exit code `1` if any monitored service is degraded or below configured thresholds.
-* Implement `apipulse explain "<query>"` with full East African error catalog.
+* Implement `apinot check --strict` returning POSIX exit code `0` on healthy status and exit code `1` if any monitored service is degraded or below configured thresholds.
+* Implement `apinot explain "<query>"` with full East African error catalog.
 
 ### Phase 3: Alerts & Distribution
-* Add headless periodic runner (`apipulse daemon --interval 15m`) sending JSON payloads to Slack/Telegram webhooks.
+* Add headless periodic runner (`apinot daemon --interval 15m`) sending JSON payloads to Slack/Telegram webhooks.
 * Set up automated multi-arch GitHub release builds via GoReleaser (Linux x86/arm64, macOS Apple Silicon/Intel, Windows).
 
 ### Phase 4: IDE Integration
-* Lightweight TypeScript extension that shells out to `apipulse check --json` and binds live balance indicators into the VS Code status bar.
+* Lightweight TypeScript extension that shells out to `apinot check --json` and binds live balance indicators into the VS Code status bar.

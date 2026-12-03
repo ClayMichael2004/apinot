@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ClayMichael2004/apipulse/internal/config"
+	"github.com/ClayMichael2004/apinot/internal/config"
 )
 
 func TestRedact(t *testing.T) {
@@ -185,9 +185,9 @@ func TestThresholdFallbackAndPrecedence(t *testing.T) {
 		t.Fatalf("expected Twilio to remain at default 5.0, got %v", cfg.Providers["twilio"].MinBalanceUSD)
 	}
 
-	// 3. Local .apipulse.yaml without AT threshold inherits global 2500, while Paystack override takes precedence
+	// 3. Local .apinot.yaml without AT threshold inherits global 2500, while Paystack override takes precedence
 	localYAML := "version: 1\nproviders:\n  africas_talking:\n    enabled: true\n  paystack:\n    enabled: true\n    min_balance_kes: 9000\n"
-	if err := os.WriteFile(filepath.Join(projDir, ".apipulse.yaml"), []byte(localYAML), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(projDir, ".apinot.yaml"), []byte(localYAML), 0644); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err = config.LoadConfig(projDir)
@@ -245,23 +245,23 @@ func TestStrictYAMLKnownFieldsAndExampleValid(t *testing.T) {
 
 	// Typo in config key should fail loudly under KnownFields(true)
 	badYAML := "version: 1\nproviders:\n  africas_talking:\n    enbled: true\n"
-	if err := os.WriteFile(filepath.Join(projDir, ".apipulse.yaml"), []byte(badYAML), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(projDir, ".apinot.yaml"), []byte(badYAML), 0644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := config.LoadConfig(projDir); err == nil {
 		t.Fatalf("expected strict YAML parser to reject unknown field 'enbled'")
 	}
 
-	// Copy repo .apipulse.example.yaml into projDir and verify it parses cleanly
-	exampleBytes, err := os.ReadFile(filepath.Join("..", "..", ".apipulse.example.yaml"))
+	// Copy repo .apinot.example.yaml into projDir and verify it parses cleanly
+	exampleBytes, err := os.ReadFile(filepath.Join("..", "..", ".apinot.example.yaml"))
 	if err != nil {
-		t.Fatalf("failed to read .apipulse.example.yaml: %v", err)
+		t.Fatalf("failed to read .apinot.example.yaml: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(projDir, ".apipulse.yaml"), exampleBytes, 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(projDir, ".apinot.yaml"), exampleBytes, 0644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := config.LoadConfig(projDir); err != nil {
-		t.Fatalf("expected .apipulse.example.yaml to pass strict YAML parsing, got: %v", err)
+		t.Fatalf("expected .apinot.example.yaml to pass strict YAML parsing, got: %v", err)
 	}
 }
 

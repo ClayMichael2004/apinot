@@ -9,9 +9,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ClayMichael2004/apipulse/internal/config"
-	"github.com/ClayMichael2004/apipulse/internal/engine"
-	"github.com/ClayMichael2004/apipulse/internal/ui"
+	"github.com/ClayMichael2004/apinot/internal/config"
+	"github.com/ClayMichael2004/apinot/internal/engine"
+	"github.com/ClayMichael2004/apinot/internal/ui"
 	"github.com/spf13/cobra"
 )
 
@@ -67,10 +67,10 @@ var checkCmd = &cobra.Command{
 	Short: "Check live balances and health of all configured APIs",
 	Long: `Queries all detected or configured third-party APIs concurrently.
 Use --json for automated scripts/extensions, or --strict / --fail-on for CI/CD deploy gates.`,
-	Example: `  apipulse check
-  apipulse check --threshold at=2000 --threshold twilio=10
-  apipulse check --strict --no-dotenv --fail-on=critical
-  apipulse check --provider paystack,daraja --dry-run`,
+	Example: `  apinot check
+  apinot check --threshold at=2000 --threshold twilio=10
+  apinot check --strict --no-dotenv --fail-on=critical
+  apinot check --provider paystack,daraja --dry-run`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if err := validateFailOn(flagFailOn); err != nil {
 			return err
@@ -135,9 +135,9 @@ func init() {
 	checkCmd.Flags().BoolVarP(&flagStrict, "strict", "s", false, "Exit non-zero if any API fails, warns, or 0 providers match")
 	checkCmd.Flags().BoolVarP(&flagAll, "all", "a", false, "Check all providers even if credentials are not in .env")
 	checkCmd.Flags().IntVarP(&flagTimeout, "timeout", "t", 6000, "Global timeout in milliseconds")
-	checkCmd.Flags().StringVarP(&flagDir, "dir", "d", ".", "Directory to search for .env or .apipulse.yaml")
+	checkCmd.Flags().StringVarP(&flagDir, "dir", "d", ".", "Directory to search for .env or .apinot.yaml")
 	checkCmd.Flags().StringArrayVar(&flagThresholds, "threshold", nil, "Override provider warning threshold (e.g. --threshold at=2000)")
-	checkCmd.Flags().StringVarP(&flagConfigPath, "config", "c", "", "Explicit path to .apipulse.yaml config file")
+	checkCmd.Flags().StringVarP(&flagConfigPath, "config", "c", "", "Explicit path to .apinot.yaml config file")
 	checkCmd.Flags().StringVar(&flagEnvFile, "env-file", "", "Explicit path to .env file")
 	checkCmd.Flags().BoolVar(&flagNoDotenv, "no-dotenv", false, "Ignore .env files and read host environment variables only")
 	checkCmd.Flags().StringSliceVar(&flagProviders, "provider", nil, "Filter to specific provider IDs or aliases (comma-separated)")

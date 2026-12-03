@@ -1,4 +1,4 @@
-module github.com/ClayMichael2004/apipulse
+module github.com/ClayMichael2004/apinot
 
 go 1.26.0
 

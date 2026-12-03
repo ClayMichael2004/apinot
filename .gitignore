@@ -16,7 +16,7 @@ coverage.txt
 .env
 .env.*
 !.env.example
-.apipulse.yaml
+.apinot.yaml
 
 # IDEs
 .vscode/

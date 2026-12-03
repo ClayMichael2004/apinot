@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ClayMichael2004/apipulse/internal/config"
-	"github.com/ClayMichael2004/apipulse/internal/model"
-	"github.com/ClayMichael2004/apipulse/internal/providers"
+	"github.com/ClayMichael2004/apinot/internal/config"
+	"github.com/ClayMichael2004/apinot/internal/model"
+	"github.com/ClayMichael2004/apinot/internal/providers"
 )
 
 func init() {
@@ -67,7 +67,7 @@ func (p *WasilianaProvider) CheckWithBaseURL(cc *providers.CheckContext, overrid
 		}
 		req, err := http.NewRequestWithContext(cc.Ctx, http.MethodHead, probeURL, nil)
 		if err == nil {
-			req.Header.Set("User-Agent", "APIPulse-CLI/0.1.0")
+			req.Header.Set("User-Agent", "APINot-CLI/0.1.0")
 			resp, reqErr := cc.Client.Do(req)
 			res.Latency = time.Since(start)
 			if reqErr != nil {

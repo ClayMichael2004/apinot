@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ClayMichael2004/apipulse/internal/config"
-	"github.com/ClayMichael2004/apipulse/internal/model"
-	"github.com/ClayMichael2004/apipulse/internal/providers"
+	"github.com/ClayMichael2004/apinot/internal/config"
+	"github.com/ClayMichael2004/apinot/internal/model"
+	"github.com/ClayMichael2004/apinot/internal/providers"
 )
 
 func init() {
@@ -75,7 +75,7 @@ func (p *TwilioProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBa
 
 	req.SetBasicAuth(sid, token)
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "APIPulse-CLI/0.1.0")
+	req.Header.Set("User-Agent", "APINot-CLI/0.1.0")
 
 	resp, err := cc.Client.Do(req)
 	res.Latency = time.Since(start)

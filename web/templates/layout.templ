@@ -6,7 +6,7 @@ templ Layout(title string) {
 <head>
 	<meta charset="UTF-8"/>
 	<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-	<meta name="description" content="APIPulse is a local-first CLI tool that monitors live API balances, verifies credentials, and translates cryptic gateway errors offline."/>
+	<meta name="description" content="APINot is a local-first CLI tool that monitors live API balances, verifies credentials, and translates cryptic gateway errors offline."/>
 	<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f2d52'/%3E%3Crect x='7' y='11' width='14' height='3.5' rx='1.75' fill='%23ffffff'/%3E%3Crect x='7' y='17.5' width='18' height='3.5' rx='1.75' fill='%23ffffff'/%3E%3C/svg%3E"/>
 	<title>{ title }</title>
 	<script src="https://cdn.tailwindcss.com"></script>
@@ -50,7 +50,7 @@ templ Layout(title string) {
 						<div class="w-4 h-[3px] bg-white rounded-full"></div>
 						<div class="w-5 h-[3px] bg-white rounded-full"></div>
 					</div>
-					<span>APIPulse</span>
+					<span>APINot</span>
 				</a>
 			</div>
 
@@ -79,7 +79,7 @@ templ Layout(title string) {
 					</div>
 				</div>
 
-				<a href="https://github.com/ClayMichael2004/c1Ay" target="_blank" rel="noopener noreferrer" class="hover:text-[#29b6f6] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#29b6f6] focus-visible:outline-offset-2 rounded-sm">Community</a>
+				<a href="https://github.com/ClayMichael2004/apinot" target="_blank" rel="noopener noreferrer" class="hover:text-[#29b6f6] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#29b6f6] focus-visible:outline-offset-2 rounded-sm">Community</a>
 			</nav>
 		</div>
 	</header>
@@ -93,7 +93,7 @@ templ Layout(title string) {
 	<script>
 		(function() {
 			try {
-				if (sessionStorage.getItem('apipulse_privacy_ack') === '1') {
+				if (sessionStorage.getItem('apinot_privacy_ack') === '1') {
 					var bar = document.getElementById('privacy-bar');
 					if (bar) bar.classList.add('hidden');
 				}
@@ -161,7 +161,7 @@ templ Layout(title string) {
 				var bar = document.getElementById('privacy-bar');
 				if (bar) bar.classList.add('hidden');
 				try {
-					sessionStorage.setItem('apipulse_privacy_ack', '1');
+					sessionStorage.setItem('apinot_privacy_ack', '1');
 				} catch (err) {}
 				return;
 			}

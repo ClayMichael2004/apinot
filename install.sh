@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# APIPulse Zero-Sudo, Zero-Clone Installer
-# Installs prebuilt static binary into ~/.local/bin/apipulse (no GitHub visit, no git clone, no sudo required).
+# APINot Zero-Sudo, Zero-Clone Installer
+# Installs prebuilt static binary into ~/.local/bin/apinot (no GitHub visit, no git clone, no sudo required).
 
 set -euo pipefail
 
-INSTALL_DIR="${APIPULSE_INSTALL_DIR:-${HOME}/.local/bin}"
+INSTALL_DIR="${APINOT_INSTALL_DIR:-${HOME}/.local/bin}"
 mkdir -p "${INSTALL_DIR}"
 
-REPO="${APIPULSE_REPO:-ClayMichael2004/c1Ay}"
-# Can be overridden to a custom CDN/domain e.g. APIPULSE_BASE_URL=https://apipulse.dev/releases
-BASE_URL="${APIPULSE_BASE_URL:-https://github.com/${REPO}/releases/latest/download}"
-TARGET="${INSTALL_DIR}/apipulse"
+REPO="${APINOT_REPO:-ClayMichael2004/apinot}"
+# Can be overridden to a custom CDN/domain e.g. APINOT_BASE_URL=https://apinot.dev/releases
+BASE_URL="${APINOT_BASE_URL:-https://github.com/${REPO}/releases/latest/download}"
+TARGET="${INSTALL_DIR}/apinot"
 
-echo "APIPulse CLI Installer -> ${TARGET}"
+echo "APINot CLI Installer -> ${TARGET}"
 
-# 1. Local build shortcut (when invoked from project root with ./bin/apipulse)
-if [ -f "./bin/apipulse" ]; then
-    cp ./bin/apipulse "${TARGET}.new"
+# 1. Local build shortcut (when invoked from project root with ./bin/apinot)
+if [ -f "./bin/apinot" ]; then
+    cp ./bin/apinot "${TARGET}.new"
     chmod +x "${TARGET}.new"
     mv -f "${TARGET}.new" "${TARGET}"
     echo "Installed local build to ${TARGET}"
@@ -41,7 +41,7 @@ esac
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "${TMP_DIR}"' EXIT
 
-ARCHIVE="apipulse_${OS}_${ARCH}.tar.gz"
+ARCHIVE="apinot_${OS}_${ARCH}.tar.gz"
 ARCHIVE_URL="${BASE_URL}/${ARCHIVE}"
 CHECKSUMS_URL="${BASE_URL}/checksums.txt"
 
@@ -56,25 +56,25 @@ if command -v curl >/dev/null 2>&1; then
             fi
         fi
         tar -xzf "${TMP_DIR}/${ARCHIVE}" -C "${TMP_DIR}"
-        chmod +x "${TMP_DIR}/apipulse"
-        mv -f "${TMP_DIR}/apipulse" "${TARGET}"
-        echo "Installed prebuilt apipulse binary to ${TARGET}"
+        chmod +x "${TMP_DIR}/apinot"
+        mv -f "${TMP_DIR}/apinot" "${TARGET}"
+        echo "Installed prebuilt apinot binary to ${TARGET}"
     elif command -v go >/dev/null 2>&1; then
         # 3. Fallback if release asset isn't published yet: download tarball without git clone and build statically
         echo "Prebuilt release not found; building from source tarball..."
         curl -fsSL "https://github.com/${REPO}/archive/refs/heads/main.tar.gz" -o "${TMP_DIR}/src.tar.gz"
         tar -xzf "${TMP_DIR}/src.tar.gz" -C "${TMP_DIR}"
         SRC_DIR="$(find "${TMP_DIR}" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
-        (cd "${SRC_DIR}" && CGO_ENABLED=0 go build -ldflags="-s -w" -o "${TARGET}.new" ./cmd/apipulse)
+        (cd "${SRC_DIR}" && CGO_ENABLED=0 go build -ldflags="-s -w" -o "${TARGET}.new" ./cmd/apinot)
         chmod +x "${TARGET}.new"
         mv -f "${TARGET}.new" "${TARGET}"
-        echo "Built and installed apipulse to ${TARGET}"
+        echo "Built and installed apinot to ${TARGET}"
     else
         echo "Error: no prebuilt release binary available at ${ARCHIVE_URL} and Go is not installed." >&2
         exit 1
     fi
 else
-    echo "Error: curl is required to install APIPulse." >&2
+    echo "Error: curl is required to install APINot." >&2
     exit 1
 fi
 
@@ -85,4 +85,4 @@ if [[ ":${PATH}:" != *":${INSTALL_DIR}:"* ]]; then
     echo "  export PATH=\"\$HOME/.local/bin:\$PATH\""
 fi
 
-echo "Done. Run 'apipulse --help' to get started."
+echo "Done. Run 'apinot --help' to get started."

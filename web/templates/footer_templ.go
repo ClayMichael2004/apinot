@@ -83,28 +83,28 @@ func FooterSection() templ.Component {
 		}
 		templ_7745c5c3_Err = FAQItem(
 			"Do my API keys ever leave my machine?",
-			"No. APIPulse runs locally as a standalone Go binary. Credentials are read into memory from your environment or .env file and sent only to the official provider endpoints—never to a third-party server or telemetry service.",
+			"No. APINot runs locally as a standalone Go binary. Credentials are read into memory from your environment or .env file and sent only to the official provider endpoints—never to a third-party server or telemetry service.",
 		).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = FAQItem(
 			"Which providers return exact live balances versus health probes?",
-			"Africa's Talking, Mobile Sasa, Paystack, Flutterwave, Termii, Twilio, and Brevo expose official balance endpoints and return exact monetary or unit balances. M-Pesa Daraja, Wasiliana, and OpenAI do not expose public wallet balance APIs, so APIPulse runs transparent credential, OAuth, or gateway reachability checks without fabricating balance data. Platforms such as Gemini, Resend, and Gmail SMTP are supported offline in apipulse explain.",
+			"Africa's Talking, Mobile Sasa, Paystack, Flutterwave, Termii, Twilio, and Brevo expose official balance endpoints and return exact monetary or unit balances. M-Pesa Daraja, Wasiliana, and OpenAI do not expose public wallet balance APIs, so APINot runs transparent credential, OAuth, or gateway reachability checks without fabricating balance data. Platforms such as Gemini, Resend, and Gmail SMTP are supported offline in apinot explain.",
 		).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = FAQItem(
 			"Can I monitor deployed apps on Render, Vercel, AWS, or Firebase?",
-			"Yes. Run apipulse watch --once on a schedule using GitHub Actions, a Render Cron Job, or a server crontab with your production keys stored as platform secrets. Monitoring runs out-of-band and works regardless of where your app is hosted.",
+			"Yes. Run apinot watch --once on a schedule using GitHub Actions, a Render Cron Job, or a server crontab with your production keys stored as platform secrets. Monitoring runs out-of-band and works regardless of where your app is hosted.",
 		).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = FAQItem(
-			"How do I receive alerts without running apipulse check manually?",
-			"Run apipulse watch --interval 15m for native desktop notifications and webhook alerts with built-in cooldown protection. You can save multiple channels simultaneously (such as Discord and Slack) using apipulse config set webhook <name> <url>.",
+			"How do I receive alerts without running apinot check manually?",
+			"Run apinot watch --interval 15m for native desktop notifications and webhook alerts with built-in cooldown protection. You can save multiple channels simultaneously (such as Discord and Slack) using apinot config set webhook <name> <url>.",
 		).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -117,13 +117,13 @@ func FooterSection() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = FAQItem(
-			"Do I need sudo or root access to install APIPulse?",
-			"No. The installer places the compiled binary directly in ~/.local/bin/apipulse inside your home directory with no root permissions or system-wide modifications required.",
+			"Do I need sudo or root access to install APINot?",
+			"No. The installer places the compiled binary directly in ~/.local/bin/apinot inside your home directory with no root permissions or system-wide modifications required.",
 		).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div></div><!-- Bottom Zero-Telemetry Privacy Bar --><div id=\"privacy-bar\" class=\"border-t border-gray-800 py-4 px-6 text-xs text-gray-400\"><div class=\"w-full px-0 sm:px-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left\"><p>APIPulse uses zero tracking cookies and operates local-first. API keys never leave your machine. <a href=\"/learn#privacy\" class=\"underline text-gray-300 hover:text-white ml-1\">Learn more.</a></p><button type=\"button\" data-action=\"dismiss-privacy\" aria-label=\"Dismiss privacy notice\" class=\"bg-[#0f2d52] hover:bg-[#0b2240] text-white font-semibold px-4 py-1.5 rounded text-xs transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#29b6f6]\">Okay</button></div></div></footer>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div></div><!-- Bottom Zero-Telemetry Privacy Bar --><div id=\"privacy-bar\" class=\"border-t border-gray-800 py-4 px-6 text-xs text-gray-400\"><div class=\"w-full px-0 sm:px-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left\"><p>APINot uses zero tracking cookies and operates local-first. API keys never leave your machine. <a href=\"/learn#privacy\" class=\"underline text-gray-300 hover:text-white ml-1\">Learn more.</a></p><button type=\"button\" data-action=\"dismiss-privacy\" aria-label=\"Dismiss privacy notice\" class=\"bg-[#0f2d52] hover:bg-[#0b2240] text-white font-semibold px-4 py-1.5 rounded text-xs transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#29b6f6]\">Okay</button></div></div></footer>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

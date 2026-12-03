@@ -10,7 +10,7 @@ import (
 
 // IsHeadless returns true in CI, containers, or Linux environments without a display server.
 func IsHeadless() bool {
-	for _, key := range []string{"CI", "GITHUB_ACTIONS", "KUBERNETES_SERVICE_HOST", "APIPULSE_HEADLESS"} {
+	for _, key := range []string{"CI", "GITHUB_ACTIONS", "KUBERNETES_SERVICE_HOST", "APINOT_HEADLESS"} {
 		if strings.TrimSpace(os.Getenv(key)) != "" {
 			return true
 		}
@@ -28,7 +28,7 @@ func SendDesktopNotification(title, message string) error {
 	switch runtime.GOOS {
 	case "linux":
 		if path, err := exec.LookPath("notify-send"); err == nil {
-			cmd := exec.Command(path, "-u", "critical", "-a", "APIPulse", "--", title, message)
+			cmd := exec.Command(path, "-u", "critical", "-a", "APINot", "--", title, message)
 			return cmd.Run()
 		}
 		return fmt.Errorf("notify-send not found on Linux")
@@ -49,14 +49,14 @@ func SendDesktopNotification(title, message string) error {
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null
 $template = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)
 $text = $template.GetElementsByTagName('text')
-$text[0].AppendChild($template.CreateTextNode($env:APIPULSE_NOTIFY_TITLE)) > $null
-$text[1].AppendChild($template.CreateTextNode($env:APIPULSE_NOTIFY_MSG)) > $null
+$text[0].AppendChild($template.CreateTextNode($env:APINOT_NOTIFY_TITLE)) > $null
+$text[1].AppendChild($template.CreateTextNode($env:APINOT_NOTIFY_MSG)) > $null
 $toast = [Windows.UI.Notifications.ToastNotification]::new($template)
-[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('APIPulse').Show($toast)`
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('APINot').Show($toast)`
 		cmd := exec.Command("powershell", "-NoProfile", "-Command", psScript)
 		cmd.Env = append(os.Environ(),
-			"APIPULSE_NOTIFY_TITLE="+title,
-			"APIPULSE_NOTIFY_MSG="+message,
+			"APINOT_NOTIFY_TITLE="+title,
+			"APINOT_NOTIFY_MSG="+message,
 		)
 		return cmd.Run()
 

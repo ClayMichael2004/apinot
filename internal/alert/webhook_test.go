@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ClayMichael2004/apipulse/internal/model"
+	"github.com/ClayMichael2004/apinot/internal/model"
 )
 
 func TestWebhookPayloadFormatters(t *testing.T) {
@@ -46,14 +46,14 @@ func TestWebhookPayloadFormatters(t *testing.T) {
 	if err != nil {
 		t.Fatalf("formatGenericPayload error: %v", err)
 	}
-	if !strings.Contains(string(genericRaw), `"event":"apipulse.alert"`) {
+	if !strings.Contains(string(genericRaw), `"event":"apinot.alert"`) {
 		t.Fatalf("expected generic payload event field, got: %s", string(genericRaw))
 	}
 }
 
 func TestIsHeadlessDetection(t *testing.T) {
-	t.Setenv("APIPULSE_HEADLESS", "1")
+	t.Setenv("APINOT_HEADLESS", "1")
 	if !IsHeadless() {
-		t.Fatalf("expected IsHeadless=true when APIPULSE_HEADLESS=1")
+		t.Fatalf("expected IsHeadless=true when APINOT_HEADLESS=1")
 	}
 }

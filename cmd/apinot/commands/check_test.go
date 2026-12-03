@@ -3,8 +3,8 @@ package commands
 import (
 	"testing"
 
-	"github.com/ClayMichael2004/apipulse/internal/engine"
-	"github.com/ClayMichael2004/apipulse/internal/model"
+	"github.com/ClayMichael2004/apinot/internal/engine"
+	"github.com/ClayMichael2004/apinot/internal/model"
 )
 
 func TestEvaluateCIExitCode(t *testing.T) {
