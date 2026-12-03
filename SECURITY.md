@@ -1,12 +1,12 @@
 # Security Policy & Trust Model
 
-APINot is built around a strict **local-first, zero-telemetry** contract so engineering teams can verify third-party API balances and credentials without handing secrets to an external monitoring SaaS.
+apinot is built around a strict **local-first, zero-telemetry** contract so engineering teams can verify third-party API balances and credentials without handing secrets to an external monitoring SaaS.
 
 ---
 
 ## 1. Outbound Network Hosts
 
-APINot **never** sends analytics, telemetry, license pings, or error reports to any third-party control plane.
+apinot **never** sends analytics, telemetry, license pings, or error reports to any third-party control plane.
 
 When `apinot check` or `apinot watch` runs, outbound HTTP/TLS requests are sent **only** to the official endpoints of the providers you have credentials for, plus any webhook URL you explicitly configure:
 
@@ -31,7 +31,7 @@ When `apinot check` or `apinot watch` runs, outbound HTTP/TLS requests are sent 
 
 ## 2. Hardening Guarantees in V1
 
-- **Zero API key storage:** APINot never writes API keys to disk. Credentials are read transiently in memory from host environment variables (`--no-dotenv` in CI/Docker) or your local `.env`.
+- **Zero API key storage:** apinot never writes API keys to disk. Credentials are read transiently in memory from host environment variables (`--no-dotenv` in CI/Docker) or your local `.env`.
 - **Owner-only config & state files:** Global webhook/threshold configuration (`~/.config/apinot/config.yaml`) and watchdog state (`~/.local/state/apinot/state.json`) are created under `0700` directories with `0600` file permissions.
 - **HTTP redirects disabled:** Outbound HTTP clients return `http.ErrUseLastResponse` and enforce TLS 1.2+ so upstream redirects cannot bounce `Authorization` headers or `?api_key=` parameters off-domain.
 - **Automatic secret scrubbing:** Resolved API secrets, URL query parameters (`?api_key=...`), and webhook path tokens are redacted before errors or details are printed to stdout, JSON, or webhooks.

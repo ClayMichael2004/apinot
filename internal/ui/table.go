@@ -51,7 +51,7 @@ func RenderTable(res *engine.EngineResult) {
 
 func renderStyled(res *engine.EngineResult) {
 	fmt.Println()
-	fmt.Printf("⚡ APINot API Health & Quota Monitor (completed in %v)\n\n", res.Duration.Round(time.Millisecond))
+	fmt.Printf("⚡ apinot API Health & Quota Monitor (completed in %v)\n\n", res.Duration.Round(time.Millisecond))
 
 	// Header
 	header := fmt.Sprintf("%-18s  %-18s  %-34s  %-10s  %-8s", "PROVIDER", "CATEGORY", "STATUS / BALANCE", "HEALTH", "LATENCY")
@@ -104,7 +104,7 @@ func renderStyled(res *engine.EngineResult) {
 }
 
 func renderPlain(res *engine.EngineResult) {
-	fmt.Printf("APINot Check (%d providers in %v)\n", res.Total, res.Duration.Round(time.Millisecond))
+	fmt.Printf("apinot Check (%d providers in %v)\n", res.Total, res.Duration.Round(time.Millisecond))
 	for _, r := range res.Results {
 		fmt.Printf("[%s] %s (%s): %s (%v)\n", r.Status, r.Name, r.Category, r.Value, r.Latency.Round(time.Millisecond))
 		if r.Details != "" && r.Status != model.StatusOK {

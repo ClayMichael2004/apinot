@@ -45,7 +45,7 @@ func TestCompiledCLIEndToEnd(t *testing.T) {
 
 	// 1. version command exits 0
 	out, code := runCLI(t, binPath, workDir, "version")
-	if code != 0 || !strings.Contains(out, "APINot CLI") {
+	if code != 0 || !strings.Contains(out, "apinot CLI") {
 		t.Fatalf("version failed (code=%d): %s", code, out)
 	}
 

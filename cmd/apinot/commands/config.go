@@ -68,7 +68,7 @@ var configSetCmd = &cobra.Command{
 					fmt.Printf("  • %-10s : %s\n", k, config.Redact(v))
 				}
 			}
-			fmt.Println("\nAPINot will now notify all configured channels simultaneously.")
+			fmt.Println("\napinot will now notify all configured channels simultaneously.")
 			return nil
 
 		case "threshold", "thresholds":

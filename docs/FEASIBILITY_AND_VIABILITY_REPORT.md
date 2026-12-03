@@ -1,6 +1,6 @@
-# APINot: Feasibility, Buildability & Commercial Viability Report
+# apinot: Feasibility, Buildability & Commercial Viability Report
 
-**Document Evaluated:** `docs/APINot-Product-and-Technical-Blueprint.pdf`  
+**Document Evaluated:** `docs/apinot-product-and-technical-blueprint.pdf`  
 **Evaluation Standard:** Seek truth, not comfort. Technical rigor, developer habits, and economic reality.  
 **Author:** Antigravity Engineering & Product Review  
 **Date:** November 2026  
@@ -40,7 +40,7 @@ The original blueprint divides 9 target integrations into Mode A (Balance), Mode
   * *The Reality:* Wasiliana operates on a unified shared wallet for SMS, WhatsApp, and Voice. Their public developer REST API currently does not expose an open `/balance` endpoint (balances are monitored inside the web dashboard at `v3.wasiliana.com`).
   * *Honest Maneuver:* Perform key authentication and gateway health verification, while including Wasiliana's error rules in the diagnostic engine. Do not fake balance data.
 * **M-Pesa Daraja:**
-  * *The Reality:* Generating an OAuth token (`/oauth/v1/generate`) validates credentials, but STK push and C2B have no balance to monitor. The true empty wallet danger in Kenya is B2C disbursements (which requires asynchronous encrypted callback queries). Daraja in APINot is best used as a credential environment validator (Sandbox vs. Production) and a deep error translator.
+  * *The Reality:* Generating an OAuth token (`/oauth/v1/generate`) validates credentials, but STK push and C2B have no balance to monitor. The true empty wallet danger in Kenya is B2C disbursements (which requires asynchronous encrypted callback queries). Daraja in apinot is best used as a credential environment validator (Sandbox vs. Production) and a deep error translator.
 
 ### 2.3 The `.env` Security Friction & Log Piping Pitfalls
 * **Parsing `.env` Silently:**

@@ -35,12 +35,12 @@ func newUIHandler() http.Handler {
 var uiCmd = &cobra.Command{
 	Use:   "ui",
 	Short: "Start the local web UI and documentation dashboard",
-	Long:  `Serves the clean APINot website and documentation on http://localhost:8080.`,
+	Long:  `Serves the clean apinot website and documentation on http://localhost:8080.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		addr := fmt.Sprintf(":%d", flagUIPort)
 
 		fmt.Println()
-		fmt.Printf("⚡ APINot Web UI started at http://localhost:%d\n", flagUIPort)
+		fmt.Printf("⚡ apinot Web UI started at http://localhost:%d\n", flagUIPort)
 		fmt.Println("   Press Ctrl+C to stop.")
 		fmt.Println()
 

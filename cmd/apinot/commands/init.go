@@ -58,7 +58,7 @@ var initCmd = &cobra.Command{
 			return fmt.Errorf("failed to marshal config: %w", err)
 		}
 
-		header := "# APINot Configuration File\n# Generated automatically by `apinot init`\n\n"
+		header := "# apinot Configuration File\n# Generated automatically by `apinot init`\n\n"
 		fullContent := append([]byte(header), data...)
 
 		if err := os.WriteFile(targetFile, fullContent, 0644); err != nil {

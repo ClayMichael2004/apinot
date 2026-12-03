@@ -74,7 +74,7 @@ func (p *TermiiProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBa
 	}
 
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "APINot-CLI/0.1.0")
+	req.Header.Set("User-Agent", "apinot-CLI/0.1.0")
 
 	resp, err := cc.Client.Do(req)
 	res.Latency = time.Since(start)

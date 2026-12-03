@@ -1,4 +1,4 @@
-# APINot
+# apinot
 
 > **Local-First API Balance Monitor, Health Watchdog & Plain-English Error Translator**  
 > Built for solo developers, startups, and engineering teams running prepaid African and global developer APIs.
@@ -9,7 +9,7 @@
 
 ---
 
-## What APINot Does
+## What apinot Does
 
 1. **Monitors live prepaid balances (`BALANCE`)** across **Africa's Talking**, **Mobile Sasa**, **Paystack**, **Flutterwave**, **Termii**, **Twilio**, and **Brevo** — evaluating every active currency wallet (including multiple accounts via named `checks:` + `--tag` filtering) and outputting both human-readable tables and structured `balances[]` JSON.
 2. **Runs transparent credential & reachability probes (`PROBE`)** across **M-Pesa Daraja** (OAuth + sandbox/production validation), **OpenAI** (`GET /v1/models` + rate-limit headers), and **Wasiliana** (`UNVERIFIED` TLS gateway reachability + key format check) without fabricating balance numbers.

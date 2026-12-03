@@ -71,7 +71,7 @@ func (p *OpenAIProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBa
 	}
 
 	req.Header.Set("Authorization", "Bearer "+key)
-	req.Header.Set("User-Agent", "APINot-CLI/0.1.0")
+	req.Header.Set("User-Agent", "apinot-CLI/0.1.0")
 
 	resp, err := cc.Client.Do(req)
 	res.Latency = time.Since(start)

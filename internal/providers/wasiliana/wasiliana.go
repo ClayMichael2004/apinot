@@ -67,7 +67,7 @@ func (p *WasilianaProvider) CheckWithBaseURL(cc *providers.CheckContext, overrid
 		}
 		req, err := http.NewRequestWithContext(cc.Ctx, http.MethodHead, probeURL, nil)
 		if err == nil {
-			req.Header.Set("User-Agent", "APINot-CLI/0.1.0")
+			req.Header.Set("User-Agent", "apinot-CLI/0.1.0")
 			resp, reqErr := cc.Client.Do(req)
 			res.Latency = time.Since(start)
 			if reqErr != nil {

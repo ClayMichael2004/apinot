@@ -1,4 +1,4 @@
-name: APINot Pre-Deploy Gate
+name: apinot Pre-Deploy Gate
 
 on:
   pull_request:
@@ -13,7 +13,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install APINot binary
+      - name: Install apinot binary
         run: curl -fsSL https://raw.githubusercontent.com/ClayMichael2004/apinot/main/install.sh | bash
 
       - name: Run strict pre-flight API check

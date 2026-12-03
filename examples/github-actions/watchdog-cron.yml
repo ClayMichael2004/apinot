@@ -1,4 +1,4 @@
-name: APINot Scheduled Watchdog
+name: apinot Scheduled Watchdog
 
 on:
   schedule:
@@ -20,7 +20,7 @@ jobs:
           restore-keys: |
             apinot-state-
 
-      - name: Install APINot binary
+      - name: Install apinot binary
         run: curl -fsSL https://raw.githubusercontent.com/ClayMichael2004/apinot/main/install.sh | bash
 
       - name: Run single watchdog cycle

@@ -28,7 +28,7 @@ func SendDesktopNotification(title, message string) error {
 	switch runtime.GOOS {
 	case "linux":
 		if path, err := exec.LookPath("notify-send"); err == nil {
-			cmd := exec.Command(path, "-u", "critical", "-a", "APINot", "--", title, message)
+			cmd := exec.Command(path, "-u", "critical", "-a", "apinot", "--", title, message)
 			return cmd.Run()
 		}
 		return fmt.Errorf("notify-send not found on Linux")
@@ -52,7 +52,7 @@ $text = $template.GetElementsByTagName('text')
 $text[0].AppendChild($template.CreateTextNode($env:APINOT_NOTIFY_TITLE)) > $null
 $text[1].AppendChild($template.CreateTextNode($env:APINOT_NOTIFY_MSG)) > $null
 $toast = [Windows.UI.Notifications.ToastNotification]::new($template)
-[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('APINot').Show($toast)`
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('apinot').Show($toast)`
 		cmd := exec.Command("powershell", "-NoProfile", "-Command", psScript)
 		cmd.Env = append(os.Environ(),
 			"APINOT_NOTIFY_TITLE="+title,

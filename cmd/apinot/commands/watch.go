@@ -112,11 +112,11 @@ var watchCmd = &cobra.Command{
 			fmt.Println("🚀 Sending test alert...")
 			testRes := model.ProviderResult{
 				ID:        "test_connection",
-				Name:      "APINot Watchdog",
+				Name:      "apinot Watchdog",
 				Category:  "Channel Verification",
 				Status:    model.StatusOK,
 				Value:     "Webhook Connected Successfully",
-				Details:   "Test alert confirming your notification channel is receiving APINot alerts.",
+				Details:   "Test alert confirming your notification channel is receiving apinot alerts.",
 				Timestamp: time.Now(),
 			}
 
@@ -133,7 +133,7 @@ var watchCmd = &cobra.Command{
 			}
 
 			if flagWatchNotify {
-				if err := alert.SendDesktopNotification("APINot Test", "Desktop notifications are working!"); err != nil {
+				if err := alert.SendDesktopNotification("apinot Test", "Desktop notifications are working!"); err != nil {
 					fmt.Printf("⚠️  Desktop notification unavailable: %v\n", err)
 				} else {
 					fmt.Println("✅ Desktop test notification sent!")
@@ -170,7 +170,7 @@ var watchCmd = &cobra.Command{
 		metaStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("#6B7280"))
 
 		fmt.Println()
-		fmt.Println(bannerStyle.Render("⚡ APINot Background Watchdog Started"))
+		fmt.Println(bannerStyle.Render("⚡ apinot Background Watchdog Started"))
 		fmt.Printf("   Interval: %s | Cooldown: %s\n", interval, cooldown)
 		if headlessSkipped {
 			fmt.Println("   Desktop Notifications: auto-disabled (headless environment)")
@@ -250,7 +250,7 @@ var watchCmd = &cobra.Command{
 		for {
 			select {
 			case <-ctx.Done():
-				fmt.Println("\n🛑 Stopping APINot watchdog...")
+				fmt.Println("\n🛑 Stopping apinot watchdog...")
 				return nil
 			case t := <-ticker.C:
 				runCheck(t)

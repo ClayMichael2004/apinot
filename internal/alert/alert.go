@@ -137,10 +137,10 @@ func (m *Manager) Process(ctx context.Context, results []model.ProviderResult) [
 		// 1. Dispatch Desktop Notification
 		if m.opts.EnableDesktop {
 			attempted++
-			title := fmt.Sprintf("APINot: %s Alert", r.Name)
+			title := fmt.Sprintf("apinot: %s Alert", r.Name)
 			msg := fmt.Sprintf("[%s] %s: %s", r.Status, r.Category, r.Value)
 			if isRecovery {
-				title = fmt.Sprintf("APINot: %s Recovered", r.Name)
+				title = fmt.Sprintf("apinot: %s Recovered", r.Name)
 				msg = fmt.Sprintf("✅ Balance restored to %s", r.Value)
 			} else if r.Details != "" {
 				msg += fmt.Sprintf(" (%s)", r.Details)

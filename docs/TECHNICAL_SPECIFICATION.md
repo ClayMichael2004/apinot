@@ -1,4 +1,4 @@
-# APINot Technical Specification & Implementation Guide
+# apinot Technical Specification & Implementation Guide
 
 **Document Version:** 1.1.0  
 **Status:** Active Draft  
@@ -8,12 +8,12 @@
 
 ## 1. System Vision & Architecture
 
-APINot is a local-first, zero-trust developer watchdog and error translator designed for developers and startups building on usage-based third-party APIs (SMS, payments, email, and AI).
+apinot is a local-first, zero-trust developer watchdog and error translator designed for developers and startups building on usage-based third-party APIs (SMS, payments, email, and AI).
 
 ### 1.1 Architectural Philosophy: "Truth Over Comfort"
-Unlike tools that guess or scrape dashboards, APINot operates on two strict, non-negotiable operational modes:
+Unlike tools that guess or scrape dashboards, apinot operates on two strict, non-negotiable operational modes:
 1. **Mode A (Live Balance Trackers):** Only for providers that expose a verified programmatic balance/units endpoint. Exact numbers and remaining credits are surfaced.
-2. **Mode B & C (Health, Auth & Rate-Limit Probes):** For providers that do not have balance APIs (e.g. OpenAI, Wasiliana, Gmail SMTP, M-Pesa Daraja). APINot explicitly verifies credential validity, token generation, gateway reachability, and rate-limit headers without fabricating quota metrics.
+2. **Mode B & C (Health, Auth & Rate-Limit Probes):** For providers that do not have balance APIs (e.g. OpenAI, Wasiliana, Gmail SMTP, M-Pesa Daraja). apinot explicitly verifies credential validity, token generation, gateway reachability, and rate-limit headers without fabricating quota metrics.
 
 ### 1.2 System Topology
 
@@ -21,7 +21,7 @@ Unlike tools that guess or scrape dashboards, APINot operates on two strict, non
 flowchart TD
     subgraph LocalDev["Developer Environment (Local-First)"]
         Config[".apinot.yaml / Safe .env Parser"]
-        Engine["APINot Go Engine (Single Binary ~8MB)"]
+        Engine["apinot Go Engine (Single Binary ~8MB)"]
         
         Config --> Engine
         
@@ -183,7 +183,7 @@ flowchart TD
 * **Authentication:** API Key (`wk_...`).
 * **Technical Reality:** Wasiliana uses a single unified M-Pesa wallet across SMS, WhatsApp, and Voice. As of currently documented APIs, no public endpoint exposes raw wallet balances programmatically.
 * **Probe Mechanism:** Issue an authenticated lightweight ping/status check.
-* **What APINot Surfaces:**
+* **What apinot Surfaces:**
   * `Key Valid (Active)` or `401 Unauthorized (Invalid API Key)`.
   * Comprehensive error code explanations for SMS dispatch failures.
 
@@ -213,7 +213,7 @@ flowchart TD
   * OpenAI: `GET https://api.openai.com/v1/models` (`Authorization: Bearer <KEY>`)
   * Gemini: `GET https://generativelanguage.googleapis.com/v1beta/models?key=<KEY>`
 * **Technical Reality:** Neither provider exposes customer credit/dollar balances over basic API keys.
-* **What APINot Surfaces:**
+* **What apinot Surfaces:**
   * HTTP status (`200 OK` vs `401 Invalid Key` vs `403 Forbidden`).
   * Rate-limit headers (`x-ratelimit-remaining-requests`, `x-ratelimit-remaining-tokens`).
   * Explicit disclaimer: *"Key Active (Quota balance not exposed by OpenAI API)"*.
@@ -222,7 +222,7 @@ flowchart TD
 
 ### 2.9 Gmail SMTP (Mode B: Auth & Connection Check)
 * **Probe Mechanism:** Standard Go `net/smtp` package connection to `smtp.gmail.com:587` with `STARTTLS` followed by `AUTH PLAIN` and `NOOP`.
-* **Technical Reality:** SMTP does not track daily email volumes (500/day free, 2000/day Workspace). APINot only verifies credential acceptance and alerts if an App Password is required.
+* **Technical Reality:** SMTP does not track daily email volumes (500/day free, 2000/day Workspace). apinot only verifies credential acceptance and alerts if an App Password is required.
 
 ---
 
@@ -340,7 +340,7 @@ alerts:
 
 ```mermaid
 gantt
-    title APINot Open-Source Development Roadmap
+    title apinot Open-Source Development Roadmap
     dateFormat  YYYY-MM-DD
     section Phase 1: Go Core & Local Balances
     Cobra CLI & Config Scanner        :2026-12-01, 4d

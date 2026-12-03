@@ -10,8 +10,8 @@ var (
 	appVersion = "0.1.0-dev"
 	rootCmd    = &cobra.Command{
 		Use:   "apinot",
-		Short: "⚡ APINot: Unified API Quota Monitor & Plain-English Error Translator",
-		Long: `APINot is a local-first developer watchdog that checks live API balances,
+		Short: "⚡ apinot: Unified API Quota Monitor & Plain-English Error Translator",
+		Long: `apinot is a local-first developer watchdog that checks live API balances,
 health probes, and translates cryptic provider errors across Africa's Talking,
 Mobile Sasa, Paystack, Flutterwave, Termii, Twilio, Brevo, M-Pesa Daraja,
 Wasiliana, and OpenAI.`,
@@ -38,8 +38,8 @@ func init() {
 
 var versionCmd = &cobra.Command{
 	Use:   "version",
-	Short: "Print APINot CLI version",
+	Short: "Print apinot CLI version",
 	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Printf("APINot CLI v%s\n", appVersion)
+		fmt.Printf("apinot CLI v%s\n", appVersion)
 	},
 }

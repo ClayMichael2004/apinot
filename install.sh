@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# APINot Zero-Sudo, Zero-Clone Installer
+# apinot Zero-Sudo, Zero-Clone Installer
 # Installs prebuilt static binary into ~/.local/bin/apinot (no GitHub visit, no git clone, no sudo required).
 
 set -euo pipefail
@@ -12,7 +12,7 @@ REPO="${APINOT_REPO:-ClayMichael2004/apinot}"
 BASE_URL="${APINOT_BASE_URL:-https://github.com/${REPO}/releases/latest/download}"
 TARGET="${INSTALL_DIR}/apinot"
 
-echo "APINot CLI Installer -> ${TARGET}"
+echo "apinot CLI Installer -> ${TARGET}"
 
 # 1. Local build shortcut (when invoked from project root with ./bin/apinot)
 if [ -f "./bin/apinot" ]; then
@@ -74,7 +74,7 @@ if command -v curl >/dev/null 2>&1; then
         exit 1
     fi
 else
-    echo "Error: curl is required to install APINot." >&2
+    echo "Error: curl is required to install apinot." >&2
     exit 1
 fi
 

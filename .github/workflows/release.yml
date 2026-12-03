@@ -1,4 +1,4 @@
-name: Release APINot Binaries
+name: Release apinot Binaries
 
 on:
   push:
@@ -50,5 +50,5 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "${{ github.ref_name }}" dist/* \
-            --title "APINot ${{ github.ref_name }}" \
+            --title "apinot ${{ github.ref_name }}" \
             --generate-notes

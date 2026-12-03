@@ -570,7 +570,7 @@ func SaveGlobalWebhook(name, webhookURL string) error {
 		return fmt.Errorf("failed to encode config: %w", err)
 	}
 
-	header := "# APINot Global Configuration\n# Saved automatically by APINot\n\n"
+	header := "# apinot Global Configuration\n# Saved automatically by apinot\n\n"
 	full := append([]byte(header), data...)
 	return os.WriteFile(path, full, 0600)
 }
@@ -615,7 +615,7 @@ func DeleteGlobalWebhook(name string) (bool, error) {
 		return false, err
 	}
 
-	header := "# APINot Global Configuration\n# Saved automatically by APINot\n\n"
+	header := "# apinot Global Configuration\n# Saved automatically by apinot\n\n"
 	full := append([]byte(header), data...)
 	return true, os.WriteFile(path, full, 0600)
 }
@@ -640,7 +640,7 @@ func ClearGlobalWebhooks() error {
 		return err
 	}
 
-	header := "# APINot Global Configuration\n# Saved automatically by APINot\n\n"
+	header := "# apinot Global Configuration\n# Saved automatically by apinot\n\n"
 	full := append([]byte(header), data...)
 	return os.WriteFile(path, full, 0600)
 }
@@ -739,7 +739,7 @@ func NormalizeProviderID(raw string) string {
 	}
 }
 
-// IsValidProviderID returns true for built-in APINot provider IDs (and test_* fixtures).
+// IsValidProviderID returns true for built-in apinot provider IDs (and test_* fixtures).
 func IsValidProviderID(id string) bool {
 	switch NormalizeProviderID(id) {
 	case "africas_talking", "mobilesasa", "paystack", "flutterwave", "termii", "twilio", "brevo", "daraja", "wasiliana", "openai":
@@ -846,7 +846,7 @@ func SaveGlobalThreshold(providerName string, value float64, currency string) (s
 	if err != nil {
 		return "", fmt.Errorf("failed to encode config: %w", err)
 	}
-	header := "# APINot Global Configuration\n# Saved automatically by APINot\n\n"
+	header := "# apinot Global Configuration\n# Saved automatically by apinot\n\n"
 	return id, os.WriteFile(path, append([]byte(header), data...), 0600)
 }
 
@@ -882,7 +882,7 @@ func DeleteGlobalThreshold(providerName string) (string, bool, error) {
 	if err != nil {
 		return id, false, err
 	}
-	header := "# APINot Global Configuration\n# Saved automatically by APINot\n\n"
+	header := "# apinot Global Configuration\n# Saved automatically by apinot\n\n"
 	return id, true, os.WriteFile(path, append([]byte(header), data...), 0600)
 }
 
@@ -911,7 +911,7 @@ func SaveLocalThreshold(dir, providerName string, value float64, currency string
 	if err != nil {
 		return "", fmt.Errorf("failed to encode config: %w", err)
 	}
-	header := "# APINot Configuration File\n\n"
+	header := "# apinot Configuration File\n\n"
 	return id, os.WriteFile(configPath, append([]byte(header), data...), 0644)
 }
 
@@ -947,7 +947,7 @@ func DeleteLocalThreshold(dir, providerName string) (string, bool, error) {
 	if err != nil {
 		return id, false, err
 	}
-	header := "# APINot Configuration File\n\n"
+	header := "# apinot Configuration File\n\n"
 	return id, true, os.WriteFile(configPath, append([]byte(header), out...), 0644)
 }
 
@@ -966,7 +966,7 @@ func ClearGlobalThresholds() error {
 	if err != nil {
 		return err
 	}
-	header := "# APINot Global Configuration\n# Saved automatically by APINot\n\n"
+	header := "# apinot Global Configuration\n# Saved automatically by apinot\n\n"
 	return os.WriteFile(path, append([]byte(header), data...), 0600)
 }
 

@@ -39,7 +39,7 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 
-	fmt.Printf("⚡ APINot Web UI running at http://localhost%s\n", port)
+	fmt.Printf("⚡ apinot Web UI running at http://localhost%s\n", port)
 	if err := server.ListenAndServe(); err != nil {
 		log.Fatalf("Server failed: %v", err)
 	}

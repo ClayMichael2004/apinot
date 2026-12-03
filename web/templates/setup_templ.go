@@ -95,7 +95,7 @@ func SetupSection() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = CommandBlock(
-			"Install the APINot binary directly into ~/.local/bin (no sudo, no git clone required):",
+			"Install the apinot binary directly into ~/.local/bin (no sudo, no git clone required):",
 			"curl -fsSL https://raw.githubusercontent.com/ClayMichael2004/apinot/main/install.sh | bash",
 		).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {

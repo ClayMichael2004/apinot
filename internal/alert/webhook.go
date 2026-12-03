@@ -92,7 +92,7 @@ func SendWebhook(ctx context.Context, client *http.Client, webhookURL string, re
 		}
 
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("User-Agent", "APINot-AlertEngine/0.1.0")
+		req.Header.Set("User-Agent", "apinot-AlertEngine/0.1.0")
 
 		resp, doErr := client.Do(req)
 		if doErr != nil {
@@ -132,7 +132,7 @@ func formatSlackPayload(res model.ProviderResult) ([]byte, error) {
 		statusIcon = "✅"
 	}
 
-	title := fmt.Sprintf("%s [APINot] %s - %s", statusIcon, res.Name, res.Status)
+	title := fmt.Sprintf("%s [apinot] %s - %s", statusIcon, res.Name, res.Status)
 	text := fmt.Sprintf("*Provider:* %s (%s)\n*Balance / Status:* `%s`", res.Name, res.Category, res.Value)
 	if res.Details != "" {
 		text += fmt.Sprintf("\n*Details:* %s", res.Details)
@@ -151,7 +151,7 @@ func formatSlackPayload(res model.ProviderResult) ([]byte, error) {
 				"color":  color,
 				"title":  title,
 				"text":   text,
-				"footer": "APINot API Watchdog",
+				"footer": "apinot API Watchdog",
 				"ts":     time.Now().Unix(),
 			},
 		},
@@ -187,7 +187,7 @@ func formatDiscordPayload(res model.ProviderResult) ([]byte, error) {
 				"description": desc,
 				"color":       color,
 				"footer": map[string]string{
-					"text": "APINot Watchdog",
+					"text": "apinot Watchdog",
 				},
 				"timestamp": time.Now().UTC().Format(time.RFC3339),
 			},
