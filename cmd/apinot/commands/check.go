@@ -26,6 +26,7 @@ var (
 	flagEnvFile    string
 	flagNoDotenv   bool
 	flagProviders  []string
+	flagTags       []string
 	flagDryRun     bool
 	flagFailOn     string
 )
@@ -103,6 +104,7 @@ Use --json for automated scripts/extensions, or --strict / --fail-on for CI/CD d
 			Directory: dir,
 			All:       flagAll,
 			Providers: flagProviders,
+			Tags:      flagTags,
 			DryRun:    flagDryRun,
 		}
 
@@ -141,6 +143,7 @@ func init() {
 	checkCmd.Flags().StringVar(&flagEnvFile, "env-file", "", "Explicit path to .env file")
 	checkCmd.Flags().BoolVar(&flagNoDotenv, "no-dotenv", false, "Ignore .env files and read host environment variables only")
 	checkCmd.Flags().StringSliceVar(&flagProviders, "provider", nil, "Filter to specific provider IDs or aliases (comma-separated)")
+	checkCmd.Flags().StringSliceVar(&flagTags, "tag", nil, "Filter named checks by tag (comma-separated, e.g. --tag prod)")
 	checkCmd.Flags().BoolVar(&flagDryRun, "dry-run", false, "Inspect local config and credential detection without sending network requests")
 	checkCmd.Flags().StringVar(&flagFailOn, "fail-on", "", "CI exit severity policy: critical (exit 1 on CRITICAL only) or warn (exit 2 on WARN, 1 on CRITICAL)")
 }

@@ -342,3 +342,49 @@ providers:
 		t.Fatalf("unexpected USD thresholds: warn=%v hasCrit=%v", warnUSD, hasUSDCrit)
 	}
 }
+
+func TestNamedChecksValidation(t *testing.T) {
+	fakeHome := t.TempDir()
+	t.Setenv("HOME", fakeHome)
+	projDir := t.TempDir()
+
+	validYAML := `version: 1
+checks:
+  - name: paystack-ke
+    provider: paystack
+    secret_key_env: PAYSTACK_KE_KEY
+    tags: [prod, kenya]
+    warn_below:
+      KES: 8000
+  - name: paystack-ng
+    provider: paystack
+    secret_key_env: PAYSTACK_NG_KEY
+    tags: [prod, nigeria]
+`
+	if err := os.WriteFile(filepath.Join(projDir, ".apinot.yaml"), []byte(validYAML), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.LoadConfig(projDir)
+	if err != nil {
+		t.Fatalf("expected valid checks yaml to parse, got: %v", err)
+	}
+	if len(cfg.Checks) != 2 || cfg.Checks[0].Name != "paystack-ke" || cfg.Checks[1].Name != "paystack-ng" {
+		t.Fatalf("unexpected parsed checks: %+v", cfg.Checks)
+	}
+
+	// Duplicate names must fail loudly
+	dupYAML := "version: 1\nchecks:\n  - name: same\n    provider: paystack\n  - name: same\n    provider: twilio\n"
+	dupPath := filepath.Join(projDir, "dup.yaml")
+	_ = os.WriteFile(dupPath, []byte(dupYAML), 0644)
+	if _, err := config.LoadConfigFromPath(projDir, dupPath); err == nil {
+		t.Fatalf("expected duplicate check name to fail")
+	}
+
+	// Unknown provider must fail loudly
+	unkYAML := "version: 1\nchecks:\n  - name: bad\n    provider: not_a_real_provider\n"
+	unkPath := filepath.Join(projDir, "unk.yaml")
+	_ = os.WriteFile(unkPath, []byte(unkYAML), 0644)
+	if _, err := config.LoadConfigFromPath(projDir, unkPath); err == nil {
+		t.Fatalf("expected unknown provider in checks to fail")
+	}
+}

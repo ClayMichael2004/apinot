@@ -78,10 +78,71 @@ type AlertConfig struct {
 	Webhook WebhookConfig `yaml:"webhook,omitempty"`
 }
 
+// CheckConfig defines a named multi-account or environment check under `checks:`.
+type CheckConfig struct {
+	Name              string             `yaml:"name"`
+	Provider          string             `yaml:"provider"`
+	Enabled           *bool              `yaml:"enabled,omitempty"`
+	Tags              []string           `yaml:"tags,omitempty"`
+	Environment       string             `yaml:"environment,omitempty"`
+	MinBalanceKES     float64            `yaml:"min_balance_kes,omitempty"`
+	MinBalanceUSD     float64            `yaml:"min_balance_usd,omitempty"`
+	MinUnits          int                `yaml:"min_units,omitempty"`
+	MinCredits        int                `yaml:"min_credits,omitempty"`
+	WarnBelow         map[string]float64 `yaml:"warn_below,omitempty"`
+	CriticalBelow     map[string]float64 `yaml:"critical_below,omitempty"`
+	APIKeyEnv         string             `yaml:"api_key_env,omitempty"`
+	UsernameEnv       string             `yaml:"username_env,omitempty"`
+	TokenEnv          string             `yaml:"token_env,omitempty"`
+	SecretKeyEnv      string             `yaml:"secret_key_env,omitempty"`
+	AccountSIDEnv     string             `yaml:"account_sid_env,omitempty"`
+	AuthTokenEnv      string             `yaml:"auth_token_env,omitempty"`
+	ConsumerKeyEnv    string             `yaml:"consumer_key_env,omitempty"`
+	ConsumerSecretEnv string             `yaml:"consumer_secret_env,omitempty"`
+}
+
+// IsEnabled returns true unless explicitly set to false.
+func (c CheckConfig) IsEnabled() bool {
+	return c.Enabled == nil || *c.Enabled
+}
+
+// HasTag returns true if the check contains at least one tag from requested.
+func (c CheckConfig) HasTag(requested map[string]bool) bool {
+	for _, t := range c.Tags {
+		if requested[strings.ToLower(strings.TrimSpace(t))] {
+			return true
+		}
+	}
+	return false
+}
+
+// ToProviderConfig converts a named CheckConfig into a ProviderConfig for adapter execution.
+func (c CheckConfig) ToProviderConfig() ProviderConfig {
+	return ProviderConfig{
+		Enabled:           c.IsEnabled(),
+		Environment:       c.Environment,
+		MinBalanceKES:     c.MinBalanceKES,
+		MinBalanceUSD:     c.MinBalanceUSD,
+		MinUnits:          c.MinUnits,
+		MinCredits:        c.MinCredits,
+		WarnBelow:         c.WarnBelow,
+		CriticalBelow:     c.CriticalBelow,
+		APIKeyEnv:         c.APIKeyEnv,
+		UsernameEnv:       c.UsernameEnv,
+		TokenEnv:          c.TokenEnv,
+		SecretKeyEnv:      c.SecretKeyEnv,
+		AccountSIDEnv:     c.AccountSIDEnv,
+		AuthTokenEnv:      c.AuthTokenEnv,
+		ConsumerKeyEnv:    c.ConsumerKeyEnv,
+		ConsumerSecretEnv: c.ConsumerSecretEnv,
+	}
+}
+
 // Config represents the full .apinot.yaml schema.
 type Config struct {
 	Version           int                       `yaml:"version"`
 	Providers         map[string]ProviderConfig `yaml:"providers"`
+	Checks            []CheckConfig             `yaml:"checks,omitempty"`
 	Alerts            AlertConfig               `yaml:"alerts,omitempty"`
 	ExplicitProviders map[string]bool           `yaml:"-"`
 }
@@ -328,6 +389,29 @@ func LoadConfigFromPath(dir, configPath string) (*Config, error) {
 
 	if localCfg.Alerts.Webhook.URL != "" || len(localCfg.Alerts.Webhook.URLs) > 0 || localCfg.Alerts.Webhook.OnWarning != nil || localCfg.Alerts.Webhook.OnCritical != nil {
 		merged.Alerts = localCfg.Alerts
+	}
+
+	if len(localCfg.Checks) > 0 {
+		seenNames := make(map[string]bool, len(localCfg.Checks))
+		for i, chk := range localCfg.Checks {
+			cleanName := strings.TrimSpace(chk.Name)
+			if cleanName == "" {
+				return nil, fmt.Errorf("checks[%d]: 'name' is required", i)
+			}
+			lowerName := strings.ToLower(cleanName)
+			if seenNames[lowerName] {
+				return nil, fmt.Errorf("checks[%d]: duplicate check name %q", i, cleanName)
+			}
+			seenNames[lowerName] = true
+
+			normProv := NormalizeProviderID(chk.Provider)
+			if !IsValidProviderID(normProv) {
+				return nil, fmt.Errorf("checks[%d] (%s): unknown provider %q", i, cleanName, chk.Provider)
+			}
+			chk.Name = cleanName
+			chk.Provider = normProv
+			merged.Checks = append(merged.Checks, chk)
+		}
 	}
 
 	return merged, nil
@@ -652,6 +736,16 @@ func NormalizeProviderID(raw string) string {
 		return "openai"
 	default:
 		return clean
+	}
+}
+
+// IsValidProviderID returns true for built-in APINot provider IDs (and test_* fixtures).
+func IsValidProviderID(id string) bool {
+	switch NormalizeProviderID(id) {
+	case "africas_talking", "mobilesasa", "paystack", "flutterwave", "termii", "twilio", "brevo", "daraja", "wasiliana", "openai":
+		return true
+	default:
+		return strings.HasPrefix(id, "test_")
 	}
 }
 

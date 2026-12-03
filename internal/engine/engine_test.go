@@ -330,3 +330,88 @@ func TestEngineTransientRetryAndAutoExplainSuggestion(t *testing.T) {
 		}
 	}
 }
+
+type multiAccountTestProvider struct{}
+
+func (p *multiAccountTestProvider) ID() string                          { return "test_multi_acct" }
+func (p *multiAccountTestProvider) Name() string                        { return "MultiAcct" }
+func (p *multiAccountTestProvider) Category() string                    { return "Test" }
+func (p *multiAccountTestProvider) Mode() model.ProviderMode            { return model.ModeBalance }
+func (p *multiAccountTestProvider) Detect(r *config.SecretResolver) bool { return false }
+func (p *multiAccountTestProvider) Check(cc *providers.CheckContext) (*model.ProviderResult, error) {
+	key := cc.Resolver.Get(cc.Config.APIKeyEnv)
+	return &model.ProviderResult{
+		ID:       p.ID(),
+		Name:     p.Name(),
+		Category: p.Category(),
+		Mode:     p.Mode(),
+		Status:   model.StatusOK,
+		Value:    key,
+	}, nil
+}
+
+func TestEngineNamedMultiAccountChecksAndTagFiltering(t *testing.T) {
+	providers.Register(&multiAccountTestProvider{})
+
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, ".env"), []byte("ACCT_KE_KEY=ke_123456\nACCT_NG_KEY=ng_654321\n"), 0644)
+
+	cfg := &config.Config{
+		Version: 1,
+		Checks: []config.CheckConfig{
+			{
+				Name:      "acct-kenya",
+				Provider:  "test_multi_acct",
+				Tags:      []string{"prod", "kenya"},
+				APIKeyEnv: "ACCT_KE_KEY",
+			},
+			{
+				Name:      "acct-nigeria",
+				Provider:  "test_multi_acct",
+				Tags:      []string{"staging", "nigeria"},
+				APIKeyEnv: "ACCT_NG_KEY",
+			},
+		},
+	}
+
+	eng := engine.NewEngine(cfg, config.NewSecretResolver(dir))
+
+	// Run without tag filter -> both named checks execute concurrently with distinct IDs/names
+	allRes, err := eng.Run(context.Background(), engine.CheckOptions{Timeout: 5 * time.Second, Directory: dir})
+	if err != nil {
+		t.Fatalf("engine.Run failed: %v", err)
+	}
+	if allRes.Total != 2 {
+		t.Fatalf("expected 2 named check results, got %d (%+v)", allRes.Total, allRes.Results)
+	}
+	if allRes.Results[0].ID != "acct-kenya" || allRes.Results[0].Value != "ke_123456" {
+		t.Fatalf("unexpected first multi-account result: %+v", allRes.Results[0])
+	}
+	if allRes.Results[1].ID != "acct-nigeria" || allRes.Results[1].Value != "ng_654321" {
+		t.Fatalf("unexpected second multi-account result: %+v", allRes.Results[1])
+	}
+
+	// Filter with --tag kenya -> only acct-kenya runs
+	tagRes, err := eng.Run(context.Background(), engine.CheckOptions{
+		Timeout:   5 * time.Second,
+		Directory: dir,
+		Tags:      []string{"kenya"},
+	})
+	if err != nil {
+		t.Fatalf("engine.Run tagged failed: %v", err)
+	}
+	if tagRes.Total != 1 || tagRes.Results[0].ID != "acct-kenya" {
+		t.Fatalf("expected only acct-kenya for tag 'kenya', got %+v", tagRes.Results)
+	}
+
+	// DryRun with tag filter detects custom APIKeyEnv cleanly
+	dryRes, err := eng.Run(context.Background(), engine.CheckOptions{
+		Timeout:   5 * time.Second,
+		Directory: dir,
+		Tags:      []string{"kenya"},
+		DryRun:    true,
+	})
+	if err != nil || dryRes.Total != 1 || !strings.Contains(dryRes.Results[0].Details, "ready") {
+		t.Fatalf("expected DryRun to detect custom APIKeyEnv as ready, got %+v err=%v", dryRes, err)
+	}
+}

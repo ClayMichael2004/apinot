@@ -25,6 +25,7 @@ type CheckOptions struct {
 	Directory string
 	All       bool     // Check all registered providers even if keys not auto-detected
 	Providers []string // Optional provider IDs/aliases filter
+	Tags      []string // Optional tags filter for named `checks:`
 	DryRun    bool     // Inspect local config & credential presence without network requests
 }
 
@@ -147,44 +148,99 @@ func (e *Engine) Run(parentCtx context.Context, opts CheckOptions) (*EngineResul
 
 	filterSet := make(map[string]bool)
 	for _, raw := range opts.Providers {
-		norm := config.NormalizeProviderID(raw)
-		if norm != "" {
-			filterSet[norm] = true
+		clean := strings.ToLower(strings.TrimSpace(raw))
+		if clean != "" {
+			filterSet[clean] = true
+			if norm := config.NormalizeProviderID(clean); norm != "" {
+				filterSet[norm] = true
+			}
 		}
 	}
 
-	// Filter providers to execute.
-	// Providers explicitly marked enabled:true in config are always included even if keys are missing,
-	// so CI catches omitted production secrets instead of silently passing.
-	var targets []providers.Provider
-	for _, p := range allProviders {
-		if len(filterSet) > 0 && !filterSet[p.ID()] {
+	tagSet := make(map[string]bool)
+	for _, raw := range opts.Tags {
+		clean := strings.ToLower(strings.TrimSpace(raw))
+		if clean != "" {
+			tagSet[clean] = true
+		}
+	}
+
+	type checkTarget struct {
+		targetID    string
+		displayName string
+		provider    providers.Provider
+		cfg         config.ProviderConfig
+		isNamed     bool
+	}
+
+	var targets []checkTarget
+
+	// 1. Named multi-account/environment entries under `checks:`
+	for _, chk := range e.cfg.Checks {
+		if !chk.IsEnabled() {
 			continue
 		}
-
-		pCfg, hasCfg := e.cfg.Providers[p.ID()]
-		if hasCfg && !pCfg.Enabled && !filterSet[p.ID()] {
-			continue // Explicitly disabled
+		normProv := config.NormalizeProviderID(chk.Provider)
+		if len(filterSet) > 0 && !filterSet[normProv] && !filterSet[strings.ToLower(chk.Name)] {
+			continue
 		}
+		if len(tagSet) > 0 && !chk.HasTag(tagSet) {
+			continue
+		}
+		prov, ok := providers.Get(normProv)
+		if !ok {
+			continue
+		}
+		targets = append(targets, checkTarget{
+			targetID:    chk.Name,
+			displayName: fmt.Sprintf("%s (%s)", prov.Name(), chk.Name),
+			provider:    prov,
+			cfg:         chk.ToProviderConfig(),
+			isNamed:     true,
+		})
+	}
 
-		explicitlyEnabled := e.cfg.ExplicitProviders != nil && e.cfg.ExplicitProviders[p.ID()]
-		if opts.All || len(filterSet) > 0 || explicitlyEnabled || p.Detect(e.resolver) {
-			targets = append(targets, p)
+	// 2. Simple flat `providers:` shorthand (skipped when `--tag` is specified, as flat entries are untagged)
+	if len(tagSet) == 0 {
+		for _, p := range allProviders {
+			if len(filterSet) > 0 && !filterSet[p.ID()] {
+				continue
+			}
+
+			pCfg, hasCfg := e.cfg.Providers[p.ID()]
+			if hasCfg && !pCfg.Enabled && !filterSet[p.ID()] {
+				continue // Explicitly disabled
+			}
+
+			explicitlyEnabled := e.cfg.ExplicitProviders != nil && e.cfg.ExplicitProviders[p.ID()]
+			if opts.All || len(filterSet) > 0 || explicitlyEnabled || p.Detect(e.resolver) {
+				targets = append(targets, checkTarget{
+					targetID:    p.ID(),
+					displayName: p.Name(),
+					provider:    p,
+					cfg:         pCfg,
+					isNamed:     false,
+				})
+			}
 		}
 	}
 
 	if opts.DryRun {
 		var dryResults []model.ProviderResult
-		for _, p := range targets {
+		for _, t := range targets {
+			detected := t.provider.Detect(e.resolver)
+			if !detected && hasCustomEnvOverride(t.cfg, e.resolver) {
+				detected = true
+			}
 			statusLabel := "Credentials detected locally (ready)"
-			if !p.Detect(e.resolver) {
+			if !detected {
 				statusLabel = "Credentials not detected locally (live check would report missing keys)"
 			}
 			dryResults = append(dryResults, model.ProviderResult{
-				ID:        p.ID(),
-				Name:      p.Name(),
-				Category:  p.Category(),
-				Mode:      p.Mode(),
+				ID:        t.targetID,
+				Name:      t.displayName,
+				Category:  t.provider.Category(),
+				Mode:      t.provider.Mode(),
 				Status:    model.StatusOK,
 				Value:     "DRY-RUN (no network call)",
 				Details:   statusLabel,
@@ -200,22 +256,22 @@ func (e *Engine) Run(parentCtx context.Context, opts CheckOptions) (*EngineResul
 	}
 
 	var mu sync.Mutex
-	resultsMap := make(map[string]model.ProviderResult)
+	resultsMap := make(map[string]model.ProviderResult, len(targets))
 
 	g, gCtx := errgroup.WithContext(ctx)
 
-	for _, p := range targets {
-		provider := p
+	for _, t := range targets {
+		target := t
 		g.Go(func() error {
 			var res *model.ProviderResult
 			func() {
 				defer func() {
 					if r := recover(); r != nil {
 						res = &model.ProviderResult{
-							ID:        provider.ID(),
-							Name:      provider.Name(),
-							Category:  provider.Category(),
-							Mode:      provider.Mode(),
+							ID:        target.targetID,
+							Name:      target.displayName,
+							Category:  target.provider.Category(),
+							Mode:      target.provider.Mode(),
 							Status:    model.StatusCritical,
 							Error:     fmt.Sprintf("internal provider panic: %v", r),
 							Timestamp: time.Now(),
@@ -223,21 +279,20 @@ func (e *Engine) Run(parentCtx context.Context, opts CheckOptions) (*EngineResul
 					}
 				}()
 
-				pCfg := e.cfg.Providers[provider.ID()]
 				cc := &providers.CheckContext{
 					Ctx:      gCtx,
 					Client:   e.client,
 					Resolver: e.resolver,
-					Config:   pCfg,
+					Config:   target.cfg,
 				}
 
-				checked, err := provider.Check(cc)
+				checked, err := target.provider.Check(cc)
 				if err != nil {
 					res = &model.ProviderResult{
-						ID:        provider.ID(),
-						Name:      provider.Name(),
-						Category:  provider.Category(),
-						Mode:      provider.Mode(),
+						ID:        target.targetID,
+						Name:      target.displayName,
+						Category:  target.provider.Category(),
+						Mode:      target.provider.Mode(),
 						Status:    model.StatusCritical,
 						Error:     err.Error(),
 						Timestamp: time.Now(),
@@ -246,10 +301,10 @@ func (e *Engine) Run(parentCtx context.Context, opts CheckOptions) (*EngineResul
 				}
 				if checked == nil {
 					res = &model.ProviderResult{
-						ID:        provider.ID(),
-						Name:      provider.Name(),
-						Category:  provider.Category(),
-						Mode:      provider.Mode(),
+						ID:        target.targetID,
+						Name:      target.displayName,
+						Category:  target.provider.Category(),
+						Mode:      target.provider.Mode(),
 						Status:    model.StatusUnknown,
 						Error:     "provider returned empty result",
 						Timestamp: time.Now(),
@@ -258,6 +313,11 @@ func (e *Engine) Run(parentCtx context.Context, opts CheckOptions) (*EngineResul
 				}
 				res = checked
 			}()
+
+			if target.isNamed {
+				res.ID = target.targetID
+				res.Name = target.displayName
+			}
 
 			secrets := e.resolver.ResolvedSecrets()
 			res.Error = config.ScrubSecrets(res.Error, secrets)
@@ -269,7 +329,7 @@ func (e *Engine) Run(parentCtx context.Context, opts CheckOptions) (*EngineResul
 			}
 
 			mu.Lock()
-			resultsMap[provider.ID()] = *res
+			resultsMap[target.targetID] = *res
 			mu.Unlock()
 			return nil
 		})
@@ -277,12 +337,12 @@ func (e *Engine) Run(parentCtx context.Context, opts CheckOptions) (*EngineResul
 
 	_ = g.Wait()
 
-	// Reassemble in original registration order
+	// Reassemble in deterministic target order
 	var orderedResults []model.ProviderResult
 	okCount, warnCount, critCount := 0, 0, 0
 
-	for _, p := range targets {
-		if res, exists := resultsMap[p.ID()]; exists {
+	for _, target := range targets {
+		if res, exists := resultsMap[target.targetID]; exists {
 			orderedResults = append(orderedResults, res)
 			switch res.Status {
 			case model.StatusOK:
@@ -303,4 +363,22 @@ func (e *Engine) Run(parentCtx context.Context, opts CheckOptions) (*EngineResul
 		WarnCount: warnCount,
 		CritCount: critCount,
 	}, nil
+}
+
+func hasCustomEnvOverride(cfg config.ProviderConfig, r *config.SecretResolver) bool {
+	if r == nil {
+		return false
+	}
+	for _, key := range []string{
+		cfg.APIKeyEnv,
+		cfg.TokenEnv,
+		cfg.SecretKeyEnv,
+		cfg.AccountSIDEnv,
+		cfg.ConsumerKeyEnv,
+	} {
+		if strings.TrimSpace(key) != "" && r.Get(key) != "" {
+			return true
+		}
+	}
+	return false
 }

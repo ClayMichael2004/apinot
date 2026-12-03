@@ -35,6 +35,7 @@ var (
 	flagWatchEnvFile    string
 	flagWatchNoDotenv   bool
 	flagWatchProviders  []string
+	flagWatchTags       []string
 	flagWatchFailOn     string
 )
 
@@ -212,6 +213,7 @@ var watchCmd = &cobra.Command{
 				Directory: dir,
 				All:       false,
 				Providers: flagWatchProviders,
+				Tags:      flagWatchTags,
 			}
 
 			res, err := eng.Run(ctx, opts)
@@ -274,5 +276,6 @@ func init() {
 	watchCmd.Flags().StringVar(&flagWatchEnvFile, "env-file", "", "Explicit path to .env file")
 	watchCmd.Flags().BoolVar(&flagWatchNoDotenv, "no-dotenv", false, "Ignore .env files and read host environment variables only")
 	watchCmd.Flags().StringSliceVar(&flagWatchProviders, "provider", nil, "Filter to specific provider IDs or aliases (comma-separated)")
+	watchCmd.Flags().StringSliceVar(&flagWatchTags, "tag", nil, "Filter named checks by tag (comma-separated, e.g. --tag prod)")
 	watchCmd.Flags().StringVar(&flagWatchFailOn, "fail-on", "", "With --once, CI exit severity policy: critical or warn")
 }
