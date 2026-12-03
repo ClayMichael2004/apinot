@@ -11,6 +11,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
+const maxExplainStdinBytes = 2 * 1024 * 1024 // 2 MiB safety cap
+
 var explainCmd = &cobra.Command{
 	Use:   "explain [error string]",
 	Short: "Translate cryptic API errors into plain-English fixes",
@@ -26,13 +28,12 @@ Twilio, Wasiliana, and OpenAI. Reads from arguments or piped stdin.`,
 			input = strings.Join(args, " ")
 		} else {
 			// Check if stdin is piped
-			stat, _ := os.Stdin.Stat()
-			if (stat.Mode() & os.ModeCharDevice) == 0 {
-				bytes, err := io.ReadAll(os.Stdin)
+			if stat, err := os.Stdin.Stat(); err == nil && (stat.Mode()&os.ModeCharDevice) == 0 {
+				rawBytes, err := io.ReadAll(io.LimitReader(os.Stdin, maxExplainStdinBytes))
 				if err != nil {
 					return fmt.Errorf("failed to read from stdin: %w", err)
 				}
-				input = string(bytes)
+				input = string(rawBytes)
 			}
 		}
 

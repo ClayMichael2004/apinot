@@ -12,14 +12,16 @@ var (
 		Use:   "apipulse",
 		Short: "⚡ APIPulse: Unified API Quota Monitor & Plain-English Error Translator",
 		Long: `APIPulse is a local-first developer watchdog that checks live API balances,
-health probes, and translates cryptic provider errors (Africa's Talking, Mobile Sasa,
-Paystack, Twilio, M-Pesa Daraja, Wasiliana, and OpenAI).`,
+health probes, and translates cryptic provider errors across Africa's Talking,
+Mobile Sasa, Paystack, Flutterwave, Termii, Twilio, Brevo, M-Pesa Daraja,
+Wasiliana, and OpenAI.`,
 	}
 )
 
 // Execute runs the Cobra CLI.
 func Execute(version string) error {
 	appVersion = version
+	rootCmd.Version = version
 	return rootCmd.Execute()
 }
 

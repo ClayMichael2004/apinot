@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -25,7 +26,10 @@ var (
 	flagWatchOnce     bool
 	flagWatchTest     bool
 	flagWatchSave     bool
-	flagWatchDir      string
+	flagWatchStrict     bool
+	flagWatchTimeout    int
+	flagWatchDir        string
+	flagWatchThresholds []string
 )
 
 var watchCmd = &cobra.Command{
@@ -47,10 +51,22 @@ var watchCmd = &cobra.Command{
 		if err != nil {
 			return fmt.Errorf("invalid interval %q: %w", flagWatchInterval, err)
 		}
+		if interval <= 0 {
+			return fmt.Errorf("interval must be greater than 0 (got %s)", interval)
+		}
 
 		cooldown, err := time.ParseDuration(flagWatchCooldown)
 		if err != nil {
 			return fmt.Errorf("invalid cooldown %q: %w", flagWatchCooldown, err)
+		}
+		if cooldown <= 0 {
+			return fmt.Errorf("cooldown must be greater than 0 (got %s)", cooldown)
+		}
+
+		if strings.TrimSpace(flagWatchWebhook) != "" {
+			if err := config.ValidateWebhookURL(flagWatchWebhook); err != nil {
+				return err
+			}
 		}
 
 		cfg, err := config.LoadConfig(dir)
@@ -58,18 +74,25 @@ var watchCmd = &cobra.Command{
 			return fmt.Errorf("config error: %w", err)
 		}
 
-		resolver := config.NewSecretResolver(dir)
-		eng := engine.NewEngine(cfg, resolver)
+		for _, spec := range flagWatchThresholds {
+			if _, err := config.ParseThresholdArg(cfg, spec); err != nil {
+				return err
+			}
+		}
 
+		resolver := config.NewSecretResolver(dir)
 		resolvedWebhooks := config.ResolveWebhooks(flagWatchWebhook, cfg, resolver)
 
-		if flagWatchSave && flagWatchWebhook != "" {
+		if flagWatchSave && strings.TrimSpace(flagWatchWebhook) != "" {
 			if err := config.SaveGlobalWebhook("", flagWatchWebhook); err != nil {
 				fmt.Printf("⚠️  Failed to save global webhook: %v\n", err)
 			} else {
 				fmt.Println("💾 Webhook saved globally to ~/.config/apipulse/config.yaml!")
 			}
 		}
+
+		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer cancel()
 
 		if flagWatchTest {
 			fmt.Println("🚀 Sending test alert...")
@@ -85,7 +108,7 @@ var watchCmd = &cobra.Command{
 
 			if len(resolvedWebhooks) > 0 {
 				for _, rw := range resolvedWebhooks {
-					if err := alert.SendWebhook(cmd.Context(), nil, rw.URL, testRes); err != nil {
+					if err := alert.SendWebhook(ctx, nil, rw.URL, testRes); err != nil {
 						fmt.Printf("❌ Failed to send to %s (%s): %v\n", rw.Name, config.Redact(rw.URL), err)
 					} else {
 						fmt.Printf("✅ Test alert sent to %s [%s] successfully!\n", rw.Name, config.Redact(rw.URL))
@@ -96,8 +119,11 @@ var watchCmd = &cobra.Command{
 			}
 
 			if flagWatchNotify {
-				_ = alert.SendDesktopNotification("APIPulse Test", "Desktop notifications are working!")
-				fmt.Println("✅ Desktop test notification sent!")
+				if err := alert.SendDesktopNotification("APIPulse Test", "Desktop notifications are working!"); err != nil {
+					fmt.Printf("⚠️  Desktop notification unavailable: %v\n", err)
+				} else {
+					fmt.Println("✅ Desktop test notification sent!")
+				}
 			}
 			return nil
 		}
@@ -114,10 +140,9 @@ var watchCmd = &cobra.Command{
 			EnableDesktop: flagWatchNotify,
 			Webhooks:      destinations,
 			Cooldown:      cooldown,
+			OnWarning:     cfg.Alerts.Webhook.OnWarning,
+			OnCritical:    cfg.Alerts.Webhook.OnCritical,
 		})
-
-		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-		defer cancel()
 
 		bannerStyle := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#10B981"))
 		metaStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("#6B7280"))
@@ -137,9 +162,21 @@ var watchCmd = &cobra.Command{
 		fmt.Println(metaStyle.Render("   Press Ctrl+C to stop."))
 		fmt.Println()
 
-		runCheck := func(t time.Time) {
+		runCheck := func(t time.Time) bool {
+			// Reload config and .env per cycle so updated keys or thresholds take effect without restarting.
+			cycleCfg, loadErr := config.LoadConfig(dir)
+			if loadErr != nil {
+				fmt.Printf("[%s] ❌ Config reload error: %v\n", t.Format("15:04:05"), loadErr)
+				return true
+			}
+			for _, spec := range flagWatchThresholds {
+				_, _ = config.ParseThresholdArg(cycleCfg, spec)
+			}
+			cycleResolver := config.NewSecretResolver(dir)
+			eng := engine.NewEngine(cycleCfg, cycleResolver)
+
 			opts := engine.CheckOptions{
-				Timeout:   6000 * time.Millisecond,
+				Timeout:   time.Duration(flagWatchTimeout) * time.Millisecond,
 				Directory: dir,
 				All:       false,
 			}
@@ -147,24 +184,26 @@ var watchCmd = &cobra.Command{
 			res, err := eng.Run(ctx, opts)
 			if err != nil {
 				fmt.Printf("[%s] ❌ Engine run error: %v\n", t.Format("15:04:05"), err)
-				return
+				return true
 			}
 
-			// Render standard table
 			ui.RenderTable(res)
 
-			// Process and dispatch alerts
 			alertErrors := alertMgr.Process(ctx, res.Results)
 			for _, aErr := range alertErrors {
 				fmt.Printf("[%s] ⚠️ Alert error: %v\n", t.Format("15:04:05"), aErr)
 			}
+			return res.HasFailures()
 		}
 
 		// Initial check immediately on startup
-		runCheck(time.Now())
+		hadFailure := runCheck(time.Now())
 
 		if flagWatchOnce {
 			fmt.Println("Completed single watch cycle (--once). Exiting.")
+			if flagWatchStrict && hadFailure {
+				os.Exit(1)
+			}
 			return nil
 		}
 
@@ -191,5 +230,8 @@ func init() {
 	watchCmd.Flags().BoolVar(&flagWatchOnce, "once", false, "Run check once, dispatch alerts, and exit (for cron)")
 	watchCmd.Flags().BoolVar(&flagWatchTest, "test", false, "Send an immediate test alert to verify webhook/desktop and exit")
 	watchCmd.Flags().BoolVarP(&flagWatchSave, "save", "s", false, "Save webhook URL globally to ~/.config/apipulse/config.yaml")
+	watchCmd.Flags().BoolVar(&flagWatchStrict, "strict", false, "With --once, exit non-zero if any provider fails or is low")
+	watchCmd.Flags().IntVarP(&flagWatchTimeout, "timeout", "t", 6000, "Global timeout in milliseconds per cycle")
 	watchCmd.Flags().StringVarP(&flagWatchDir, "dir", "d", ".", "Target directory containing .env or .apipulse.yaml")
+	watchCmd.Flags().StringArrayVar(&flagWatchThresholds, "threshold", nil, "Override provider warning threshold (e.g. --threshold at=2000)")
 }

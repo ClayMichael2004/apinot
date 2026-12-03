@@ -11,18 +11,28 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+var (
+	flagInitDir   string
+	flagInitForce bool
+)
+
 var initCmd = &cobra.Command{
 	Use:   "init",
 	Short: "Initialize .apipulse.yaml by scanning local .env",
-	Long:  `Scans the current directory for .env keys, identifies supported providers, and scaffolds a configuration file.`,
+	Long:  `Scans the target directory for .env keys, identifies supported providers, and scaffolds a configuration file.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		targetFile := ".apipulse.yaml"
-		if _, err := os.Stat(targetFile); err == nil {
-			fmt.Printf("⚠️  %s already exists in this directory.\n", targetFile)
+		dir := flagInitDir
+		if dir == "" {
+			dir = "."
+		}
+
+		targetFile := filepath.Join(dir, ".apipulse.yaml")
+		if _, err := os.Stat(targetFile); err == nil && !flagInitForce {
+			fmt.Printf("⚠️  %s already exists. Use --force to overwrite.\n", targetFile)
 			return nil
 		}
 
-		resolver := config.NewSecretResolver(".")
+		resolver := config.NewSecretResolver(dir)
 		allProviders := providers.GetAll()
 
 		cfg := config.DefaultConfig()
@@ -62,4 +72,9 @@ var initCmd = &cobra.Command{
 
 		return nil
 	},
+}
+
+func init() {
+	initCmd.Flags().StringVarP(&flagInitDir, "dir", "d", ".", "Directory containing .env to initialize")
+	initCmd.Flags().BoolVarP(&flagInitForce, "force", "f", false, "Overwrite existing .apipulse.yaml")
 }
