@@ -5,7 +5,23 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"strings"
 )
+
+// IsHeadless returns true in CI, containers, or Linux environments without a display server.
+func IsHeadless() bool {
+	for _, key := range []string{"CI", "GITHUB_ACTIONS", "KUBERNETES_SERVICE_HOST", "APIPULSE_HEADLESS"} {
+		if strings.TrimSpace(os.Getenv(key)) != "" {
+			return true
+		}
+	}
+	if runtime.GOOS == "linux" {
+		if strings.TrimSpace(os.Getenv("DISPLAY")) == "" && strings.TrimSpace(os.Getenv("WAYLAND_DISPLAY")) == "" {
+			return true
+		}
+	}
+	return false
+}
 
 // SendDesktopNotification triggers a native OS notification on Linux, macOS, or Windows.
 func SendDesktopNotification(title, message string) error {

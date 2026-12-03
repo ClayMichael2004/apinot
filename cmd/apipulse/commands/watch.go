@@ -30,6 +30,7 @@ var (
 	flagWatchTimeout    int
 	flagWatchDir        string
 	flagWatchThresholds []string
+	flagWatchStateFile  string
 )
 
 var watchCmd = &cobra.Command{
@@ -136,12 +137,20 @@ var watchCmd = &cobra.Command{
 			})
 		}
 
+		desktopEnabled := flagWatchNotify
+		headlessSkipped := false
+		if desktopEnabled && !cmd.Flags().Changed("notify") && alert.IsHeadless() {
+			desktopEnabled = false
+			headlessSkipped = true
+		}
+
 		alertMgr := alert.NewManager(alert.Options{
-			EnableDesktop: flagWatchNotify,
+			EnableDesktop: desktopEnabled,
 			Webhooks:      destinations,
 			Cooldown:      cooldown,
 			OnWarning:     cfg.Alerts.Webhook.OnWarning,
 			OnCritical:    cfg.Alerts.Webhook.OnCritical,
+			StateFile:     flagWatchStateFile,
 		})
 
 		bannerStyle := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#10B981"))
@@ -150,7 +159,14 @@ var watchCmd = &cobra.Command{
 		fmt.Println()
 		fmt.Println(bannerStyle.Render("⚡ APIPulse Background Watchdog Started"))
 		fmt.Printf("   Interval: %s | Cooldown: %s\n", interval, cooldown)
-		fmt.Printf("   Desktop Notifications: %v\n", flagWatchNotify)
+		if headlessSkipped {
+			fmt.Println("   Desktop Notifications: auto-disabled (headless environment)")
+		} else {
+			fmt.Printf("   Desktop Notifications: %v\n", desktopEnabled)
+		}
+		if strings.TrimSpace(flagWatchStateFile) != "" {
+			fmt.Printf("   State File: %s\n", flagWatchStateFile)
+		}
 		if len(resolvedWebhooks) > 0 {
 			fmt.Println("   Active Webhooks:")
 			for _, rw := range resolvedWebhooks {
@@ -234,4 +250,5 @@ func init() {
 	watchCmd.Flags().IntVarP(&flagWatchTimeout, "timeout", "t", 6000, "Global timeout in milliseconds per cycle")
 	watchCmd.Flags().StringVarP(&flagWatchDir, "dir", "d", ".", "Target directory containing .env or .apipulse.yaml")
 	watchCmd.Flags().StringArrayVar(&flagWatchThresholds, "threshold", nil, "Override provider warning threshold (e.g. --threshold at=2000)")
+	watchCmd.Flags().StringVar(&flagWatchStateFile, "state-file", alert.DefaultStatePath(), "Path to persist alert cooldown/recovery state (empty disables)")
 }

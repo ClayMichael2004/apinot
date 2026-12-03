@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -139,5 +141,65 @@ func TestWebhookErrorDoesNotLeakSecretAndOnWarningFilter(t *testing.T) {
 	}
 	if strings.Contains(errs[0].Error(), secretToken) {
 		t.Fatalf("alert manager error leaked webhook token: %v", errs[0])
+	}
+}
+
+func TestPersistentStateAcrossManagers(t *testing.T) {
+	received := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		received++
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	statePath := filepath.Join(t.TempDir(), "state", "state.json")
+	opts := alert.Options{
+		EnableDesktop: false,
+		WebhookURL:    server.URL,
+		Cooldown:      2 * time.Hour,
+		StateFile:     statePath,
+	}
+
+	warnRes := []model.ProviderResult{
+		{ID: "africas_talking", Name: "Africa's Talking", Status: model.StatusWarn, Value: "KES 300.00"},
+	}
+	okRes := []model.ProviderResult{
+		{ID: "africas_talking", Name: "Africa's Talking", Status: model.StatusOK, Value: "KES 3000.00"},
+	}
+
+	// Run 1: simulated cron `--once` triggers WARN alert and writes state.json
+	mgr1 := alert.NewManager(opts)
+	if errs := mgr1.Process(context.Background(), warnRes); len(errs) != 0 {
+		t.Fatalf("mgr1 process errors: %v", errs)
+	}
+	if received != 1 {
+		t.Fatalf("expected 1 webhook on initial warn, got %d", received)
+	}
+
+	// Verify 0600 permissions on state.json
+	info, err := os.Stat(statePath)
+	if err != nil {
+		t.Fatalf("expected state file %s to exist: %v", statePath, err)
+	}
+	if perm := info.Mode().Perm(); perm != 0600 {
+		t.Fatalf("expected state file permissions 0600, got %o", perm)
+	}
+
+	// Run 2: fresh Manager instance (simulates next cron invocation 15m later) must suppress duplicate WARN
+	mgr2 := alert.NewManager(opts)
+	if errs := mgr2.Process(context.Background(), warnRes); len(errs) != 0 {
+		t.Fatalf("mgr2 process errors: %v", errs)
+	}
+	if received != 1 {
+		t.Fatalf("expected persistent cooldown to suppress second warn, got %d webhooks", received)
+	}
+
+	// Run 3: fresh Manager sees recovery to OK and dispatches recovery alert
+	mgr3 := alert.NewManager(opts)
+	if errs := mgr3.Process(context.Background(), okRes); len(errs) != 0 {
+		t.Fatalf("mgr3 process errors: %v", errs)
+	}
+	if received != 2 {
+		t.Fatalf("expected recovery webhook across restarts, got %d webhooks", received)
 	}
 }

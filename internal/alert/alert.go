@@ -26,6 +26,7 @@ type Options struct {
 	Cooldown      time.Duration
 	OnWarning     *bool
 	OnCritical    *bool
+	StateFile     string // Optional persistent state path for `--once` cron deduplication & recovery
 }
 
 // Manager coordinates alert deduplication and dispatch across desktop and webhooks.
@@ -35,12 +36,29 @@ type Manager struct {
 	client        *http.Client
 	lastStatus    map[string]model.StatusLevel
 	lastAlertTime map[string]time.Time
+	loadErr       error
 }
 
 // NewManager creates a configured alert manager.
 func NewManager(opts Options) *Manager {
 	if opts.Cooldown <= 0 {
 		opts.Cooldown = 4 * time.Hour
+	}
+
+	lastStatus := make(map[string]model.StatusLevel)
+	lastAlertTime := make(map[string]time.Time)
+
+	var loadErr error
+	if opts.StateFile != "" {
+		st, err := LoadState(opts.StateFile)
+		if err != nil {
+			loadErr = err
+		} else {
+			for id, ps := range st.Providers {
+				lastStatus[id] = ps.LastStatus
+				lastAlertTime[id] = ps.LastAlertTime
+			}
+		}
 	}
 
 	return &Manager{
@@ -57,8 +75,9 @@ func NewManager(opts Options) *Manager {
 				return http.ErrUseLastResponse
 			},
 		},
-		lastStatus:    make(map[string]model.StatusLevel),
-		lastAlertTime: make(map[string]time.Time),
+		lastStatus:    lastStatus,
+		lastAlertTime: lastAlertTime,
+		loadErr:       loadErr,
 	}
 }
 
@@ -82,6 +101,10 @@ func (m *Manager) Process(ctx context.Context, results []model.ProviderResult) [
 	}
 
 	var errs []error
+	if m.loadErr != nil {
+		errs = append(errs, m.loadErr)
+		m.loadErr = nil
+	}
 
 	for _, r := range results {
 		prevStatus := m.lastStatus[r.ID]
@@ -145,6 +168,24 @@ func (m *Manager) Process(ctx context.Context, results []model.ProviderResult) [
 			if err := SendWebhook(ctx, m.client, target.URL, r); err != nil {
 				errs = append(errs, fmt.Errorf("webhook %q (%s) failed for %s: %w", target.Name, config.Redact(target.URL), r.ID, err))
 			}
+		}
+	}
+
+	if m.opts.StateFile != "" {
+		st := &PersistedState{
+			Version:   1,
+			Providers: make(map[string]ProviderAlertState, len(m.lastStatus)),
+		}
+		now := time.Now().UTC()
+		for id, status := range m.lastStatus {
+			st.Providers[id] = ProviderAlertState{
+				LastStatus:    status,
+				LastAlertTime: m.lastAlertTime[id],
+				UpdatedAt:     now,
+			}
+		}
+		if err := SaveState(m.opts.StateFile, st); err != nil {
+			errs = append(errs, err)
 		}
 	}
 
