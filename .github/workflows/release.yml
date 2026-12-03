@@ -35,13 +35,15 @@ jobs:
 
           for pair in "linux amd64" "linux arm64" "darwin amd64" "darwin arm64"; do
             set -- $pair
-            GOOS=$1 GOARCH=$2 CGO_ENABLED=0 go build -ldflags="${LDFLAGS}" -o dist/apinot ./cmd/apinot
+            GOOS=$1 GOARCH=$2 CGO_ENABLED=0 go build -trimpath -ldflags="${LDFLAGS}" -o dist/apinot ./cmd/apinot
             tar -czf "dist/apinot_${1}_${2}.tar.gz" -C dist apinot
             rm -f dist/apinot
           done
 
-          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="${LDFLAGS}" -o dist/apinot.exe ./cmd/apinot
-          (cd dist && zip -q "apinot_windows_amd64.zip" apinot.exe && rm -f apinot.exe)
+          for win_arch in "amd64" "arm64"; do
+            GOOS=windows GOARCH=$win_arch CGO_ENABLED=0 go build -trimpath -ldflags="${LDFLAGS}" -o dist/apinot.exe ./cmd/apinot
+            (cd dist && zip -q "apinot_windows_${win_arch}.zip" apinot.exe && rm -f apinot.exe)
+          done
 
           (cd dist && sha256sum apinot_* > checksums.txt)
 
