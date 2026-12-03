@@ -93,3 +93,21 @@ func TestAfricaTalkingBalanceParsingAndThresholds(t *testing.T) {
 		})
 	}
 }
+
+func TestAfricaTalkingMissingUsernameFailsCritical(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("AT_API_KEY=at_live_123\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	p := &africastalking.AfricaTalkingProvider{}
+	res, err := p.CheckWithBaseURL(&providers.CheckContext{
+		Ctx:      context.Background(),
+		Resolver: config.NewSecretResolver(dir),
+	}, "")
+	if err != nil {
+		t.Fatalf("unexpected err: %v", err)
+	}
+	if res.Status != model.StatusCritical {
+		t.Fatalf("expected StatusCritical when AT_USERNAME is missing, got %s", res.Status)
+	}
+}

@@ -63,3 +63,44 @@ func TestTermiiCheckAndErrorRedaction(t *testing.T) {
 		t.Fatalf("Termii error leaked secret api_key: %s", errRes.Error)
 	}
 }
+
+func TestTermiiThresholdsAndErrors(t *testing.T) {
+	tests := []struct {
+		name           string
+		status         int
+		body           string
+		expectedStatus model.StatusLevel
+	}{
+		{"Low NGN warns", http.StatusOK, `{"user":"Dev","balance":400.0,"currency":"NGN"}`, model.StatusWarn},
+		{"Zero NGN critical", http.StatusOK, `{"user":"Dev","balance":0,"currency":"NGN"}`, model.StatusCritical},
+		{"USD uses USD floor", http.StatusOK, `{"user":"Dev","balance":10.0,"currency":"USD"}`, model.StatusOK},
+		{"HTTP 500 critical", http.StatusInternalServerError, `{"message":"server err"}`, model.StatusCritical},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer server.Close()
+
+			dir := t.TempDir()
+			_ = os.WriteFile(filepath.Join(dir, ".env"), []byte("TERMII_API_KEY=TL_TEST_KEY\n"), 0644)
+
+			p := &termii.TermiiProvider{}
+			res, err := p.CheckWithBaseURL(&providers.CheckContext{
+				Ctx:      context.Background(),
+				Client:   server.Client(),
+				Resolver: config.NewSecretResolver(dir),
+				Config:   config.ProviderConfig{MinBalanceKES: 1000, MinBalanceUSD: 5},
+			}, server.URL)
+			if err != nil {
+				t.Fatalf("unexpected err: %v", err)
+			}
+			if res.Status != tc.expectedStatus {
+				t.Fatalf("expected %s, got %s (details=%q err=%q)", tc.expectedStatus, res.Status, res.Details, res.Error)
+			}
+		})
+	}
+}

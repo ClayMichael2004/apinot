@@ -2,6 +2,10 @@ package brevo_test
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/ClayMichael2004/apipulse/internal/config"
@@ -10,32 +14,50 @@ import (
 	"github.com/ClayMichael2004/apipulse/internal/providers/brevo"
 )
 
-func TestBrevoProvider(t *testing.T) {
-	p := &brevo.BrevoProvider{}
-	if p.ID() != "brevo" {
-		t.Fatalf("expected ID brevo, got %s", p.ID())
-	}
-	if p.Mode() != model.ModeBalance {
-		t.Fatalf("expected ModeBalance, got %s", p.Mode())
+func TestBrevoHTTPFixtures(t *testing.T) {
+	tests := []struct {
+		name           string
+		status         int
+		body           string
+		expectedStatus model.StatusLevel
+		expectedAmount float64
+	}{
+		{"Healthy credits", http.StatusOK, `{"email":"ops@acme.io","plan":[{"type":"payAsYouGo","credits":1200}]}`, model.StatusOK, 1200},
+		{"Low credits warn", http.StatusOK, `{"email":"ops@acme.io","plan":[{"type":"payAsYouGo","credits":250}]}`, model.StatusWarn, 250},
+		{"Zero credits critical", http.StatusOK, `{"email":"ops@acme.io","plan":[{"type":"payAsYouGo","credits":0}]}`, model.StatusCritical, 0},
+		{"Unauthorized critical", http.StatusUnauthorized, `{"message":"Key not found"}`, model.StatusCritical, 0},
+		{"Malformed JSON critical", http.StatusOK, `{bad-json`, model.StatusCritical, 0},
 	}
 
-	tempDir := t.TempDir()
-	resolver := config.NewSecretResolver(tempDir)
-	if p.Detect(resolver) {
-		t.Errorf("expected Detect=false for empty env")
-	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer server.Close()
 
-	cc := &providers.CheckContext{
-		Ctx:      context.Background(),
-		Client:   nil,
-		Resolver: resolver,
-		Config:   config.ProviderConfig{},
-	}
-	res, err := p.Check(cc)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if res.Status != model.StatusCritical {
-		t.Errorf("expected StatusCritical for missing key, got %s", res.Status)
+			dir := t.TempDir()
+			_ = os.WriteFile(filepath.Join(dir, ".env"), []byte("BREVO_API_KEY=xkeysib-test-123\n"), 0644)
+
+			p := &brevo.BrevoProvider{}
+			res, err := p.CheckWithBaseURL(&providers.CheckContext{
+				Ctx:      context.Background(),
+				Client:   server.Client(),
+				Resolver: config.NewSecretResolver(dir),
+				Config:   config.ProviderConfig{MinCredits: 500},
+			}, server.URL)
+			if err != nil {
+				t.Fatalf("unexpected err: %v", err)
+			}
+			if res.Status != tc.expectedStatus {
+				t.Fatalf("expected %s, got %s (%q)", tc.expectedStatus, res.Status, res.Error)
+			}
+			if tc.status == http.StatusOK && tc.body != `{bad-json` {
+				if len(res.Balances) != 1 || res.Balances[0].Amount != tc.expectedAmount {
+					t.Fatalf("expected Balances[0].Amount=%.0f, got %+v", tc.expectedAmount, res.Balances)
+				}
+			}
+		})
 	}
 }
