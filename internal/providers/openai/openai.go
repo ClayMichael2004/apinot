@@ -37,6 +37,11 @@ type openAIModelsResponse struct {
 }
 
 func (p *OpenAIProvider) Check(cc *providers.CheckContext) (*model.ProviderResult, error) {
+	return p.CheckWithBaseURL(cc, "")
+}
+
+// CheckWithBaseURL allows deterministic testing against a local httptest server.
+func (p *OpenAIProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBaseURL string) (*model.ProviderResult, error) {
 	start := time.Now()
 	res := &model.ProviderResult{
 		ID:        p.ID(),
@@ -54,6 +59,9 @@ func (p *OpenAIProvider) Check(cc *providers.CheckContext) (*model.ProviderResul
 	}
 
 	reqURL := "https://api.openai.com/v1/models"
+	if overrideBaseURL != "" {
+		reqURL = strings.TrimRight(overrideBaseURL, "/")
+	}
 	req, err := http.NewRequestWithContext(cc.Ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
 		res.Status = model.StatusCritical
@@ -74,7 +82,7 @@ func (p *OpenAIProvider) Check(cc *providers.CheckContext) (*model.ProviderResul
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 64*1024))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1024*1024))
 	if err != nil {
 		res.Status = model.StatusCritical
 		res.Error = "Failed to read response body"
@@ -92,7 +100,7 @@ func (p *OpenAIProvider) Check(cc *providers.CheckContext) (*model.ProviderResul
 		res.Details = "Rate limit reached or credits expired"
 		return res, nil
 	} else if resp.StatusCode != http.StatusOK {
-		res.Status = model.StatusWarn
+		res.Status = model.StatusCritical
 		res.Value = fmt.Sprintf("HTTP %d", resp.StatusCode)
 		res.Error = strings.TrimSpace(string(body))
 		return res, nil
@@ -106,7 +114,14 @@ func (p *OpenAIProvider) Check(cc *providers.CheckContext) (*model.ProviderResul
 		res.Status = model.StatusOK
 		res.Value = fmt.Sprintf("Key Active (%d models)", len(data.Data))
 	}
-	res.Details = "Models accessible (credit balance not exposed via API)"
+
+	remReq := strings.TrimSpace(resp.Header.Get("x-ratelimit-remaining-requests"))
+	limReq := strings.TrimSpace(resp.Header.Get("x-ratelimit-limit-requests"))
+	if remReq != "" && limReq != "" {
+		res.Details = fmt.Sprintf("Models accessible (RPM %s/%s remaining; credit balance not exposed via API)", remReq, limReq)
+	} else {
+		res.Details = "Models accessible (credit balance not exposed via API)"
+	}
 
 	return res, nil
 }

@@ -2,6 +2,7 @@ package providers
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"sync"
 
@@ -68,4 +69,42 @@ func Get(id string) (Provider, bool) {
 
 	p, ok := registry[id]
 	return p, ok
+}
+
+// EvaluateNumericThreshold scores an account balance or credit quantity against warn/critical floors.
+func EvaluateNumericThreshold(label string, amount, warn, crit float64, hasCrit bool) (model.StatusLevel, string, *float64, *float64) {
+	var warnPtr, critPtr *float64
+	if warn > 0 {
+		w := warn
+		warnPtr = &w
+	}
+	if hasCrit {
+		c := crit
+		critPtr = &c
+	}
+
+	if amount <= 0 {
+		return model.StatusCritical, fmt.Sprintf("%s balance depleted", label), warnPtr, critPtr
+	}
+	if hasCrit && amount <= crit {
+		return model.StatusCritical, fmt.Sprintf("%s at or below critical threshold (%.2f)", label, crit), warnPtr, critPtr
+	}
+	if warn > 0 && amount < warn {
+		return model.StatusWarn, fmt.Sprintf("%s below warning threshold (%.2f)", label, warn), warnPtr, critPtr
+	}
+	return model.StatusOK, "", warnPtr, critPtr
+}
+
+// StatusSeverity ranks StatusLevel for multi-wallet worst-status aggregation.
+func StatusSeverity(s model.StatusLevel) int {
+	switch s {
+	case model.StatusCritical:
+		return 3
+	case model.StatusWarn:
+		return 2
+	case model.StatusUnknown:
+		return 1
+	default:
+		return 0
+	}
 }

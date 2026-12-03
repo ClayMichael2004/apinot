@@ -29,6 +29,11 @@ func (p *WasilianaProvider) Detect(r *config.SecretResolver) bool {
 }
 
 func (p *WasilianaProvider) Check(cc *providers.CheckContext) (*model.ProviderResult, error) {
+	return p.CheckWithBaseURL(cc, "")
+}
+
+// CheckWithBaseURL allows deterministic testing against a local httptest server.
+func (p *WasilianaProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBaseURL string) (*model.ProviderResult, error) {
 	start := time.Now()
 	res := &model.ProviderResult{
 		ID:        p.ID(),
@@ -54,9 +59,13 @@ func (p *WasilianaProvider) Check(cc *providers.CheckContext) (*model.ProviderRe
 		return res, nil
 	}
 
-	// Perform an honest TLS/HTTP reachability probe to Wasiliana gateway (no public balance endpoint exists)
+	// Perform an honest TLS/HTTP reachability probe to Wasiliana gateway (no public balance or token-check endpoint exists).
 	if cc.Client != nil && cc.Ctx != nil {
-		req, err := http.NewRequestWithContext(cc.Ctx, http.MethodHead, "https://api.wasiliana.com", nil)
+		probeURL := "https://api.wasiliana.com"
+		if overrideBaseURL != "" {
+			probeURL = strings.TrimRight(overrideBaseURL, "/")
+		}
+		req, err := http.NewRequestWithContext(cc.Ctx, http.MethodHead, probeURL, nil)
 		if err == nil {
 			req.Header.Set("User-Agent", "APIPulse-CLI/0.1.0")
 			resp, reqErr := cc.Client.Do(req)
@@ -70,16 +79,16 @@ func (p *WasilianaProvider) Check(cc *providers.CheckContext) (*model.ProviderRe
 			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4*1024))
 			resp.Body.Close()
 
-			res.Value = "Gateway Reachable (Key Loaded)"
-			res.Status = model.StatusOK
-			res.Details = "Gateway TLS reachable; balance endpoint not exposed publicly by Wasiliana"
+			res.Value = "Gateway Reachable (Key Unverified)"
+			res.Status = model.StatusUnverified
+			res.Details = "Gateway TLS reachable and key format valid; Wasiliana does not expose a balance or token-check endpoint"
 			return res, nil
 		}
 	}
 
 	res.Latency = time.Since(start)
-	res.Value = "Key Configured"
-	res.Status = model.StatusOK
-	res.Details = "Credential loaded (public balance endpoint not exposed by provider)"
+	res.Value = "Key Format Loaded (Unverified)"
+	res.Status = model.StatusUnverified
+	res.Details = "Credential format valid (public balance/auth endpoint not exposed by Wasiliana)"
 	return res, nil
 }

@@ -40,6 +40,11 @@ type brevoResponse struct {
 }
 
 func (p *BrevoProvider) Check(cc *providers.CheckContext) (*model.ProviderResult, error) {
+	return p.CheckWithBaseURL(cc, "")
+}
+
+// CheckWithBaseURL allows deterministic testing against a local httptest server.
+func (p *BrevoProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBaseURL string) (*model.ProviderResult, error) {
 	start := time.Now()
 	res := &model.ProviderResult{
 		ID:        p.ID(),
@@ -57,6 +62,9 @@ func (p *BrevoProvider) Check(cc *providers.CheckContext) (*model.ProviderResult
 	}
 
 	reqURL := "https://api.brevo.com/v3/account"
+	if overrideBaseURL != "" {
+		reqURL = strings.TrimRight(overrideBaseURL, "/")
+	}
 	req, err := http.NewRequestWithContext(cc.Ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
 		res.Status = model.StatusCritical
@@ -109,16 +117,18 @@ func (p *BrevoProvider) Check(cc *providers.CheckContext) (*model.ProviderResult
 	if minCredits <= 0 {
 		minCredits = 500
 	}
-
-	if totalCredits <= 0 {
-		res.Status = model.StatusCritical
-		res.Details = "Email credits are depleted (0 credits)"
-	} else if totalCredits < float64(minCredits) {
-		res.Status = model.StatusWarn
-		res.Details = fmt.Sprintf("Credits below warning threshold of %d", minCredits)
-	} else {
-		res.Status = model.StatusOK
+	warnFloat := float64(minCredits)
+	st, msg, warnPtr, critPtr := providers.EvaluateNumericThreshold("Email credits", totalCredits, warnFloat, 0, false)
+	res.Balances = []model.BalanceMetric{
+		{
+			Amount:        totalCredits,
+			Unit:          "credits",
+			WarnBelow:     warnPtr,
+			CriticalBelow: critPtr,
+		},
 	}
+	res.Status = st
+	res.Details = msg
 
 	return res, nil
 }

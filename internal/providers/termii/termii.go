@@ -113,25 +113,22 @@ func (p *TermiiProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBa
 
 	res.Value = fmt.Sprintf("%s %.2f", curr, data.Balance)
 
-	minThreshold := cc.Config.MinBalanceKES
+	defaultWarn := 1000.0
 	if curr == "USD" {
-		minThreshold = cc.Config.MinBalanceUSD
-		if minThreshold <= 0 {
-			minThreshold = 5.0
-		}
-	} else if minThreshold <= 0 {
-		minThreshold = 1000.0
+		defaultWarn = 5.0
 	}
-
-	if data.Balance <= 0 {
-		res.Status = model.StatusCritical
-		res.Details = "Termii balance is empty (0.00)"
-	} else if data.Balance < minThreshold {
-		res.Status = model.StatusWarn
-		res.Details = fmt.Sprintf("Balance below warning threshold of %s %.2f", curr, minThreshold)
-	} else {
-		res.Status = model.StatusOK
+	warn, crit, hasCrit := cc.Config.ResolveCurrencyThresholds(curr, defaultWarn)
+	st, msg, warnPtr, critPtr := providers.EvaluateNumericThreshold(curr, data.Balance, warn, crit, hasCrit)
+	res.Balances = []model.BalanceMetric{
+		{
+			Amount:        data.Balance,
+			Currency:      curr,
+			WarnBelow:     warnPtr,
+			CriticalBelow: critPtr,
+		},
 	}
+	res.Status = st
+	res.Details = msg
 
 	return res, nil
 }

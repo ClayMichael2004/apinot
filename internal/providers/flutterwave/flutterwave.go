@@ -42,6 +42,11 @@ type flwResponse struct {
 }
 
 func (p *FlutterwaveProvider) Check(cc *providers.CheckContext) (*model.ProviderResult, error) {
+	return p.CheckWithBaseURL(cc, "")
+}
+
+// CheckWithBaseURL allows deterministic testing against a local httptest server.
+func (p *FlutterwaveProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBaseURL string) (*model.ProviderResult, error) {
 	start := time.Now()
 	res := &model.ProviderResult{
 		ID:        p.ID(),
@@ -59,6 +64,9 @@ func (p *FlutterwaveProvider) Check(cc *providers.CheckContext) (*model.Provider
 	}
 
 	reqURL := "https://api.flutterwave.com/v3/balances"
+	if overrideBaseURL != "" {
+		reqURL = strings.TrimRight(overrideBaseURL, "/")
+	}
 	req, err := http.NewRequestWithContext(cc.Ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
 		res.Status = model.StatusCritical
@@ -117,40 +125,39 @@ func (p *FlutterwaveProvider) Check(cc *providers.CheckContext) (*model.Provider
 	}
 
 	var summaryParts []string
-	var primaryBalance float64
-	var primaryCurrency string
-	foundPrimary := false
+	var detailParts []string
+	overall := model.StatusOK
 
 	for _, item := range data.Data {
 		curr := strings.ToUpper(strings.TrimSpace(item.Currency))
+		if curr == "" {
+			curr = "KES"
+		}
 		summaryParts = append(summaryParts, fmt.Sprintf("%s %.2f", curr, item.AvailableBalance))
-		if curr == "KES" || curr == "NGN" || !foundPrimary {
-			primaryBalance = item.AvailableBalance
-			primaryCurrency = curr
-			foundPrimary = true
-		}
-	}
 
-	minThreshold := cc.Config.MinBalanceKES
-	if primaryCurrency == "USD" {
-		minThreshold = cc.Config.MinBalanceUSD
-		if minThreshold <= 0 {
-			minThreshold = 5.0
+		defaultWarn := 5000.0
+		if curr == "USD" {
+			defaultWarn = 5.0
 		}
-	} else if minThreshold <= 0 {
-		minThreshold = 5000.0
+		warn, crit, hasCrit := cc.Config.ResolveCurrencyThresholds(curr, defaultWarn)
+		st, msg, warnPtr, critPtr := providers.EvaluateNumericThreshold(curr, item.AvailableBalance, warn, crit, hasCrit)
+		res.Balances = append(res.Balances, model.BalanceMetric{
+			Amount:        item.AvailableBalance,
+			Currency:      curr,
+			WarnBelow:     warnPtr,
+			CriticalBelow: critPtr,
+		})
+		if providers.StatusSeverity(st) > providers.StatusSeverity(overall) {
+			overall = st
+		}
+		if msg != "" {
+			detailParts = append(detailParts, msg)
+		}
 	}
 
 	res.Value = strings.Join(summaryParts, " | ")
-	if primaryBalance < minThreshold && primaryBalance > 0 {
-		res.Status = model.StatusWarn
-		res.Details = fmt.Sprintf("Primary %s balance below threshold of %.2f", primaryCurrency, minThreshold)
-	} else if primaryBalance <= 0 {
-		res.Status = model.StatusWarn
-		res.Details = fmt.Sprintf("Zero available %s balance", primaryCurrency)
-	} else {
-		res.Status = model.StatusOK
-	}
+	res.Status = overall
+	res.Details = strings.Join(detailParts, "; ")
 
 	return res, nil
 }

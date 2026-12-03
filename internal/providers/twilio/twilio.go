@@ -39,6 +39,11 @@ type twilioBalanceResponse struct {
 }
 
 func (p *TwilioProvider) Check(cc *providers.CheckContext) (*model.ProviderResult, error) {
+	return p.CheckWithBaseURL(cc, "")
+}
+
+// CheckWithBaseURL allows deterministic testing against a local httptest server.
+func (p *TwilioProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBaseURL string) (*model.ProviderResult, error) {
 	start := time.Now()
 	res := &model.ProviderResult{
 		ID:        p.ID(),
@@ -57,6 +62,9 @@ func (p *TwilioProvider) Check(cc *providers.CheckContext) (*model.ProviderResul
 	}
 
 	reqURL := fmt.Sprintf("https://api.twilio.com/2010-04-01/Accounts/%s/Balance.json", url.PathEscape(sid))
+	if overrideBaseURL != "" {
+		reqURL = fmt.Sprintf("%s/2010-04-01/Accounts/%s/Balance.json", strings.TrimRight(overrideBaseURL, "/"), url.PathEscape(sid))
+	}
 	req, err := http.NewRequestWithContext(cc.Ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
 		res.Status = model.StatusCritical
@@ -107,19 +115,23 @@ func (p *TwilioProvider) Check(cc *providers.CheckContext) (*model.ProviderResul
 		return res, nil
 	}
 
-	minThreshold := cc.Config.MinBalanceUSD
-	if minThreshold <= 0 {
-		minThreshold = 5.0
+	curr := strings.ToUpper(strings.TrimSpace(data.Currency))
+	if curr == "" {
+		curr = "USD"
 	}
-	if val <= 0 {
-		res.Status = model.StatusCritical
-		res.Details = "Twilio account balance is depleted"
-	} else if val < minThreshold {
-		res.Status = model.StatusWarn
-		res.Details = fmt.Sprintf("Balance below warning threshold of %.2f %s", minThreshold, data.Currency)
-	} else {
-		res.Status = model.StatusOK
+
+	warn, crit, hasCrit := cc.Config.ResolveCurrencyThresholds(curr, 5.0)
+	st, msg, warnPtr, critPtr := providers.EvaluateNumericThreshold(curr, val, warn, crit, hasCrit)
+	res.Balances = []model.BalanceMetric{
+		{
+			Amount:        val,
+			Currency:      curr,
+			WarnBelow:     warnPtr,
+			CriticalBelow: critPtr,
+		},
 	}
+	res.Status = st
+	res.Details = msg
 
 	return res, nil
 }

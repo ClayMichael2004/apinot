@@ -61,7 +61,10 @@ func (p *AfricaTalkingProvider) CheckWithBaseURL(cc *providers.CheckContext, ove
 
 	username, _ := cc.Resolver.ResolveWithOverride(cc.Config.UsernameEnv, "AT_USERNAME", "AFRICASTALKING_USERNAME", "AFRICA_TALKING_USERNAME")
 	if username == "" {
-		username = "sandbox"
+		res.Latency = time.Since(start)
+		res.Status = model.StatusCritical
+		res.Error = "Missing Africa's Talking username (set AT_USERNAME, e.g. 'sandbox' or your live app username)"
+		return res, nil
 	}
 
 	baseURL := "https://api.africastalking.com/version1/user"
@@ -128,25 +131,22 @@ func (p *AfricaTalkingProvider) CheckWithBaseURL(cc *providers.CheckContext, ove
 		currency := strings.ToUpper(parts[0])
 		cleanNum := strings.ReplaceAll(parts[1], ",", "")
 		if val, err := strconv.ParseFloat(cleanNum, 64); err == nil {
-			threshold := cc.Config.MinBalanceKES
+			defaultWarn := 500.0
 			if currency == "USD" {
-				threshold = cc.Config.MinBalanceUSD
-				if threshold <= 0 {
-					threshold = 5.0
-				}
-			} else if threshold <= 0 {
-				threshold = 500.0
+				defaultWarn = 5.0
 			}
-
-			if val <= 0 {
-				res.Status = model.StatusCritical
-				res.Details = "Balance is empty or negative"
-			} else if val < threshold {
-				res.Status = model.StatusWarn
-				res.Details = fmt.Sprintf("Below warning threshold of %s %.2f", currency, threshold)
-			} else {
-				res.Status = model.StatusOK
+			warn, crit, hasCrit := cc.Config.ResolveCurrencyThresholds(currency, defaultWarn)
+			st, msg, warnPtr, critPtr := providers.EvaluateNumericThreshold(currency, val, warn, crit, hasCrit)
+			res.Balances = []model.BalanceMetric{
+				{
+					Amount:        val,
+					Currency:      currency,
+					WarnBelow:     warnPtr,
+					CriticalBelow: critPtr,
+				},
 			}
+			res.Status = st
+			res.Details = msg
 			return res, nil
 		}
 	}

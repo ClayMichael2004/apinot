@@ -36,6 +36,11 @@ type darajaTokenResponse struct {
 }
 
 func (p *DarajaProvider) Check(cc *providers.CheckContext) (*model.ProviderResult, error) {
+	return p.CheckWithBaseURL(cc, "")
+}
+
+// CheckWithBaseURL allows deterministic testing against a local httptest server.
+func (p *DarajaProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBaseURL string) (*model.ProviderResult, error) {
 	start := time.Now()
 	res := &model.ProviderResult{
 		ID:        p.ID(),
@@ -54,16 +59,33 @@ func (p *DarajaProvider) Check(cc *providers.CheckContext) (*model.ProviderResul
 	}
 
 	envStr, _ := cc.Resolver.ResolveFirst("MPESA_ENV", "DARAJA_ENV")
+	envDefaulted := false
 	if envStr == "" {
 		envStr = cc.Config.Environment
 	}
-	isProd := strings.EqualFold(envStr, "production") || strings.EqualFold(envStr, "prod")
+	cleanEnv := strings.ToLower(strings.TrimSpace(envStr))
+	if cleanEnv == "" {
+		cleanEnv = "sandbox"
+		envDefaulted = true
+	}
 
-	reqURL := "https://sandbox.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials"
-	envLabel := "Sandbox"
-	if isProd {
+	var reqURL, envLabel string
+	switch cleanEnv {
+	case "production", "prod":
 		reqURL = "https://api.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials"
 		envLabel = "Production"
+	case "sandbox":
+		reqURL = "https://sandbox.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials"
+		envLabel = "Sandbox"
+	default:
+		res.Status = model.StatusCritical
+		res.Value = "Invalid Environment"
+		res.Error = fmt.Sprintf("Unsupported MPESA_ENV %q (expected 'sandbox' or 'production')", envStr)
+		return res, nil
+	}
+
+	if overrideBaseURL != "" {
+		reqURL = strings.TrimRight(overrideBaseURL, "/")
 	}
 
 	req, err := http.NewRequestWithContext(cc.Ctx, http.MethodGet, reqURL, nil)
@@ -98,7 +120,11 @@ func (p *DarajaProvider) Check(cc *providers.CheckContext) (*model.ProviderResul
 		res.Status = model.StatusCritical
 		res.Error = fmt.Sprintf("HTTP %d (%s): %s", resp.StatusCode, envLabel, strings.TrimSpace(string(body)))
 		if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusUnauthorized {
-			res.Details = "Verify Consumer Key/Secret and ensure MPESA_ENV matches Sandbox vs Production credentials"
+			otherEnv := "production"
+			if envLabel == "Production" {
+				otherEnv = "sandbox"
+			}
+			res.Details = fmt.Sprintf("OAuth rejected on %s — verify credentials or set MPESA_ENV=%s if these keys belong to %s", envLabel, otherEnv, otherEnv)
 		}
 		return res, nil
 	}
@@ -112,7 +138,11 @@ func (p *DarajaProvider) Check(cc *providers.CheckContext) (*model.ProviderResul
 
 	res.Value = fmt.Sprintf("Token Active (%s)", envLabel)
 	res.Status = model.StatusOK
-	res.Details = fmt.Sprintf("OAuth handshake successful, expires in %ss", data.ExpiresIn)
+	if envDefaulted {
+		res.Details = fmt.Sprintf("OAuth handshake succeeded on default sandbox endpoint (set MPESA_ENV=production for live), expires in %ss", data.ExpiresIn)
+	} else {
+		res.Details = fmt.Sprintf("OAuth handshake successful (%s), expires in %ss", envLabel, data.ExpiresIn)
+	}
 
 	return res, nil
 }

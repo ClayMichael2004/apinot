@@ -39,6 +39,11 @@ type mbsResponse struct {
 }
 
 func (p *MobileSasaProvider) Check(cc *providers.CheckContext) (*model.ProviderResult, error) {
+	return p.CheckWithBaseURL(cc, "")
+}
+
+// CheckWithBaseURL allows deterministic testing against a local httptest server.
+func (p *MobileSasaProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBaseURL string) (*model.ProviderResult, error) {
 	start := time.Now()
 	res := &model.ProviderResult{
 		ID:        p.ID(),
@@ -56,6 +61,9 @@ func (p *MobileSasaProvider) Check(cc *providers.CheckContext) (*model.ProviderR
 	}
 
 	reqURL := "https://api.mobilesasa.com/api/v1/units/balance"
+	if overrideBaseURL != "" {
+		reqURL = strings.TrimRight(overrideBaseURL, "/")
+	}
 	req, err := http.NewRequestWithContext(cc.Ctx, http.MethodGet, reqURL, nil)
 	if err != nil {
 		res.Status = model.StatusCritical
@@ -112,6 +120,32 @@ func (p *MobileSasaProvider) Check(cc *providers.CheckContext) (*model.ProviderR
 	minUnits := cc.Config.MinUnits
 	if minUnits <= 0 {
 		minUnits = 300
+	}
+	warnUnits := float64(minUnits)
+
+	kesWarn, kesCrit, kesHasCrit := cc.Config.ResolveCurrencyThresholds("KES", 0)
+	var kesWarnPtr, kesCritPtr *float64
+	if kesWarn > 0 {
+		w := kesWarn
+		kesWarnPtr = &w
+	}
+	if kesHasCrit {
+		c := kesCrit
+		kesCritPtr = &c
+	}
+
+	res.Balances = []model.BalanceMetric{
+		{
+			Amount:    float64(data.Data.SMSBalance),
+			Unit:      "units",
+			WarnBelow: &warnUnits,
+		},
+		{
+			Amount:        data.Data.WalletBalance,
+			Currency:      "KES",
+			WarnBelow:     kesWarnPtr,
+			CriticalBelow: kesCritPtr,
+		},
 	}
 
 	if data.Data.SMSBalance <= 0 && data.Data.WalletBalance <= 0 {

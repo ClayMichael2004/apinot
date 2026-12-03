@@ -72,6 +72,8 @@ func renderStyled(res *engine.EngineResult) {
 			healthBadge = warnStyle.Render("🟡 WARN   ")
 		case model.StatusCritical:
 			healthBadge = critStyle.Render("🔴 FAIL   ")
+		case model.StatusUnverified:
+			healthBadge = metaStyle.Render("⚪ UNVERIF")
 		default:
 			healthBadge = metaStyle.Render("⚪ UNKNOWN")
 		}
