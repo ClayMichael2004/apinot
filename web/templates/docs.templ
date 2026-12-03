@@ -87,7 +87,12 @@ templ DocsUserManualPage() {
 								<tr>
 									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">--provider</td>
 									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">"" (comma list)</td>
-									<td class="py-2.5 px-5 text-gray-700">Limits the run to specific provider IDs or aliases (e.g. --provider paystack,daraja).</td>
+									<td class="py-2.5 px-5 text-gray-700">Limits the run to specific provider IDs or named checks (e.g. --provider paystack,daraja).</td>
+								</tr>
+								<tr>
+									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">--tag</td>
+									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">"" (comma list)</td>
+									<td class="py-2.5 px-5 text-gray-700">Runs only named multi-account checks matching any listed tag (e.g. --tag prod).</td>
 								</tr>
 								<tr>
 									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-d, --dir</td>
@@ -181,9 +186,9 @@ templ DocsUserManualPage() {
 									<td class="py-2.5 px-5 text-gray-700">Used with --once to enforce CI exit codes (1 on CRITICAL or 0 providers, 2 on WARN when enabled).</td>
 								</tr>
 								<tr>
-									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">--no-dotenv / -c / --env-file / --provider</td>
+									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">--no-dotenv / -c / --env-file / --provider / --tag</td>
 									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">(optional)</td>
-									<td class="py-2.5 px-5 text-gray-700">Host-env-only mode, explicit YAML config path, explicit .env path, and provider filtering reloaded per cycle.</td>
+									<td class="py-2.5 px-5 text-gray-700">Host-env-only mode, explicit YAML config path, explicit .env path, provider filter, and named-check tag filter reloaded per cycle.</td>
 								</tr>
 								<tr>
 									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-t, --timeout</td>
@@ -737,9 +742,9 @@ templ DocsReleaseNotesPage() {
 					<div class="bg-white border border-gray-300 rounded-lg p-6">
 						<h3 class="text-base font-bold text-[#0f2d52] mb-3">Unified Balance &amp; Health Monitoring</h3>
 						<ul class="space-y-2 text-sm text-[#171a21] leading-relaxed">
-							<li>Live monetary and unit balance checks for Africa's Talking, Mobile Sasa, Paystack, Flutterwave, Termii, Twilio, and Brevo—evaluating every active currency wallet with structured balances[] JSON output.</li>
-							<li>Transparent credential and environment validation for M-Pesa Daraja and OpenAI, plus honest UNVERIFIED reachability checks for Wasiliana.</li>
-							<li>Distinct CI/CD deployment exit codes (0/1/2), 0-provider gate protection, --fail-on=critical|warn, --no-dotenv, and --dry-run inspection.</li>
+							<li>Live monetary and unit balance checks for Africa's Talking, Mobile Sasa, Paystack, Flutterwave, Termii, Twilio, and Brevo—evaluating every active currency wallet with structured balances[] JSON output and named multi-account checks (--tag filtering).</li>
+							<li>Transparent credential and environment validation for M-Pesa Daraja and OpenAI, plus honest UNVERIFIED reachability checks for Wasiliana and jittered transient HTTP retries.</li>
+							<li>Distinct CI/CD deployment exit codes (0/1/2), 0-provider gate protection, --fail-on=critical|warn, --no-dotenv, --dry-run, and auto-attached error remediation hints.</li>
 						</ul>
 					</div>
 
@@ -757,7 +762,7 @@ templ DocsReleaseNotesPage() {
 						<ul class="space-y-2 text-sm text-[#171a21] leading-relaxed">
 							<li>Scheduled background monitoring with automatic .env and .apinot.yaml reloading per cycle, plus persistent state.json deduplication for --once cron jobs and GitHub Actions.</li>
 							<li>Native desktop notifications across Linux, macOS, and Windows (auto-disabled safely in headless CI or containers).</li>
-							<li>Simultaneous Discord, Slack, and custom webhook delivery with anti-spam cooldowns, recovery notifications, and on_warning/on_critical alert filters.</li>
+							<li>Simultaneous Discord, Slack, and custom webhook delivery with automatic transient retries, failure-safe cooldown tracking, recovery notifications, and on_warning/on_critical alert filters.</li>
 						</ul>
 					</div>
 

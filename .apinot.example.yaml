@@ -59,3 +59,20 @@ alerts:
     url: ""
     on_warning: true
     on_critical: true
+
+# Optional: monitor multiple accounts or environments per provider with tags (`apinot check --tag prod`)
+# checks:
+#   - name: paystack-kenya
+#     provider: paystack
+#     secret_key_env: PAYSTACK_KE_SECRET_KEY
+#     tags: [prod, payouts, kenya]
+#     warn_below:
+#       KES: 10000
+#     critical_below:
+#       KES: 2000
+#   - name: paystack-nigeria
+#     provider: paystack
+#     secret_key_env: PAYSTACK_NG_SECRET_KEY
+#     tags: [prod, payouts, nigeria]
+#     warn_below:
+#       NGN: 100000

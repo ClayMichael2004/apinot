@@ -11,10 +11,10 @@
 
 ## What APINot Does
 
-1. **Monitors live prepaid balances (`BALANCE`)** across **Africa's Talking**, **Mobile Sasa**, **Paystack**, **Flutterwave**, **Termii**, **Twilio**, and **Brevo** — evaluating every active currency wallet cleanly and outputting both human-readable tables and structured `balances[]` JSON.
+1. **Monitors live prepaid balances (`BALANCE`)** across **Africa's Talking**, **Mobile Sasa**, **Paystack**, **Flutterwave**, **Termii**, **Twilio**, and **Brevo** — evaluating every active currency wallet (including multiple accounts via named `checks:` + `--tag` filtering) and outputting both human-readable tables and structured `balances[]` JSON.
 2. **Runs transparent credential & reachability probes (`PROBE`)** across **M-Pesa Daraja** (OAuth + sandbox/production validation), **OpenAI** (`GET /v1/models` + rate-limit headers), and **Wasiliana** (`UNVERIFIED` TLS gateway reachability + key format check) without fabricating balance numbers.
-3. **Explains cryptic provider errors offline (`apinot explain`)** across **M-Pesa Daraja**, **Africa's Talking**, **Wasiliana**, **Paystack**, **Twilio**, **OpenAI**, **Gemini**, **Resend**, and **Gmail SMTP**.
-4. **Alerts on low balances and recovers cleanly (`apinot watch`)** with desktop notifications (auto-disabled in headless CI/Linux containers), multi-channel webhooks (Discord, Slack, custom JSON), and atomic persistent state (`state.json`) for `--once` cron jobs.
+3. **Explains cryptic provider errors automatically & offline (`apinot explain`)** across **M-Pesa Daraja**, **Africa's Talking**, **Wasiliana**, **Paystack**, **Twilio**, **OpenAI**, **Gemini**, **Resend**, and **Gmail SMTP**, and auto-attaches remediation hints (`suggestion`) when live checks fail.
+4. **Alerts reliably with retry & recovery (`apinot watch`)** with desktop notifications (auto-disabled in headless CI/Linux containers), 3-attempt webhook retries, failure-safe cooldowns (preserves state if all channels fail), and atomic persistent `state.json` for `--once` cron jobs.
 
 ---
 
