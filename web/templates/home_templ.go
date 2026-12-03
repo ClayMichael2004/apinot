@@ -26,103 +26,181 @@ func Page() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"><title>APIPulse - Build simple, secure, reliable systems with APIPulse</title><script src=\"https://cdn.tailwindcss.com\"></script><link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin><link href=\"https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap\" rel=\"stylesheet\"><style>\n\t\tbody {\n\t\t\tfont-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n\t\t}\n\t\t.bg-go-blue {\n\t\t\tbackground-color: #007d9c;\n\t\t}\n\t\t.bg-go-dark {\n\t\t\tbackground-color: #171a21;\n\t\t}\n\t\t.btn-yellow {\n\t\t\tbackground-color: #FDDD00;\n\t\t\tcolor: #000000;\n\t\t}\n\t\t.btn-yellow:hover {\n\t\t\tbackground-color: #ffe629;\n\t\t}\n\t\t.link-light-blue {\n\t\t\tcolor: #29b6f6;\n\t\t}\n\t</style></head><body class=\"bg-go-dark text-white antialiased min-h-screen flex flex-col\"><!-- Top Navigation Bar (Identical layout to screenshot) --><header class=\"bg-go-blue border-b border-[#006f8a]\"><div class=\"max-w-7xl mx-auto px-6 h-16 flex items-center justify-between\"><!-- Logo --><div class=\"flex items-center gap-3\"><a href=\"/\" class=\"flex items-center gap-2 text-white font-extrabold text-2xl tracking-tighter\"><div class=\"flex flex-col gap-[3px] justify-center\"><div class=\"w-4 h-[3px] bg-white rounded-full\"></div><div class=\"w-5 h-[3px] bg-white rounded-full\"></div></div><span>APIPulse</span></a></div><!-- Navigation Links --><nav class=\"hidden md:flex items-center gap-8 text-sm font-medium text-white\"><div class=\"flex items-center gap-1 cursor-pointer hover:text-cyan-200\"><span>Why APIPulse</span> <svg class=\"w-3.5 h-3.5\" fill=\"none\" stroke=\"currentColor\" viewBox=\"0 0 24 24\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19 9l-7 7-7-7\"></path></svg></div><a href=\"#learn\" class=\"hover:text-cyan-200\">Learn</a><div class=\"flex items-center gap-1 cursor-pointer hover:text-cyan-200\"><span>Docs</span> <svg class=\"w-3.5 h-3.5\" fill=\"none\" stroke=\"currentColor\" viewBox=\"0 0 24 24\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19 9l-7 7-7-7\"></path></svg></div><a href=\"#packages\" class=\"hover:text-cyan-200\">Packages</a><div class=\"flex items-center gap-1 cursor-pointer hover:text-cyan-200\"><span>Community</span> <svg class=\"w-3.5 h-3.5\" fill=\"none\" stroke=\"currentColor\" viewBox=\"0 0 24 24\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M19 9l-7 7-7-7\"></path></svg></div></nav></div></header><!-- Hero Section (Exact 2-column layout matching screenshot) --><section class=\"bg-go-blue text-white pt-12 pb-20 overflow-hidden\"><div class=\"max-w-7xl mx-auto px-6\"><div class=\"grid grid-cols-1 lg:grid-cols-12 gap-12 items-center\"><!-- Left Column: Content --><div class=\"lg:col-span-8 flex flex-col gap-6\"><h1 class=\"text-4xl sm:text-5xl lg:text-[3.25rem] font-bold tracking-tight leading-[1.15]\">Build simple, secure, scalable systems with APIPulse</h1><!-- Checklist (matching bullet points) --><div class=\"flex flex-col gap-2.5 text-base text-white/95 font-normal pt-1\"><div class=\"flex items-center gap-3\"><span class=\"text-cyan-200 font-bold text-lg leading-none\">✓</span> <span>An open-source API quota monitor & error translator</span></div><div class=\"flex items-center gap-3\"><span class=\"text-cyan-200 font-bold text-lg leading-none\">✓</span> <span>Easy to learn and great for engineering teams</span></div><div class=\"flex items-center gap-3\"><span class=\"text-cyan-200 font-bold text-lg leading-none\">✓</span> <span>Built-in concurrency and a robust standard library</span></div><div class=\"flex items-center gap-3\"><span class=\"text-cyan-200 font-bold text-lg leading-none\">✓</span> <span>Large ecosystem of partners, communities, and tools</span></div></div><!-- CTA Buttons --><div class=\"flex flex-wrap items-center gap-4 pt-4\"><a href=\"#get-started\" class=\"btn-yellow font-bold text-base px-8 py-3.5 rounded-sm shadow-sm transition-colors text-center min-w-[170px]\">Get Started</a> <a href=\"https://github.com/ClayMichael2004/c1Ay\" target=\"_blank\" class=\"border border-white/80 hover:bg-white/10 font-medium text-base px-8 py-3.5 rounded-sm transition-colors text-center text-white min-w-[170px]\">Download</a></div><!-- Footnotes (Exact typography & layout) --><div class=\"flex flex-col gap-1.5 text-xs text-white/80 pt-2\"><p>Download packages for  <a href=\"#download\" class=\"underline hover:text-white font-medium\">Windows 64-bit</a>,  <a href=\"#download\" class=\"underline hover:text-white font-medium\">macOS</a>,  <a href=\"#download\" class=\"underline hover:text-white font-medium\">Linux</a>, and  <a href=\"#download\" class=\"underline hover:text-white font-medium\">more</a></p><p class=\"text-white/70 max-w-xl leading-relaxed\">The apipulse command by default queries official provider endpoints directly in memory with zero third-party telemetry.  <a href=\"#learn\" class=\"underline hover:text-white\">Learn more.</a></p></div></div><!-- Right Column: Minimalist Visual (Replacing Mascot, preserving structure) --><div class=\"lg:col-span-4 flex justify-center lg:justify-end\"><!-- Clean Minimalist Ladder Structure with Live Pulse Terminal Card --><div class=\"relative w-72 h-[340px] flex items-center justify-center\"><!-- Ladder Uprights --><div class=\"absolute left-6 top-0 bottom-0 w-3 bg-[#38bdf8] rounded-full opacity-90\"></div><div class=\"absolute right-6 top-0 bottom-0 w-3 bg-[#38bdf8] rounded-full opacity-90\"></div><!-- Ladder Rungs --><div class=\"absolute top-10 left-6 right-6 h-2 bg-[#38bdf8] rounded-full opacity-80\"></div><div class=\"absolute top-28 left-6 right-6 h-2 bg-[#38bdf8] rounded-full opacity-80\"></div><div class=\"absolute top-48 left-6 right-6 h-2 bg-[#38bdf8] rounded-full opacity-80\"></div><div class=\"absolute top-68 left-6 right-6 h-2 bg-[#38bdf8] rounded-full opacity-80\"></div><!-- Sleek Live Pulse Metric Card sitting cleanly on the ladder --><div class=\"relative z-10 w-64 bg-[#0a192f] border border-[#38bdf8]/50 rounded-lg p-4 shadow-2xl font-mono text-xs\"><div class=\"flex items-center justify-between border-b border-gray-700/60 pb-2 mb-3\"><div class=\"flex items-center gap-1.5\"><div class=\"w-2.5 h-2.5 rounded-full bg-red-500\"></div><div class=\"w-2.5 h-2.5 rounded-full bg-yellow-500\"></div><div class=\"w-2.5 h-2.5 rounded-full bg-green-500\"></div></div><span class=\"text-[10px] text-cyan-300 font-semibold tracking-wider\">apipulse check</span></div><div class=\"space-y-2\"><div class=\"flex items-center justify-between text-gray-300\"><span class=\"font-semibold text-white\">Africa's Talking</span> <span class=\"text-emerald-400 font-bold\">KES 1,450</span></div><div class=\"flex items-center justify-between text-gray-300\"><span class=\"font-semibold text-white\">Mobile Sasa</span> <span class=\"text-emerald-400 font-bold\">15.2k units</span></div><div class=\"flex items-center justify-between text-gray-300\"><span class=\"font-semibold text-white\">Twilio</span> <span class=\"text-emerald-400 font-bold\">$14.50 USD</span></div><div class=\"flex items-center justify-between text-gray-300\"><span class=\"font-semibold text-white\">Paystack</span> <span class=\"text-emerald-400 font-bold\">KES 42.5k</span></div></div><div class=\"mt-3 pt-2.5 border-t border-gray-700/60 flex items-center justify-between text-[10px] text-gray-400\"><span>Latency: 380ms</span> <span class=\"text-emerald-400 font-semibold\">● 100% HEALTHY</span></div></div></div></div></div></div></section><!-- Platforms We Serve Section (Exact layout matching \"Companies using Go\") --><section class=\"bg-go-dark text-white py-16\"><div class=\"max-w-7xl mx-auto px-6\"><!-- Section Header --><div class=\"text-center mb-10\"><h2 class=\"text-3xl sm:text-4xl font-bold tracking-tight text-white mb-3\">Platforms we serve</h2><p class=\"text-sm sm:text-base text-gray-400\">Organizations in every industry use APIPulse to monitor their critical provider rails  <a href=\"#platforms\" class=\"link-light-blue hover:underline font-medium ml-1\">View all stories</a></p></div><!-- Grid of 12 White Cards (2 rows of 6 cards matching screenshot) --><div class=\"grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4\"><!-- Row 1 --><div class=\"bg-white rounded-lg h-20 flex items-center justify-center p-3 shadow-sm hover:shadow-md transition-shadow\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = AfricasTalkingLogo().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</div><div class=\"bg-white rounded-lg h-20 flex items-center justify-center p-3 shadow-sm hover:shadow-md transition-shadow\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = PaystackLogo().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "</div><div class=\"bg-white rounded-lg h-20 flex items-center justify-center p-3 shadow-sm hover:shadow-md transition-shadow\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = TwilioLogo().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</div><div class=\"bg-white rounded-lg h-20 flex items-center justify-center p-3 shadow-sm hover:shadow-md transition-shadow\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = FlutterwaveLogo().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</div><div class=\"bg-white rounded-lg h-20 flex items-center justify-center p-3 shadow-sm hover:shadow-md transition-shadow\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = MobileSasaLogo().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</div><div class=\"bg-white rounded-lg h-20 flex items-center justify-center p-3 shadow-sm hover:shadow-md transition-shadow\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = TermiiLogo().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "</div><!-- Row 2 --><div class=\"bg-white rounded-lg h-20 flex items-center justify-center p-3 shadow-sm hover:shadow-md transition-shadow\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = BrevoLogo().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</div><div class=\"bg-white rounded-lg h-20 flex items-center justify-center p-3 shadow-sm hover:shadow-md transition-shadow\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = MPesaLogo().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "</div><div class=\"bg-white rounded-lg h-20 flex items-center justify-center p-3 shadow-sm hover:shadow-md transition-shadow\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = WasilianaLogo().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</div><div class=\"bg-white rounded-lg h-20 flex items-center justify-center p-3 shadow-sm hover:shadow-md transition-shadow\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = OpenAILogo().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "</div><div class=\"bg-white rounded-lg h-20 flex items-center justify-center p-3 shadow-sm hover:shadow-md transition-shadow\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = GeminiLogo().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</div><div class=\"bg-white rounded-lg h-20 flex items-center justify-center p-3 shadow-sm hover:shadow-md transition-shadow\">")
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = ResendLogo().Render(ctx, templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</div></div></div></section><!-- Bottom Zero-Telemetry Privacy Bar (matching bottom banner in screenshot) --><div class=\"mt-auto bg-[#0d1017] border-t border-gray-800 py-3 px-6 text-xs text-gray-400\"><div class=\"max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left\"><p>apipulse.dev uses zero tracking cookies and operates local-first. API keys never leave your machine.  <a href=\"#privacy\" class=\"underline text-gray-300 hover:text-white\">Learn more.</a></p><button class=\"bg-[#007d9c] hover:bg-[#006f8a] text-white font-semibold px-4 py-1.5 rounded text-xs transition-colors\">Okay</button></div></div></body></html>")
+		templ_7745c5c3_Var2 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
+			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
+			if !templ_7745c5c3_IsBuffer {
+				defer func() {
+					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
+					if templ_7745c5c3_Err == nil {
+						templ_7745c5c3_Err = templ_7745c5c3_BufErr
+					}
+				}()
+			}
+			ctx = templ.InitializeContext(ctx)
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!-- Hero Section (Flush-left alignment directly under APIPulse logo) --> <section class=\"bg-go-blue text-white pt-12 pb-20 overflow-hidden\"><div class=\"w-full px-6 sm:px-10\"><div class=\"max-w-3xl flex flex-col gap-6\"><h1 class=\"text-4xl sm:text-5xl lg:text-[3.25rem] font-bold tracking-tight leading-[1.15]\">Monitor API balances and decode gateway errors from one terminal</h1><!-- Checklist --><div class=\"flex flex-col gap-2.5 text-base text-white/95 font-normal pt-1\"><div class=\"flex items-center gap-3\"><span class=\"text-cyan-200 font-bold text-lg leading-none\" aria-hidden=\"true\">✓</span> <span>Live prepaid balance checks across 7 payment, SMS, and email APIs</span></div><div class=\"flex items-center gap-3\"><span class=\"text-cyan-200 font-bold text-lg leading-none\" aria-hidden=\"true\">✓</span> <span>Plain-English offline fixes for M-Pesa, SMS, AI, and email errors</span></div><div class=\"flex items-center gap-3\"><span class=\"text-cyan-200 font-bold text-lg leading-none\" aria-hidden=\"true\">✓</span> <span>Automated desktop, Discord, and Slack low-balance alerts</span></div><div class=\"flex items-center gap-3\"><span class=\"text-cyan-200 font-bold text-lg leading-none\" aria-hidden=\"true\">✓</span> <span>Local-first and private — API keys never leave your machine</span></div></div><!-- CTA Buttons --><div class=\"flex flex-wrap items-center gap-4 pt-4\"><a href=\"#get-started\" class=\"btn-yellow font-bold text-base px-8 py-3.5 rounded-sm shadow-sm transition-colors text-center min-w-[170px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2\">Get Started</a> <a href=\"/docs/user-manual\" class=\"border border-white/80 hover:bg-white/10 font-medium text-base px-8 py-3.5 rounded-sm transition-colors text-center text-white min-w-[170px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#29b6f6] focus-visible:outline-offset-2\">Read Docs</a></div><!-- Footnotes --><div class=\"flex flex-col gap-1.5 text-xs text-white/80 pt-2\"><p>Install in one terminal command on <a href=\"#get-started\" class=\"underline hover:text-white font-medium\">Linux</a>, <a href=\"#get-started\" class=\"underline hover:text-white font-medium\">macOS</a>, and <a href=\"#get-started\" class=\"underline hover:text-white font-medium\">Windows (WSL / Git Bash)</a> — no sudo or repository cloning required.</p><p class=\"text-white/70 max-w-xl leading-relaxed\">By default, apipulse queries official provider endpoints directly in memory with zero third-party telemetry. <a href=\"/learn#privacy\" class=\"underline hover:text-white\">Learn more.</a></p></div></div></div></section><!-- Supported Platforms Section (Separated into Live Info & Offline Error Explainer) --> <section id=\"platforms\" class=\"bg-go-dark text-white py-16\"><div class=\"w-[92%] mx-auto\"><!-- Section Header --><div class=\"text-center mb-12\"><h2 class=\"text-3xl sm:text-4xl font-bold tracking-tight text-white mb-3\">Supported platforms</h2><p class=\"text-sm sm:text-base text-gray-400\">Platforms APIPulse provides live account insights and offline error explanations on. <a href=\"/docs/user-manual#providers\" class=\"link-light-blue hover:underline font-medium ml-1\">View supported variables</a></p></div><!-- Group 1: Live Info Cards --><div><div class=\"flex flex-wrap items-baseline justify-between gap-2 mb-5\"><h3 class=\"text-lg font-semibold text-white\">Live Balance &amp; Health Info</h3><p class=\"text-xs sm:text-sm text-gray-400\">Live prepaid balances (7 platforms) and credential or gateway health checks (3 platforms) via <code class=\"font-mono text-gray-200\">apipulse check</code></p></div><div class=\"grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4\"><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = AfricasTalkingLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<span class=\"text-[11px] font-medium text-gray-500\">Live Balance</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = PaystackLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<span class=\"text-[11px] font-medium text-gray-500\">Live Balance</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = TwilioLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<span class=\"text-[11px] font-medium text-gray-500\">Live Balance</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = FlutterwaveLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<span class=\"text-[11px] font-medium text-gray-500\">Live Balance</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = MobileSasaLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<span class=\"text-[11px] font-medium text-gray-500\">Live Balance</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = TermiiLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<span class=\"text-[11px] font-medium text-gray-500\">Live Balance</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = BrevoLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<span class=\"text-[11px] font-medium text-gray-500\">Live Balance</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = MPesaLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<span class=\"text-[11px] font-medium text-gray-500\">Health Check</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = WasilianaLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<span class=\"text-[11px] font-medium text-gray-500\">Health Check</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = OpenAILogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<span class=\"text-[11px] font-medium text-gray-500\">Health Check</span></div></div></div><!-- Group 2: Offline Error Explainer Cards (Same Section, Clearly Separated) --><div class=\"mt-12 pt-10 border-t border-gray-800\"><div class=\"flex flex-wrap items-baseline justify-between gap-2 mb-5\"><h3 class=\"text-lg font-semibold text-white\">Offline Error Explainer</h3><p class=\"text-xs sm:text-sm text-gray-400\">Instant plain-English causes and fixes for cryptic provider error codes via <code class=\"font-mono text-gray-200\">apipulse explain</code>. <a href=\"/docs/user-manual#errors\" class=\"link-light-blue hover:underline font-medium ml-1\">View error catalog</a></p></div><div class=\"grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4\"><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = MPesaLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<span class=\"text-[11px] font-medium text-gray-500\">STK Push codes</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = AfricasTalkingLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<span class=\"text-[11px] font-medium text-gray-500\">SMS &amp; DND errors</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = WasilianaLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<span class=\"text-[11px] font-medium text-gray-500\">Wallet &amp; Sender ID</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = PaystackLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<span class=\"text-[11px] font-medium text-gray-500\">Transfers &amp; cards</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = TwilioLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<span class=\"text-[11px] font-medium text-gray-500\">E.164 &amp; trial limits</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = OpenAILogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<span class=\"text-[11px] font-medium text-gray-500\">Quota &amp; rate limits</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = GeminiLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<span class=\"text-[11px] font-medium text-gray-500\">Rate limit errors</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = ResendLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<span class=\"text-[11px] font-medium text-gray-500\">Sandbox domain</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = GmailSMTPLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<span class=\"text-[11px] font-medium text-gray-500\">App Passwords</span></div></div></div></div></section>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = SetupSection().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			return nil
+		})
+		templ_7745c5c3_Err = Layout("APIPulse — Local-First API Balance Monitor & Error Explainer").Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

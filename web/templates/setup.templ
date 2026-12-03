@@ -1,0 +1,84 @@
+package templates
+
+templ CommandBlock(description string, command string) {
+	<div class="mb-7 last:mb-0">
+		<p class="text-[15px] text-[#171a21] leading-relaxed mb-3">{ description }</p>
+		<div class="cmd-box relative rounded-lg border border-gray-300 bg-white px-6 py-5 transition-colors" data-theme="light">
+			<div class="absolute top-2.5 right-3 flex items-center gap-2">
+				<button
+					type="button"
+					title="Toggle code block theme"
+					aria-label="Toggle code block theme"
+					data-action="toggle-theme"
+					class="cmd-icon p-1 text-[#171a21] hover:text-[#0f2d52] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#29b6f6] rounded"
+				>
+					<svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+						<path d="M12 2L14.8 4.8H19.2V9.2L22 12L19.2 14.8V19.2H14.8L12 22L9.2 19.2H4.8V14.8L2 12L4.8 9.2V4.8H9.2L12 2ZM12 6V18C15.31 18 18 15.31 18 12C18 8.69 15.31 6 12 6Z"></path>
+					</svg>
+				</button>
+				<button
+					type="button"
+					title="Copy command"
+					aria-label="Copy command"
+					data-action="copy-cmd"
+					data-cmd={ command }
+					class="cmd-icon p-1 text-[#171a21] hover:text-[#0f2d52] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#29b6f6] rounded"
+				>
+					<svg class="w-4 h-4 copy-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+						<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+					</svg>
+					<svg class="w-4 h-4 check-svg hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<polyline points="20 6 9 17 4 12"></polyline>
+					</svg>
+				</button>
+			</div>
+			<pre class="overflow-x-auto pr-16 font-mono text-[14px] leading-relaxed"><span class="select-none text-gray-400 mr-2.5">$</span><code class="cmd-code text-[#0f2d52]">{ command }</code></pre>
+		</div>
+	</div>
+}
+
+templ SetupSection() {
+	<section id="get-started" class="bg-[#f3f4f6] text-[#171a21] py-16 border-t border-gray-200">
+		<div class="max-w-5xl mx-auto px-6">
+			<h2 class="text-2xl sm:text-[1.75rem] font-bold tracking-tight text-[#171a21] mb-6">
+				Setup and installation
+			</h2>
+
+			@CommandBlock(
+				"Install the APIPulse binary directly into ~/.local/bin (no sudo, no git clone required):",
+				"curl -fsSL https://raw.githubusercontent.com/ClayMichael2004/c1Ay/main/install.sh | bash",
+			)
+
+			@CommandBlock(
+				"Initialize your project by scanning your local .env file and generating .apipulse.yaml:",
+				"apipulse init",
+			)
+
+			@CommandBlock(
+				"Check live balances and credential health across all detected providers concurrently:",
+				"apipulse check",
+			)
+
+			@CommandBlock(
+				"Run a strict pre-flight gate in CI/CD pipelines (exits with status 1 if any balance is low or invalid):",
+				"apipulse check --strict",
+			)
+
+			@CommandBlock(
+				"Save a Discord or Slack webhook globally so alerts work across all projects:",
+				"apipulse config set webhook discord \"https://discord.com/api/webhooks/ID/TOKEN\"",
+			)
+
+			@CommandBlock(
+				"Start the background watchdog to monitor balances and dispatch desktop and webhook alerts:",
+				"apipulse watch --interval 15m",
+			)
+
+			@CommandBlock(
+				"Translate cryptic provider error codes into plain-English fixes offline:",
+				"apipulse explain \"ResultCode: 1037\"",
+			)
+		</div>
+	</section>
+}
