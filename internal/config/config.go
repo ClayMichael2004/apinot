@@ -1,9 +1,12 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/joho/godotenv"
@@ -12,21 +15,29 @@ import (
 
 // ProviderConfig defines user configuration and thresholds for a provider.
 type ProviderConfig struct {
-	Enabled       bool              `yaml:"enabled"`
-	Environment   string            `yaml:"environment,omitempty"`
-	MinBalanceKES float64           `yaml:"min_balance_kes,omitempty"`
-	MinBalanceUSD float64           `yaml:"min_balance_usd,omitempty"`
-	MinUnits      int               `yaml:"min_units,omitempty"`
-	MinCredits    int               `yaml:"min_credits,omitempty"`
-	CustomKeys    map[string]string `yaml:"keys,omitempty"`
+	Enabled           bool              `yaml:"enabled"`
+	Environment       string            `yaml:"environment,omitempty"`
+	MinBalanceKES     float64           `yaml:"min_balance_kes,omitempty"`
+	MinBalanceUSD     float64           `yaml:"min_balance_usd,omitempty"`
+	MinUnits          int               `yaml:"min_units,omitempty"`
+	MinCredits        int               `yaml:"min_credits,omitempty"`
+	APIKeyEnv         string            `yaml:"api_key_env,omitempty"`
+	UsernameEnv       string            `yaml:"username_env,omitempty"`
+	TokenEnv          string            `yaml:"token_env,omitempty"`
+	SecretKeyEnv      string            `yaml:"secret_key_env,omitempty"`
+	AccountSIDEnv     string            `yaml:"account_sid_env,omitempty"`
+	AuthTokenEnv      string            `yaml:"auth_token_env,omitempty"`
+	ConsumerKeyEnv    string            `yaml:"consumer_key_env,omitempty"`
+	ConsumerSecretEnv string            `yaml:"consumer_secret_env,omitempty"`
+	CustomKeys        map[string]string `yaml:"keys,omitempty"`
 }
 
 // WebhookConfig defines webhook URL and triggers.
 type WebhookConfig struct {
-	URL        string            `yaml:"url,omitempty"`  // Single webhook support
+	URL        string            `yaml:"url,omitempty"`  // Legacy single webhook field
 	URLs       map[string]string `yaml:"urls,omitempty"` // Named multiple webhooks (e.g. "discord", "slack")
-	OnWarning  bool              `yaml:"on_warning,omitempty"`
-	OnCritical bool              `yaml:"on_critical,omitempty"`
+	OnWarning  *bool             `yaml:"on_warning,omitempty"`
+	OnCritical *bool             `yaml:"on_critical,omitempty"`
 }
 
 // AlertConfig defines alerting settings.
@@ -62,6 +73,9 @@ func NewSecretResolver(dir string) *SecretResolver {
 
 // Get resolves a key by checking host env first, then loaded .env map.
 func (r *SecretResolver) Get(key string) string {
+	if strings.TrimSpace(key) == "" {
+		return ""
+	}
 	if val := os.Getenv(key); strings.TrimSpace(val) != "" {
 		return strings.TrimSpace(val)
 	}
@@ -78,12 +92,44 @@ func (r *SecretResolver) ResolveFirst(aliases ...string) (string, string) {
 	return "", ""
 }
 
-// LoadConfig loads an optional .apipulse.yaml config file, or creates defaults.
+// ResolveWithOverride checks an explicit env variable override first before falling back to aliases.
+func (r *SecretResolver) ResolveWithOverride(overrideEnv string, aliases ...string) (string, string) {
+	if clean := strings.TrimSpace(overrideEnv); clean != "" {
+		if val := r.Get(clean); val != "" {
+			return val, clean
+		}
+	}
+	return r.ResolveFirst(aliases...)
+}
+
+// LoadConfig merges built-in defaults -> global thresholds -> local .apipulse.yaml overrides.
 func LoadConfig(dir string) (*Config, error) {
+	merged := DefaultConfig()
+
+	// Layer 2: Global user thresholds (~/.config/apipulse/config.yaml)
+	if globalCfg, err := LoadGlobalConfig(); err == nil && globalCfg != nil {
+		for id, gp := range globalCfg.Providers {
+			base := merged.Providers[id]
+			if gp.MinBalanceKES > 0 {
+				base.MinBalanceKES = gp.MinBalanceKES
+			}
+			if gp.MinBalanceUSD > 0 {
+				base.MinBalanceUSD = gp.MinBalanceUSD
+			}
+			if gp.MinUnits > 0 {
+				base.MinUnits = gp.MinUnits
+			}
+			if gp.MinCredits > 0 {
+				base.MinCredits = gp.MinCredits
+			}
+			merged.Providers[id] = base
+		}
+	}
+
+	// Layer 3: Local project .apipulse.yaml
 	configPath := filepath.Join(dir, ".apipulse.yaml")
 	if _, err := os.Stat(configPath); os.IsNotExist(err) {
-		// Return standard defaults if file does not exist
-		return DefaultConfig(), nil
+		return merged, nil
 	}
 
 	data, err := os.ReadFile(configPath)
@@ -91,12 +137,71 @@ func LoadConfig(dir string) (*Config, error) {
 		return nil, fmt.Errorf("failed to read %s: %w", configPath, err)
 	}
 
-	var cfg Config
-	if err := yaml.Unmarshal(data, &cfg); err != nil {
+	var localCfg Config
+	if err := yaml.Unmarshal(data, &localCfg); err != nil {
 		return nil, fmt.Errorf("failed to parse %s: %w", configPath, err)
 	}
 
-	return &cfg, nil
+	if localCfg.Version > 0 {
+		merged.Version = localCfg.Version
+	}
+
+	for id, lp := range localCfg.Providers {
+		base, exists := merged.Providers[id]
+		if !exists {
+			base = ProviderConfig{}
+		}
+		base.Enabled = lp.Enabled
+		if lp.Environment != "" {
+			base.Environment = lp.Environment
+		}
+		if lp.MinBalanceKES > 0 {
+			base.MinBalanceKES = lp.MinBalanceKES
+		}
+		if lp.MinBalanceUSD > 0 {
+			base.MinBalanceUSD = lp.MinBalanceUSD
+		}
+		if lp.MinUnits > 0 {
+			base.MinUnits = lp.MinUnits
+		}
+		if lp.MinCredits > 0 {
+			base.MinCredits = lp.MinCredits
+		}
+		if lp.APIKeyEnv != "" {
+			base.APIKeyEnv = lp.APIKeyEnv
+		}
+		if lp.UsernameEnv != "" {
+			base.UsernameEnv = lp.UsernameEnv
+		}
+		if lp.TokenEnv != "" {
+			base.TokenEnv = lp.TokenEnv
+		}
+		if lp.SecretKeyEnv != "" {
+			base.SecretKeyEnv = lp.SecretKeyEnv
+		}
+		if lp.AccountSIDEnv != "" {
+			base.AccountSIDEnv = lp.AccountSIDEnv
+		}
+		if lp.AuthTokenEnv != "" {
+			base.AuthTokenEnv = lp.AuthTokenEnv
+		}
+		if lp.ConsumerKeyEnv != "" {
+			base.ConsumerKeyEnv = lp.ConsumerKeyEnv
+		}
+		if lp.ConsumerSecretEnv != "" {
+			base.ConsumerSecretEnv = lp.ConsumerSecretEnv
+		}
+		if len(lp.CustomKeys) > 0 {
+			base.CustomKeys = lp.CustomKeys
+		}
+		merged.Providers[id] = base
+	}
+
+	if localCfg.Alerts.Webhook.URL != "" || len(localCfg.Alerts.Webhook.URLs) > 0 || localCfg.Alerts.Webhook.OnWarning != nil || localCfg.Alerts.Webhook.OnCritical != nil {
+		merged.Alerts = localCfg.Alerts
+	}
+
+	return merged, nil
 }
 
 // DefaultConfig returns reasonable defaults when no .apipulse.yaml is present.
@@ -118,7 +223,7 @@ func DefaultConfig() *Config {
 	}
 }
 
-// GetGlobalConfigPath returns the path to ~/.config/apipulse/config.yaml
+// GetGlobalConfigPath returns the path to ~/.config/apipulse/config.yaml.
 func GetGlobalConfigPath() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -154,31 +259,58 @@ type ResolvedWebhook struct {
 	Source string `json:"source"`
 }
 
-// SaveGlobalWebhook writes a webhook URL to ~/.config/apipulse/config.yaml.
-// If name is empty, it defaults to "default".
+// ValidateWebhookURL ensures a webhook URL uses HTTP/HTTPS and has a non-empty host.
+func ValidateWebhookURL(raw string) error {
+	clean := strings.TrimSpace(raw)
+	if clean == "" {
+		return fmt.Errorf("webhook URL cannot be empty")
+	}
+	u, err := url.ParseRequestURI(clean)
+	if err != nil {
+		return fmt.Errorf("invalid webhook URL: %w", err)
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return fmt.Errorf("webhook URL must use http or https scheme (got %q)", u.Scheme)
+	}
+	if u.Host == "" {
+		return fmt.Errorf("webhook URL must contain a valid host")
+	}
+	return nil
+}
+
+// SaveGlobalWebhook writes a webhook URL to ~/.config/apipulse/config.yaml with 0600 permissions.
 func SaveGlobalWebhook(name, webhookURL string) error {
+	if err := ValidateWebhookURL(webhookURL); err != nil {
+		return err
+	}
+
 	path := GetGlobalConfigPath()
 	if path == "" {
 		return fmt.Errorf("unable to determine user home directory")
 	}
 
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0755); err != nil {
+	if err := os.MkdirAll(dir, 0700); err != nil {
 		return fmt.Errorf("failed to create config directory %s: %w", dir, err)
 	}
 
 	cfg, _ := LoadGlobalConfig()
 	if cfg == nil {
-		cfg = DefaultConfig()
+		cfg = &Config{
+			Version:   1,
+			Providers: make(map[string]ProviderConfig),
+		}
+	}
+	if cfg.Providers == nil {
+		cfg.Providers = make(map[string]ProviderConfig)
 	}
 
 	cleanURL := strings.TrimSpace(webhookURL)
 	cleanName := strings.ToLower(strings.TrimSpace(name))
 	if cleanName == "" {
-		// Infer name if possible
-		if strings.Contains(cleanURL, "discord.com") {
+		if strings.Contains(strings.ToLower(cleanURL), "discord.com") {
 			cleanName = "discord"
-		} else if strings.Contains(cleanURL, "slack.com") {
+		} else if strings.Contains(strings.ToLower(cleanURL), "slack.com") {
 			cleanName = "slack"
 		} else {
 			cleanName = "default"
@@ -188,10 +320,26 @@ func SaveGlobalWebhook(name, webhookURL string) error {
 	if cfg.Alerts.Webhook.URLs == nil {
 		cfg.Alerts.Webhook.URLs = make(map[string]string)
 	}
+
+	// Migrate any legacy single URL before clearing it so named deletions never resurrect old URLs.
+	if legacy := strings.TrimSpace(cfg.Alerts.Webhook.URL); legacy != "" {
+		alreadyPresent := false
+		for _, existing := range cfg.Alerts.Webhook.URLs {
+			if strings.TrimSpace(existing) == legacy {
+				alreadyPresent = true
+				break
+			}
+		}
+		if !alreadyPresent {
+			cfg.Alerts.Webhook.URLs["default"] = legacy
+		}
+		cfg.Alerts.Webhook.URL = ""
+	}
+
 	cfg.Alerts.Webhook.URLs[cleanName] = cleanURL
-	cfg.Alerts.Webhook.URL = cleanURL // Keep legacy field populated
-	cfg.Alerts.Webhook.OnWarning = true
-	cfg.Alerts.Webhook.OnCritical = true
+	boolTrue := true
+	cfg.Alerts.Webhook.OnWarning = &boolTrue
+	cfg.Alerts.Webhook.OnCritical = &boolTrue
 
 	data, err := yaml.Marshal(cfg)
 	if err != nil {
@@ -200,7 +348,7 @@ func SaveGlobalWebhook(name, webhookURL string) error {
 
 	header := "# APIPulse Global Configuration\n# Saved automatically by APIPulse\n\n"
 	full := append([]byte(header), data...)
-	return os.WriteFile(path, full, 0644)
+	return os.WriteFile(path, full, 0600)
 }
 
 // DeleteGlobalWebhook removes a specific named webhook from global config.
@@ -217,16 +365,18 @@ func DeleteGlobalWebhook(name string) (bool, error) {
 
 	cleanName := strings.ToLower(strings.TrimSpace(name))
 	deleted := false
+	var deletedURL string
 
 	if cfg.Alerts.Webhook.URLs != nil {
-		if _, exists := cfg.Alerts.Webhook.URLs[cleanName]; exists {
+		if existing, exists := cfg.Alerts.Webhook.URLs[cleanName]; exists {
+			deletedURL = strings.TrimSpace(existing)
 			delete(cfg.Alerts.Webhook.URLs, cleanName)
 			deleted = true
 		}
 	}
 
-	if cleanName == "default" || cfg.Alerts.Webhook.URL != "" {
-		if cleanName == "default" || (len(cfg.Alerts.Webhook.URLs) == 0) {
+	if legacy := strings.TrimSpace(cfg.Alerts.Webhook.URL); legacy != "" {
+		if cleanName == "default" || (deletedURL != "" && legacy == deletedURL) || len(cfg.Alerts.Webhook.URLs) == 0 {
 			cfg.Alerts.Webhook.URL = ""
 			deleted = true
 		}
@@ -243,7 +393,7 @@ func DeleteGlobalWebhook(name string) (bool, error) {
 
 	header := "# APIPulse Global Configuration\n# Saved automatically by APIPulse\n\n"
 	full := append([]byte(header), data...)
-	return true, os.WriteFile(path, full, 0644)
+	return true, os.WriteFile(path, full, 0600)
 }
 
 // ClearGlobalWebhooks removes all configured webhooks.
@@ -268,7 +418,7 @@ func ClearGlobalWebhooks() error {
 
 	header := "# APIPulse Global Configuration\n# Saved automatically by APIPulse\n\n"
 	full := append([]byte(header), data...)
-	return os.WriteFile(path, full, 0644)
+	return os.WriteFile(path, full, 0600)
 }
 
 // ResolveWebhooks returns all active webhooks across CLI flags, local env, and global config.
@@ -276,8 +426,8 @@ func ResolveWebhooks(flagVal string, localCfg *Config, resolver *SecretResolver)
 	seenURLs := make(map[string]bool)
 	var result []ResolvedWebhook
 
-	add := func(name, url, source string) {
-		clean := strings.TrimSpace(url)
+	add := func(name, urlStr, source string) {
+		clean := strings.TrimSpace(urlStr)
 		if clean == "" || seenURLs[clean] {
 			return
 		}
@@ -295,8 +445,10 @@ func ResolveWebhooks(flagVal string, localCfg *Config, resolver *SecretResolver)
 	}
 
 	// 2. Local .env
-	if envVal := resolver.Get("APIPULSE_WEBHOOK_URL"); envVal != "" {
-		add("env", envVal, ".env (APIPULSE_WEBHOOK_URL)")
+	if resolver != nil {
+		if envVal := resolver.Get("APIPULSE_WEBHOOK_URL"); envVal != "" {
+			add("env", envVal, ".env (APIPULSE_WEBHOOK_URL)")
+		}
 	}
 
 	// 3. Local .apipulse.yaml
@@ -322,6 +474,301 @@ func ResolveWebhooks(flagVal string, localCfg *Config, resolver *SecretResolver)
 	return result
 }
 
+// BalanceProviderOrder lists balance-capable providers in display order.
+var BalanceProviderOrder = []string{
+	"africas_talking",
+	"mobilesasa",
+	"paystack",
+	"flutterwave",
+	"termii",
+	"twilio",
+	"brevo",
+}
+
+// NormalizeProviderID maps common provider aliases to canonical provider IDs.
+func NormalizeProviderID(raw string) string {
+	clean := strings.ToLower(strings.TrimSpace(raw))
+	clean = strings.ReplaceAll(clean, "-", "_")
+	switch clean {
+	case "at", "africastalking", "africas_talking", "africa_talking", "africas":
+		return "africas_talking"
+	case "mbs", "mobilesasa", "mobile_sasa":
+		return "mobilesasa"
+	case "flw", "flutterwave":
+		return "flutterwave"
+	case "paystack":
+		return "paystack"
+	case "termii":
+		return "termii"
+	case "twilio":
+		return "twilio"
+	case "brevo", "sendinblue", "sib":
+		return "brevo"
+	case "daraja", "mpesa", "m_pesa":
+		return "daraja"
+	case "wasiliana":
+		return "wasiliana"
+	case "openai":
+		return "openai"
+	default:
+		return clean
+	}
+}
+
+// ApplyThreshold validates and sets a custom threshold for a provider on cfg.
+func ApplyThreshold(cfg *Config, providerName string, value float64, currency string) (string, error) {
+	if cfg == nil {
+		return "", fmt.Errorf("config cannot be nil")
+	}
+	if value <= 0 {
+		return "", fmt.Errorf("threshold value must be greater than 0 (got %.2f)", value)
+	}
+
+	id := NormalizeProviderID(providerName)
+	curr := strings.ToUpper(strings.TrimSpace(currency))
+
+	if cfg.Providers == nil {
+		cfg.Providers = make(map[string]ProviderConfig)
+	}
+	pCfg, exists := cfg.Providers[id]
+	if !exists {
+		pCfg = ProviderConfig{Enabled: true}
+	}
+
+	switch id {
+	case "africas_talking", "paystack", "flutterwave", "termii":
+		if curr == "USD" {
+			pCfg.MinBalanceUSD = value
+		} else {
+			pCfg.MinBalanceKES = value
+		}
+	case "twilio":
+		pCfg.MinBalanceUSD = value
+	case "mobilesasa":
+		pCfg.MinUnits = int(value)
+		if pCfg.MinUnits <= 0 {
+			return "", fmt.Errorf("mobilesasa unit threshold must be at least 1")
+		}
+	case "brevo":
+		pCfg.MinCredits = int(value)
+		if pCfg.MinCredits <= 0 {
+			return "", fmt.Errorf("brevo credit threshold must be at least 1")
+		}
+	case "daraja", "wasiliana", "openai":
+		return "", fmt.Errorf("provider %q is a health probe and does not have a balance threshold", id)
+	default:
+		return "", fmt.Errorf("unknown provider %q (supported balance providers: africas_talking, mobilesasa, paystack, flutterwave, termii, twilio, brevo)", providerName)
+	}
+
+	cfg.Providers[id] = pCfg
+	return id, nil
+}
+
+// ParseThresholdArg parses a CLI threshold override like "at=2000", "twilio=10", or "at:usd=15".
+func ParseThresholdArg(cfg *Config, spec string) (string, error) {
+	parts := strings.SplitN(spec, "=", 2)
+	if len(parts) != 2 {
+		return "", fmt.Errorf("invalid threshold %q (expected format: <provider>=<value>, e.g. at=2000)", spec)
+	}
+
+	provPart := strings.TrimSpace(parts[0])
+	valPart := strings.TrimSpace(parts[1])
+
+	currency := ""
+	if sub := strings.SplitN(provPart, ":", 2); len(sub) == 2 {
+		provPart = strings.TrimSpace(sub[0])
+		currency = strings.TrimSpace(sub[1])
+	}
+
+	val, err := strconv.ParseFloat(valPart, 64)
+	if err != nil {
+		return "", fmt.Errorf("invalid numeric threshold %q: %w", valPart, err)
+	}
+
+	return ApplyThreshold(cfg, provPart, val, currency)
+}
+
+// SaveGlobalThreshold persists a custom provider threshold to ~/.config/apipulse/config.yaml.
+func SaveGlobalThreshold(providerName string, value float64, currency string) (string, error) {
+	path := GetGlobalConfigPath()
+	if path == "" {
+		return "", fmt.Errorf("unable to determine user home directory")
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return "", fmt.Errorf("failed to create config directory: %w", err)
+	}
+
+	cfg, _ := LoadGlobalConfig()
+	if cfg == nil {
+		cfg = &Config{Version: 1, Providers: make(map[string]ProviderConfig)}
+	}
+
+	id, err := ApplyThreshold(cfg, providerName, value, currency)
+	if err != nil {
+		return "", err
+	}
+
+	data, err := yaml.Marshal(cfg)
+	if err != nil {
+		return "", fmt.Errorf("failed to encode config: %w", err)
+	}
+	header := "# APIPulse Global Configuration\n# Saved automatically by APIPulse\n\n"
+	return id, os.WriteFile(path, append([]byte(header), data...), 0600)
+}
+
+// DeleteGlobalThreshold removes a custom provider threshold so it falls back to the built-in default.
+func DeleteGlobalThreshold(providerName string) (string, bool, error) {
+	path := GetGlobalConfigPath()
+	if path == "" {
+		return "", false, fmt.Errorf("unable to determine user home directory")
+	}
+
+	cfg, err := LoadGlobalConfig()
+	if err != nil || cfg == nil || cfg.Providers == nil {
+		return NormalizeProviderID(providerName), false, err
+	}
+
+	id := NormalizeProviderID(providerName)
+	pCfg, exists := cfg.Providers[id]
+	if !exists || (pCfg.MinBalanceKES == 0 && pCfg.MinBalanceUSD == 0 && pCfg.MinUnits == 0 && pCfg.MinCredits == 0) {
+		return id, false, nil
+	}
+
+	pCfg.MinBalanceKES = 0
+	pCfg.MinBalanceUSD = 0
+	pCfg.MinUnits = 0
+	pCfg.MinCredits = 0
+	if !pCfg.Enabled && pCfg.Environment == "" && pCfg.APIKeyEnv == "" && pCfg.TokenEnv == "" && pCfg.SecretKeyEnv == "" {
+		delete(cfg.Providers, id)
+	} else {
+		cfg.Providers[id] = pCfg
+	}
+
+	data, err := yaml.Marshal(cfg)
+	if err != nil {
+		return id, false, err
+	}
+	header := "# APIPulse Global Configuration\n# Saved automatically by APIPulse\n\n"
+	return id, true, os.WriteFile(path, append([]byte(header), data...), 0600)
+}
+
+// SaveLocalThreshold writes a custom provider threshold into <dir>/.apipulse.yaml.
+func SaveLocalThreshold(dir, providerName string, value float64, currency string) (string, error) {
+	configPath := filepath.Join(dir, ".apipulse.yaml")
+	var cfg *Config
+	if data, err := os.ReadFile(configPath); err == nil {
+		var parsed Config
+		if err := yaml.Unmarshal(data, &parsed); err != nil {
+			return "", fmt.Errorf("failed to parse %s: %w", configPath, err)
+		}
+		cfg = &parsed
+	} else if os.IsNotExist(err) {
+		cfg = DefaultConfig()
+	} else {
+		return "", err
+	}
+
+	id, err := ApplyThreshold(cfg, providerName, value, currency)
+	if err != nil {
+		return "", err
+	}
+
+	data, err := yaml.Marshal(cfg)
+	if err != nil {
+		return "", fmt.Errorf("failed to encode config: %w", err)
+	}
+	header := "# APIPulse Configuration File\n\n"
+	return id, os.WriteFile(configPath, append([]byte(header), data...), 0644)
+}
+
+// DeleteLocalThreshold resets a provider's threshold in <dir>/.apipulse.yaml back to default/global.
+func DeleteLocalThreshold(dir, providerName string) (string, bool, error) {
+	configPath := filepath.Join(dir, ".apipulse.yaml")
+	data, err := os.ReadFile(configPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return NormalizeProviderID(providerName), false, nil
+		}
+		return "", false, err
+	}
+
+	var cfg Config
+	if err := yaml.Unmarshal(data, &cfg); err != nil {
+		return "", false, err
+	}
+
+	id := NormalizeProviderID(providerName)
+	pCfg, exists := cfg.Providers[id]
+	if !exists || (pCfg.MinBalanceKES == 0 && pCfg.MinBalanceUSD == 0 && pCfg.MinUnits == 0 && pCfg.MinCredits == 0) {
+		return id, false, nil
+	}
+
+	pCfg.MinBalanceKES = 0
+	pCfg.MinBalanceUSD = 0
+	pCfg.MinUnits = 0
+	pCfg.MinCredits = 0
+	cfg.Providers[id] = pCfg
+
+	out, err := yaml.Marshal(&cfg)
+	if err != nil {
+		return id, false, err
+	}
+	header := "# APIPulse Configuration File\n\n"
+	return id, true, os.WriteFile(configPath, append([]byte(header), out...), 0644)
+}
+
+// ClearGlobalThresholds resets all custom global thresholds while keeping saved webhooks intact.
+func ClearGlobalThresholds() error {
+	path := GetGlobalConfigPath()
+	if path == "" {
+		return fmt.Errorf("unable to determine user home directory")
+	}
+	cfg, err := LoadGlobalConfig()
+	if err != nil || cfg == nil {
+		return nil
+	}
+	cfg.Providers = make(map[string]ProviderConfig)
+	data, err := yaml.Marshal(cfg)
+	if err != nil {
+		return err
+	}
+	header := "# APIPulse Global Configuration\n# Saved automatically by APIPulse\n\n"
+	return os.WriteFile(path, append([]byte(header), data...), 0600)
+}
+
+// FormatThreshold formats the effective threshold for display along with whether it is customized.
+func FormatThreshold(id string, effective ProviderConfig, globalCfg *Config) (string, bool) {
+	isCustom := false
+	if globalCfg != nil {
+		if gp, ok := globalCfg.Providers[id]; ok {
+			if gp.MinBalanceKES > 0 || gp.MinBalanceUSD > 0 || gp.MinUnits > 0 || gp.MinCredits > 0 {
+				isCustom = true
+			}
+		}
+	}
+
+	switch id {
+	case "africas_talking", "paystack", "flutterwave":
+		if effective.MinBalanceUSD > 0 {
+			return fmt.Sprintf("KES %.2f / USD %.2f", effective.MinBalanceKES, effective.MinBalanceUSD), isCustom
+		}
+		return fmt.Sprintf("KES %.2f", effective.MinBalanceKES), isCustom
+	case "termii":
+		if effective.MinBalanceUSD > 0 {
+			return fmt.Sprintf("%.2f (NGN/KES) / USD %.2f", effective.MinBalanceKES, effective.MinBalanceUSD), isCustom
+		}
+		return fmt.Sprintf("%.2f (NGN/KES)", effective.MinBalanceKES), isCustom
+	case "twilio":
+		return fmt.Sprintf("USD %.2f", effective.MinBalanceUSD), isCustom
+	case "mobilesasa":
+		return fmt.Sprintf("%d SMS units", effective.MinUnits), isCustom
+	case "brevo":
+		return fmt.Sprintf("%d email credits", effective.MinCredits), isCustom
+	default:
+		return "N/A", false
+	}
+}
+
 // Redact safely masks a secret string so it can be logged without risk of leakage.
 func Redact(secret string) string {
 	clean := strings.TrimSpace(secret)
@@ -334,4 +781,58 @@ func Redact(secret string) string {
 	prefix := clean[:3]
 	suffix := clean[len(clean)-3:]
 	return fmt.Sprintf("%s...%s", prefix, suffix)
+}
+
+// SanitizeError removes sensitive URL query parameters, userinfo, and webhook tokens from errors.
+func SanitizeError(err error) string {
+	if err == nil {
+		return ""
+	}
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		safeURL := sanitizeURLString(urlErr.URL, false)
+		return fmt.Sprintf("%s %q: %v", urlErr.Op, safeURL, urlErr.Err)
+	}
+	return err.Error()
+}
+
+// SanitizeWebhookError removes the entire URL path and query string from webhook errors,
+// because webhook providers embed secret tokens directly in URL paths.
+func SanitizeWebhookError(err error) string {
+	if err == nil {
+		return ""
+	}
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		safeURL := sanitizeURLString(urlErr.URL, true)
+		return fmt.Sprintf("%s %q: %v", urlErr.Op, safeURL, urlErr.Err)
+	}
+	return err.Error()
+}
+
+func sanitizeURLString(raw string, redactPath bool) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return Redact(raw)
+	}
+	u.User = nil
+	if u.RawQuery != "" {
+		q := u.Query()
+		for k := range q {
+			q.Set(k, "***")
+		}
+		u.RawQuery = q.Encode()
+	}
+	if redactPath && u.Path != "" && u.Path != "/" {
+		u.Path = "/***"
+		u.RawPath = ""
+		return u.String()
+	}
+	lowerHost := strings.ToLower(u.Host)
+	if strings.Contains(lowerHost, "discord.com") && strings.Contains(u.Path, "/api/webhooks/") {
+		u.Path = "/api/webhooks/***"
+	} else if strings.Contains(lowerHost, "hooks.slack.com") && strings.Contains(u.Path, "/services/") {
+		u.Path = "/services/***"
+	}
+	return u.String()
 }

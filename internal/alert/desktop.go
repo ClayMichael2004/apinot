@@ -2,6 +2,7 @@ package alert
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
 	"runtime"
 )
@@ -11,19 +12,36 @@ func SendDesktopNotification(title, message string) error {
 	switch runtime.GOOS {
 	case "linux":
 		if path, err := exec.LookPath("notify-send"); err == nil {
-			cmd := exec.Command(path, "-u", "critical", "-a", "APIPulse", title, message)
+			cmd := exec.Command(path, "-u", "critical", "-a", "APIPulse", "--", title, message)
 			return cmd.Run()
 		}
 		return fmt.Errorf("notify-send not found on Linux")
 
 	case "darwin":
-		script := fmt.Sprintf(`display notification %q with title %q`, message, title)
-		cmd := exec.Command("osascript", "-e", script)
+		cmd := exec.Command(
+			"osascript",
+			"-e", "on run argv",
+			"-e", "display notification (item 2 of argv) with title (item 1 of argv)",
+			"-e", "end run",
+			"--", title, message,
+		)
 		return cmd.Run()
 
 	case "windows":
-		psScript := fmt.Sprintf(`[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null; $template = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02); $text = $template.GetElementsByTagName('text'); $text[0].AppendChild($template.CreateTextNode('%s')) > $null; $text[1].AppendChild($template.CreateTextNode('%s')) > $null; $toast = [Windows.UI.Notifications.ToastNotification]::new($template); [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('APIPulse').Show($toast);`, title, message)
+		// Pass text via environment variables so apostrophes (e.g. "Africa's Talking") and quotes never break or inject PowerShell.
+		psScript := `$ErrorActionPreference = 'Stop'
+[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null
+$template = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)
+$text = $template.GetElementsByTagName('text')
+$text[0].AppendChild($template.CreateTextNode($env:APIPULSE_NOTIFY_TITLE)) > $null
+$text[1].AppendChild($template.CreateTextNode($env:APIPULSE_NOTIFY_MSG)) > $null
+$toast = [Windows.UI.Notifications.ToastNotification]::new($template)
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('APIPulse').Show($toast)`
 		cmd := exec.Command("powershell", "-NoProfile", "-Command", psScript)
+		cmd.Env = append(os.Environ(),
+			"APIPULSE_NOTIFY_TITLE="+title,
+			"APIPULSE_NOTIFY_MSG="+message,
+		)
 		return cmd.Run()
 
 	default:

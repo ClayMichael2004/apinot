@@ -3,37 +3,54 @@ package alert
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/ClayMichael2004/apipulse/internal/config"
 	"github.com/ClayMichael2004/apipulse/internal/model"
 )
 
 // WebhookPayload represents the standard JSON payload sent to generic webhooks.
 type WebhookPayload struct {
-	Event     string            `json:"event"`
-	Timestamp string            `json:"timestamp"`
+	Event     string               `json:"event"`
+	Timestamp string               `json:"timestamp"`
 	Result    model.ProviderResult `json:"result"`
-	Action    string            `json:"action,omitempty"`
+	Action    string               `json:"action,omitempty"`
+}
+
+var defaultWebhookClient = &http.Client{
+	Timeout: 5 * time.Second,
+	Transport: &http.Transport{
+		Proxy: http.ProxyFromEnvironment,
+		TLSClientConfig: &tls.Config{
+			MinVersion: tls.VersionTLS12,
+		},
+	},
 }
 
 // SendWebhook dispatches an alert to a Slack, Discord, or generic webhook endpoint.
 func SendWebhook(ctx context.Context, client *http.Client, webhookURL string, res model.ProviderResult) error {
-	if strings.TrimSpace(webhookURL) == "" {
+	cleanURL := strings.TrimSpace(webhookURL)
+	if cleanURL == "" {
 		return nil
 	}
 
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if client == nil {
-		client = &http.Client{Timeout: 5 * time.Second}
+		client = defaultWebhookClient
 	}
 
 	var payload []byte
 	var err error
 
-	lowerURL := strings.ToLower(webhookURL)
+	lowerURL := strings.ToLower(cleanURL)
 	if strings.Contains(lowerURL, "hooks.slack.com") {
 		payload, err = formatSlackPayload(res)
 	} else if strings.Contains(lowerURL, "discord.com/api/webhooks") {
@@ -46,9 +63,9 @@ func SendWebhook(ctx context.Context, client *http.Client, webhookURL string, re
 		return fmt.Errorf("failed to encode webhook payload: %w", err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, webhookURL, bytes.NewBuffer(payload))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cleanURL, bytes.NewBuffer(payload))
 	if err != nil {
-		return fmt.Errorf("failed to create webhook request: %w", err)
+		return fmt.Errorf("failed to create webhook request: %s", config.SanitizeWebhookError(err))
 	}
 
 	req.Header.Set("Content-Type", "application/json")
@@ -56,9 +73,12 @@ func SendWebhook(ctx context.Context, client *http.Client, webhookURL string, re
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("webhook request failed: %w", err)
+		return fmt.Errorf("webhook request failed: %s", config.SanitizeWebhookError(err))
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 8*1024))
+		resp.Body.Close()
+	}()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return fmt.Errorf("webhook returned HTTP %d", resp.StatusCode)
@@ -91,11 +111,11 @@ func formatSlackPayload(res model.ProviderResult) ([]byte, error) {
 		"text": title,
 		"attachments": []map[string]interface{}{
 			{
-				"color": color,
-				"title": title,
-				"text":  text,
+				"color":  color,
+				"title":  title,
+				"text":   text,
 				"footer": "APIPulse API Watchdog",
-				"ts":    time.Now().Unix(),
+				"ts":     time.Now().Unix(),
 			},
 		},
 	}

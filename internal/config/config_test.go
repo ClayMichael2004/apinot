@@ -1,8 +1,11 @@
 package config_test
 
 import (
+	"errors"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/ClayMichael2004/apipulse/internal/config"
@@ -31,7 +34,7 @@ func TestRedact(t *testing.T) {
 func TestSecretResolver(t *testing.T) {
 	tempDir := t.TempDir()
 	envPath := filepath.Join(tempDir, ".env")
-	envContent := "AT_API_KEY=test_at_key_123\nPAYSTACK_SECRET=test_paystack_secret_456\n"
+	envContent := "AT_API_KEY=test_at_key_123\nPAYSTACK_SECRET=test_paystack_secret_456\nCUSTOM_AT_KEY=override_key_999\n"
 
 	if err := os.WriteFile(envPath, []byte(envContent), 0644); err != nil {
 		t.Fatalf("failed to write test .env: %v", err)
@@ -39,22 +42,198 @@ func TestSecretResolver(t *testing.T) {
 
 	resolver := config.NewSecretResolver(tempDir)
 
-	// Test direct match
 	if val := resolver.Get("AT_API_KEY"); val != "test_at_key_123" {
 		t.Errorf("expected 'test_at_key_123', got %q", val)
 	}
 
-	// Test alias resolution
 	val, matchedAlias := resolver.ResolveFirst("PAYSTACK_SECRET_KEY", "PAYSTACK_SECRET", "PAYSTACK_KEY")
-	if val != "test_paystack_secret_456" {
-		t.Errorf("expected 'test_paystack_secret_456', got %q", val)
-	}
-	if matchedAlias != "PAYSTACK_SECRET" {
-		t.Errorf("expected matched alias 'PAYSTACK_SECRET', got %q", matchedAlias)
+	if val != "test_paystack_secret_456" || matchedAlias != "PAYSTACK_SECRET" {
+		t.Errorf("expected ('test_paystack_secret_456', 'PAYSTACK_SECRET'), got (%q, %q)", val, matchedAlias)
 	}
 
-	// Test missing
+	overrideVal, overrideKey := resolver.ResolveWithOverride("CUSTOM_AT_KEY", "AT_API_KEY")
+	if overrideVal != "override_key_999" || overrideKey != "CUSTOM_AT_KEY" {
+		t.Errorf("expected ('override_key_999', 'CUSTOM_AT_KEY'), got (%q, %q)", overrideVal, overrideKey)
+	}
+
 	if val := resolver.Get("NON_EXISTENT_KEY"); val != "" {
 		t.Errorf("expected empty string for missing key, got %q", val)
+	}
+}
+
+func TestSanitizeError(t *testing.T) {
+	termiiErr := &url.Error{
+		Op:  "Get",
+		URL: "https://api.ng.termii.com/api/get-balance?api_key=SUPER_SECRET_TERMII_KEY",
+		Err: errors.New("dial tcp: i/o timeout"),
+	}
+	sanitized := config.SanitizeError(termiiErr)
+	if strings.Contains(sanitized, "SUPER_SECRET_TERMII_KEY") {
+		t.Fatalf("SanitizeError leaked Termii api_key: %s", sanitized)
+	}
+	if !strings.Contains(sanitized, "api.ng.termii.com") {
+		t.Fatalf("SanitizeError stripped host unexpectedly: %s", sanitized)
+	}
+
+	discordErr := &url.Error{
+		Op:  "Post",
+		URL: "https://discord.com/api/webhooks/131234567890/SECRET_DISCORD_TOKEN_XYZ",
+		Err: errors.New("connection refused"),
+	}
+	sanitizedDiscord := config.SanitizeError(discordErr)
+	if strings.Contains(sanitizedDiscord, "SECRET_DISCORD_TOKEN_XYZ") {
+		t.Fatalf("SanitizeError leaked Discord token: %s", sanitizedDiscord)
+	}
+}
+
+func TestValidateWebhookURL(t *testing.T) {
+	valid := []string{
+		"https://discord.com/api/webhooks/123/abc",
+		"https://hooks.slack.com/services/T00/B00/X00",
+		"http://localhost:8080/hook",
+	}
+	for _, u := range valid {
+		if err := config.ValidateWebhookURL(u); err != nil {
+			t.Errorf("expected valid URL %q, got error: %v", u, err)
+		}
+	}
+
+	invalid := []string{
+		"",
+		"not-a-url",
+		"file:///etc/passwd",
+		"ftp://example.com/hook",
+		"https://",
+	}
+	for _, u := range invalid {
+		if err := config.ValidateWebhookURL(u); err == nil {
+			t.Errorf("expected error for invalid URL %q, got nil", u)
+		}
+	}
+}
+
+func TestDeleteWebhookDoesNotResurrectAndPermissions(t *testing.T) {
+	fakeHome := t.TempDir()
+	t.Setenv("HOME", fakeHome)
+
+	discordURL := "https://discord.com/api/webhooks/111/secret_discord"
+	slackURL := "https://hooks.slack.com/services/T11/B11/secret_slack"
+
+	if err := config.SaveGlobalWebhook("discord", discordURL); err != nil {
+		t.Fatalf("SaveGlobalWebhook discord failed: %v", err)
+	}
+	if err := config.SaveGlobalWebhook("slack", slackURL); err != nil {
+		t.Fatalf("SaveGlobalWebhook slack failed: %v", err)
+	}
+
+	// Verify file permissions are restrictive 0600
+	info, err := os.Stat(config.GetGlobalConfigPath())
+	if err != nil {
+		t.Fatalf("stat global config failed: %v", err)
+	}
+	if perm := info.Mode().Perm(); perm != 0600 {
+		t.Fatalf("expected global config permissions 0600, got %o", perm)
+	}
+
+	deleted, err := config.DeleteGlobalWebhook("slack")
+	if err != nil || !deleted {
+		t.Fatalf("DeleteGlobalWebhook slack failed: deleted=%v err=%v", deleted, err)
+	}
+
+	resolved := config.ResolveWebhooks("", nil, nil)
+	if len(resolved) != 1 {
+		t.Fatalf("expected exactly 1 webhook after deleting slack, got %d: %+v", len(resolved), resolved)
+	}
+	if resolved[0].URL != discordURL {
+		t.Fatalf("expected remaining webhook %q, got %q", discordURL, resolved[0].URL)
+	}
+}
+
+func TestThresholdFallbackAndPrecedence(t *testing.T) {
+	fakeHome := t.TempDir()
+	t.Setenv("HOME", fakeHome)
+	projDir := t.TempDir()
+
+	// 1. No custom config -> built-in defaults
+	cfg, err := config.LoadConfig(projDir)
+	if err != nil {
+		t.Fatalf("LoadConfig failed: %v", err)
+	}
+	if cfg.Providers["africas_talking"].MinBalanceKES != 500.0 {
+		t.Fatalf("expected AT default 500.0, got %v", cfg.Providers["africas_talking"].MinBalanceKES)
+	}
+	if cfg.Providers["mobilesasa"].MinUnits != 300 {
+		t.Fatalf("expected Mobile Sasa default 300, got %v", cfg.Providers["mobilesasa"].MinUnits)
+	}
+	if cfg.Providers["twilio"].MinBalanceUSD != 5.0 {
+		t.Fatalf("expected Twilio default 5.0, got %v", cfg.Providers["twilio"].MinBalanceUSD)
+	}
+
+	// 2. Save global threshold for AT -> overrides AT while others remain at defaults
+	id, err := config.SaveGlobalThreshold("at", 2500, "")
+	if err != nil || id != "africas_talking" {
+		t.Fatalf("SaveGlobalThreshold failed: id=%q err=%v", id, err)
+	}
+	cfg, err = config.LoadConfig(projDir)
+	if err != nil {
+		t.Fatalf("LoadConfig failed: %v", err)
+	}
+	if cfg.Providers["africas_talking"].MinBalanceKES != 2500.0 {
+		t.Fatalf("expected global AT threshold 2500.0, got %v", cfg.Providers["africas_talking"].MinBalanceKES)
+	}
+	if cfg.Providers["twilio"].MinBalanceUSD != 5.0 {
+		t.Fatalf("expected Twilio to remain at default 5.0, got %v", cfg.Providers["twilio"].MinBalanceUSD)
+	}
+
+	// 3. Local .apipulse.yaml without AT threshold inherits global 2500, while Paystack override takes precedence
+	localYAML := "version: 1\nproviders:\n  africas_talking:\n    enabled: true\n  paystack:\n    enabled: true\n    min_balance_kes: 9000\n"
+	if err := os.WriteFile(filepath.Join(projDir, ".apipulse.yaml"), []byte(localYAML), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = config.LoadConfig(projDir)
+	if err != nil {
+		t.Fatalf("LoadConfig with local yaml failed: %v", err)
+	}
+	if cfg.Providers["africas_talking"].MinBalanceKES != 2500.0 {
+		t.Fatalf("expected local omitting threshold to inherit global 2500.0, got %v", cfg.Providers["africas_talking"].MinBalanceKES)
+	}
+	if cfg.Providers["paystack"].MinBalanceKES != 9000.0 {
+		t.Fatalf("expected local Paystack threshold 9000.0, got %v", cfg.Providers["paystack"].MinBalanceKES)
+	}
+
+	// 4. Local override on AT beats global 2500
+	if _, err := config.SaveLocalThreshold(projDir, "at", 4000, ""); err != nil {
+		t.Fatalf("SaveLocalThreshold failed: %v", err)
+	}
+	cfg, _ = config.LoadConfig(projDir)
+	if cfg.Providers["africas_talking"].MinBalanceKES != 4000.0 {
+		t.Fatalf("expected local AT threshold 4000.0, got %v", cfg.Providers["africas_talking"].MinBalanceKES)
+	}
+
+	// 5. CLI --threshold override beats local and global
+	if _, err := config.ParseThresholdArg(cfg, "at=7500"); err != nil {
+		t.Fatalf("ParseThresholdArg failed: %v", err)
+	}
+	if cfg.Providers["africas_talking"].MinBalanceKES != 7500.0 {
+		t.Fatalf("expected CLI override 7500.0, got %v", cfg.Providers["africas_talking"].MinBalanceKES)
+	}
+
+	// 6. Delete local & global thresholds -> reverts cleanly back to default 500.0
+	_, _, _ = config.DeleteLocalThreshold(projDir, "at")
+	_, deleted, err := config.DeleteGlobalThreshold("at")
+	if err != nil || !deleted {
+		t.Fatalf("DeleteGlobalThreshold failed: deleted=%v err=%v", deleted, err)
+	}
+	cfg, _ = config.LoadConfig(projDir)
+	if cfg.Providers["africas_talking"].MinBalanceKES != 500.0 {
+		t.Fatalf("expected AT to revert to default 500.0, got %v", cfg.Providers["africas_talking"].MinBalanceKES)
+	}
+
+	// 7. Reject invalid thresholds (negative/zero and health-probe-only providers)
+	if _, err := config.SaveGlobalThreshold("at", 0, ""); err == nil {
+		t.Fatalf("expected error for zero threshold")
+	}
+	if _, err := config.SaveGlobalThreshold("daraja", 100, ""); err == nil {
+		t.Fatalf("expected error for health probe provider daraja")
 	}
 }

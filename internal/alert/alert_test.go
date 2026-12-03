@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -67,15 +68,13 @@ func TestAlertCooldownAndRecovery(t *testing.T) {
 	}
 }
 
-func TestWebhookFormats(t *testing.T) {
+func TestWebhookFormatsAndNilContext(t *testing.T) {
 	tests := []struct {
-		name       string
-		urlPath    string
-		expectPath string
+		name string
 	}{
-		{"Slack", "https://hooks.slack.com/services/T00/B00/X00", "hooks.slack.com"},
-		{"Discord", "https://discord.com/api/webhooks/123/abc", "discord.com/api/webhooks"},
-		{"Generic", "https://api.mycompany.com/webhook", "generic"},
+		{"Slack"},
+		{"Discord"},
+		{"Generic"},
 	}
 
 	for _, tc := range tests {
@@ -96,10 +95,49 @@ func TestWebhookFormats(t *testing.T) {
 				Value:    "KES 1,200.00",
 			}
 
-			err := alert.SendWebhook(context.Background(), nil, server.URL, res)
-			if err != nil {
+			// Passing nil context must not panic
+			if err := alert.SendWebhook(nil, nil, server.URL, res); err != nil {
 				t.Fatalf("SendWebhook failed: %v", err)
 			}
 		})
+	}
+}
+
+func TestWebhookErrorDoesNotLeakSecretAndOnWarningFilter(t *testing.T) {
+	secretToken := "SUPER_SECRET_DISCORD_TOKEN_99999"
+	// Use unreachable localhost closed port
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	closedURL := server.URL + "/api/webhooks/123/" + secretToken
+	server.Close()
+
+	disableWarn := false
+	enableCrit := true
+
+	mgr := alert.NewManager(alert.Options{
+		EnableDesktop: false,
+		Webhooks: []alert.WebhookDestination{
+			{Name: "discord", URL: closedURL},
+		},
+		OnWarning:  &disableWarn,
+		OnCritical: &enableCrit,
+	})
+
+	// Warning should be filtered out (0 errors returned)
+	errs := mgr.Process(context.Background(), []model.ProviderResult{
+		{ID: "at", Name: "Africa's Talking", Status: model.StatusWarn, Value: "KES 200"},
+	})
+	if len(errs) != 0 {
+		t.Fatalf("expected warning to be suppressed when OnWarning=false, got errs: %v", errs)
+	}
+
+	// Critical should trigger and error must NOT leak secretToken
+	errs = mgr.Process(context.Background(), []model.ProviderResult{
+		{ID: "at", Name: "Africa's Talking", Status: model.StatusCritical, Value: "KES 0"},
+	})
+	if len(errs) != 1 {
+		t.Fatalf("expected 1 webhook failure error, got %d", len(errs))
+	}
+	if strings.Contains(errs[0].Error(), secretToken) {
+		t.Fatalf("alert manager error leaked webhook token: %v", errs[0])
 	}
 }

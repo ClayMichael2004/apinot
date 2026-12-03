@@ -2,11 +2,13 @@ package alert
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"net/http"
 	"sync"
 	"time"
 
+	"github.com/ClayMichael2004/apipulse/internal/config"
 	"github.com/ClayMichael2004/apipulse/internal/model"
 )
 
@@ -22,6 +24,8 @@ type Options struct {
 	WebhookURL    string               // Single webhook support
 	Webhooks      []WebhookDestination // Multiple webhooks support
 	Cooldown      time.Duration
+	OnWarning     *bool
+	OnCritical    *bool
 }
 
 // Manager coordinates alert deduplication and dispatch across desktop and webhooks.
@@ -40,11 +44,29 @@ func NewManager(opts Options) *Manager {
 	}
 
 	return &Manager{
-		opts:          opts,
-		client:        &http.Client{Timeout: 5 * time.Second},
+		opts: opts,
+		client: &http.Client{
+			Timeout: 5 * time.Second,
+			Transport: &http.Transport{
+				Proxy: http.ProxyFromEnvironment,
+				TLSClientConfig: &tls.Config{
+					MinVersion: tls.VersionTLS12,
+				},
+			},
+		},
 		lastStatus:    make(map[string]model.StatusLevel),
 		lastAlertTime: make(map[string]time.Time),
 	}
+}
+
+func (m *Manager) shouldTriggerForStatus(status model.StatusLevel) bool {
+	if status == model.StatusWarn {
+		return m.opts.OnWarning == nil || *m.opts.OnWarning
+	}
+	if status == model.StatusCritical {
+		return m.opts.OnCritical == nil || *m.opts.OnCritical
+	}
+	return false
 }
 
 // Process evaluates a slice of results and dispatches necessary alerts.
@@ -52,7 +74,11 @@ func (m *Manager) Process(ctx context.Context, results []model.ProviderResult) [
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	var errors []error
+	if ctx == nil {
+		ctx = context.Background()
+	}
+
+	var errs []error
 
 	for _, r := range results {
 		prevStatus := m.lastStatus[r.ID]
@@ -63,21 +89,17 @@ func (m *Manager) Process(ctx context.Context, results []model.ProviderResult) [
 		isRecovery := false
 
 		// State transition logic
-		if r.Status == model.StatusWarn || r.Status == model.StatusCritical {
+		if (r.Status == model.StatusWarn || r.Status == model.StatusCritical) && m.shouldTriggerForStatus(r.Status) {
 			if prevStatus != r.Status {
-				// State worsened or changed: alert immediately!
 				shouldAlert = true
 			} else if now.Sub(lastSent) >= m.opts.Cooldown {
-				// Status still failing and cooldown has expired: remind user
 				shouldAlert = true
 			}
 		} else if r.Status == model.StatusOK && (prevStatus == model.StatusWarn || prevStatus == model.StatusCritical) {
-			// Recovered from a bad state back to OK: send recovery alert!
 			shouldAlert = true
 			isRecovery = true
 		}
 
-		// Update state tracking
 		m.lastStatus[r.ID] = r.Status
 
 		if !shouldAlert {
@@ -95,32 +117,33 @@ func (m *Manager) Process(ctx context.Context, results []model.ProviderResult) [
 				msg = fmt.Sprintf("✅ Balance restored to %s", r.Value)
 			} else if r.Details != "" {
 				msg += fmt.Sprintf(" (%s)", r.Details)
+			} else if r.Error != "" {
+				msg = fmt.Sprintf("[%s] %s: %s", r.Status, r.Category, r.Error)
 			}
 
 			if err := SendDesktopNotification(title, msg); err != nil {
-				// Non-fatal, just collect for logging
-				errors = append(errors, fmt.Errorf("desktop alert failed for %s: %w", r.ID, err))
+				errs = append(errs, fmt.Errorf("desktop alert failed for %s: %w", r.ID, err))
 			}
 		}
 
 		// 2. Dispatch Webhooks
-		var targets []string
+		var targets []WebhookDestination
 		if len(m.opts.Webhooks) > 0 {
 			for _, w := range m.opts.Webhooks {
 				if w.URL != "" {
-					targets = append(targets, w.URL)
+					targets = append(targets, w)
 				}
 			}
 		} else if m.opts.WebhookURL != "" {
-			targets = append(targets, m.opts.WebhookURL)
+			targets = append(targets, WebhookDestination{Name: "default", URL: m.opts.WebhookURL})
 		}
 
-		for _, targetURL := range targets {
-			if err := SendWebhook(ctx, m.client, targetURL, r); err != nil {
-				errors = append(errors, fmt.Errorf("webhook failed for %s (%s): %w", r.ID, targetURL, err))
+		for _, target := range targets {
+			if err := SendWebhook(ctx, m.client, target.URL, r); err != nil {
+				errs = append(errs, fmt.Errorf("webhook %q (%s) failed for %s: %w", target.Name, config.Redact(target.URL), r.ID, err))
 			}
 		}
 	}
 
-	return errors
+	return errs
 }
