@@ -326,6 +326,10 @@ templ DocsUserManualPage() {
 										<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">piped stdin</td>
 										<td class="py-2.5 px-5 text-gray-700">Scans up to 2 MiB of piped logs (e.g. cat app.log | apinot explain).</td>
 									</tr>
+									<tr>
+										<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-l, --list</td>
+										<td class="py-2.5 px-5 text-gray-700">Prints all built-in diagnostic rules across M-Pesa Daraja and all supported providers.</td>
+									</tr>
 								</tbody>
 							</table>
 						</div>
@@ -617,29 +621,29 @@ templ DocsUserManualPage() {
 						</thead>
 						<tbody class="divide-y divide-gray-200">
 							<tr>
-								<td class="py-2.5 px-4 font-medium">M-Pesa Daraja</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">ResultCode: 1037</td>
-								<td class="py-2.5 px-4 text-gray-700">DS Timeout — customer phone was offline, out of coverage, or SIM toolkit timed out.</td>
+								<td class="py-2.5 px-4 font-medium">M-Pesa Daraja (Core / B2C / B2B / Pochi)</td>
+								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">ResultCode: 0–8, 11–15, 17, 20, 21, 24–26, 2001, 2006, 2028, 2029, 2040, 8006, SFC_IC0003</td>
+								<td class="py-2.5 px-4 text-gray-700">Transaction success, wallet/amount/daily limit bounds, party/account resolution, initiator roles, locked credentials, and unregistered subscribers.</td>
 							</tr>
 							<tr>
-								<td class="py-2.5 px-4 font-medium">M-Pesa Daraja</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">ResultCode: 2001</td>
-								<td class="py-2.5 px-4 text-gray-700">Customer entered an incorrect M-Pesa PIN.</td>
+								<td class="py-2.5 px-4 font-medium">M-Pesa Daraja (STK Push &amp; Query)</td>
+								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">ResultCode: 1001, 1019, 1025, 1031, 1032, 1036, 1037, 2001, 4999, 9999</td>
+								<td class="py-2.5 px-4 text-gray-700">Subscriber lock, expired prompt, DS timeout (unreachable phone), cancelled prompt, wrong PIN, and non-terminal 4999 processing status.</td>
 							</tr>
 							<tr>
-								<td class="py-2.5 px-4 font-medium">M-Pesa Daraja</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">ResultCode: 1032</td>
-								<td class="py-2.5 px-4 text-gray-700">Customer pressed Cancel on the STK Push prompt.</td>
+								<td class="py-2.5 px-4 font-medium">M-Pesa Daraja (Reversals)</td>
+								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">ResultCode: 0, 1, 21, 2001, 2006, 8006, R000001–R000003</td>
+								<td class="py-2.5 px-4 text-gray-700">Reversal success, insufficient utility funds, missing reversal initiator role, already reversed, or mismatched transaction details.</td>
 							</tr>
 							<tr>
-								<td class="py-2.5 px-4 font-medium">M-Pesa Daraja</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">ResultCode: 1</td>
-								<td class="py-2.5 px-4 text-gray-700">Insufficient funds in customer's M-Pesa wallet to cover amount and fees.</td>
+								<td class="py-2.5 px-4 font-medium">M-Pesa Daraja (Ratiba / Bonga / Pull / Bill Manager / C2B)</td>
+								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">1050–1051, 6000–6011, ResponseCode 1000–1001, rescode 200/409, C2B00011–C2B00016</td>
+								<td class="py-2.5 px-4 text-gray-700">Ratiba duplicate/invalid standing orders, Lipa na Bonga points errors, Pull transaction windows, Bill Manager conflicts, and C2B validation rejections.</td>
 							</tr>
 							<tr>
-								<td class="py-2.5 px-4 font-medium">M-Pesa Daraja</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">ResultCode: 0</td>
-								<td class="py-2.5 px-4 text-gray-700">STK Push payment processed and confirmed successfully.</td>
+								<td class="py-2.5 px-4 font-medium">M-Pesa Daraja (Gateway HTTP)</td>
+								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">400.001–400.003.01, 401.001–401.003.01, 404.001.01–405.001, 500.001.1001–500.003.1001</td>
+								<td class="py-2.5 px-4 text-gray-700">Apigee gateway rejections for invalid shortcode/payload, expired tokens, env mismatches, unassigned API products, spike arrests, and duplicate IDs.</td>
 							</tr>
 							<tr>
 								<td class="py-2.5 px-4 font-medium">Africa's Talking</td>
@@ -751,7 +755,7 @@ templ DocsReleaseNotesPage() {
 					<div class="bg-white border border-gray-300 rounded-lg p-6">
 						<h3 class="text-base font-bold text-[#0f2d52] mb-3">Instant Error Diagnostics</h3>
 						<ul class="space-y-2 text-sm text-[#171a21] leading-relaxed">
-							<li>Built-in offline translation for common M-Pesa Daraja, Africa's Talking, Wasiliana, Paystack, Twilio, OpenAI, Gemini, Resend, and Gmail SMTP delivery failures.</li>
+							<li>Built-in offline translation covering the full M-Pesa Daraja catalog (Core/B2C/B2B/Pochi, STK Push &amp; Query, Reversals, Ratiba, Lipa na Bonga, Pull, Bill Manager, C2B Validation, and Apigee Gateway codes) plus Africa's Talking, Wasiliana, Paystack, Twilio, OpenAI, Gemini, Resend, and Gmail SMTP.</li>
 							<li>Supports both single quoted error strings and piped application log files.</li>
 							<li>Clear cause-and-remediation summaries designed for quick incident resolution.</li>
 						</ul>

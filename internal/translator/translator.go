@@ -17,8 +17,12 @@ func init() {
 
 func compileRules() {
 	once.Do(func() {
-		compiledRules = make([]Rule, 0, len(builtInRules))
-		for _, r := range builtInRules {
+		all := make([]Rule, 0, len(darajaRules)+len(builtInRules))
+		all = append(all, darajaRules...)
+		all = append(all, builtInRules...)
+
+		compiledRules = make([]Rule, 0, len(all))
+		for _, r := range all {
 			re, err := regexp.Compile(r.PatternRaw)
 			if err == nil {
 				r.Pattern = re

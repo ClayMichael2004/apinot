@@ -15,50 +15,8 @@ type Rule struct {
 	Action      string         `json:"action"`
 }
 
-// Built-in rule catalog
+// Built-in rule catalog (non-Daraja providers; M-Pesa Daraja catalog lives in daraja_rules.go)
 var builtInRules = []Rule{
-	// M-Pesa Daraja
-	{
-		ID:          "daraja_1037",
-		Provider:    "M-Pesa Daraja (STK Push)",
-		PatternRaw:  `(?i)ResultCode[:"\s]+1037`,
-		Title:       "DS Timeout (User Phone Unreachable)",
-		Explanation: "The customer's phone was offline, outside network coverage, or the SIM toolkit took longer than 25 seconds to respond.",
-		Action:      "Verify the customer's phone is switched on and unlocked on Safaricom network before retrying.",
-	},
-	{
-		ID:          "daraja_2001",
-		Provider:    "M-Pesa Daraja (STK Push)",
-		PatternRaw:  `(?i)ResultCode[:"\s]+2001`,
-		Title:       "Invalid M-Pesa PIN Entered",
-		Explanation: "The customer entered an incorrect PIN on their M-Pesa prompt.",
-		Action:      "Do not retry automatically in code. Advise the user to enter their correct PIN.",
-	},
-	{
-		ID:          "daraja_1032",
-		Provider:    "M-Pesa Daraja (STK Push)",
-		PatternRaw:  `(?i)ResultCode[:"\s]+1032`,
-		Title:       "Request Cancelled by Customer",
-		Explanation: "The customer explicitly pressed 'Cancel' on the M-Pesa prompt popup.",
-		Action:      "Display a polite retry button in your app allowing the user to initiate payment again.",
-	},
-	{
-		ID:          "daraja_1",
-		Provider:    "M-Pesa Daraja (STK Push)",
-		PatternRaw:  `(?i)ResultCode[:"\s]+1\b`,
-		Title:       "Insufficient Funds in Customer M-Pesa Wallet",
-		Explanation: "The customer does not have enough money in their M-Pesa account to cover this transaction amount plus Safaricom fees.",
-		Action:      "Prompt customer to top up their M-Pesa wallet or choose an alternate payment method.",
-	},
-	{
-		ID:          "daraja_0",
-		Provider:    "M-Pesa Daraja",
-		PatternRaw:  `(?i)ResultCode[:"\s]+0\b`,
-		Title:       "Transaction Successful",
-		Explanation: "The STK push transaction was processed and confirmed successfully by Safaricom.",
-		Action:      "Complete fulfillment and update order status.",
-	},
-
 	// Africa's Talking
 	{
 		ID:          "at_user_in_blacklist",
