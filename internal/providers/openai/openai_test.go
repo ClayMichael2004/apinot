@@ -94,3 +94,39 @@ func TestOpenAIErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestOpenAIInvalidJSONOn200CriticalAnd429ErrorBody(t *testing.T) {
+	// Invalid JSON on 200 -> CRITICAL (captive portal defense)
+	srvHTML := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`<html>login portal</html>`))
+	}))
+	defer srvHTML.Close()
+
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, ".env"), []byte("OPENAI_API_KEY=sk-proj-test123\n"), 0644)
+	p := &openai.OpenAIProvider{}
+	resHTML, _ := p.CheckWithBaseURL(&providers.CheckContext{
+		Ctx:      context.Background(),
+		Client:   srvHTML.Client(),
+		Resolver: config.NewSecretResolver(dir),
+	}, srvHTML.URL)
+	if resHTML.Status != model.StatusCritical {
+		t.Fatalf("expected StatusCritical for HTML on 200 OK, got %s", resHTML.Status)
+	}
+
+	// 429 retains insufficient_quota for translator.Explain
+	srv429 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = w.Write([]byte(`{"error":{"code":"insufficient_quota","message":"You exceeded your current quota"}}`))
+	}))
+	defer srv429.Close()
+	res429, _ := p.CheckWithBaseURL(&providers.CheckContext{
+		Ctx:      context.Background(),
+		Client:   srv429.Client(),
+		Resolver: config.NewSecretResolver(dir),
+	}, srv429.URL)
+	if !strings.Contains(res429.Error, "insufficient_quota") {
+		t.Fatalf("expected 429 Error to preserve insufficient_quota snippet, got %q", res429.Error)
+	}
+}

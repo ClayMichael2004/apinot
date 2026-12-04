@@ -61,3 +61,31 @@ func TestBrevoHTTPFixtures(t *testing.T) {
 		})
 	}
 }
+
+func TestBrevoMixedEmailAndSMSPlans(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"email":"ops@acme.io","plan":[{"type":"free","credits":100},{"type":"sms","credits":5000}]}`))
+	}))
+	defer srv.Close()
+
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, ".env"), []byte("BREVO_API_KEY=xkeysib-test-123\n"), 0644)
+
+	p := &brevo.BrevoProvider{}
+	res, err := p.CheckWithBaseURL(&providers.CheckContext{
+		Ctx:      context.Background(),
+		Client:   srv.Client(),
+		Resolver: config.NewSecretResolver(dir),
+		Config:   config.ProviderConfig{MinCredits: 500},
+	}, srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Status != model.StatusWarn {
+		t.Fatalf("expected StatusWarn (100 email credits < 500; SMS 5000 must not mask email), got %s (val=%q)", res.Status, res.Value)
+	}
+	if res.Balances[0].Amount != 100 {
+		t.Fatalf("expected email Balances[0].Amount=100, got %+v", res.Balances)
+	}
+}

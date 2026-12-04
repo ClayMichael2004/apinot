@@ -5,9 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -17,9 +20,16 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+var inlineQuerySecretRe = regexp.MustCompile(`(?i)\b(api_?key|access_token|auth_token|token|secret|password)=([^\s&"'<>]+)`)
+
+// BoolPtr returns a pointer to the given bool value.
+func BoolPtr(v bool) *bool {
+	return &v
+}
+
 // ProviderConfig defines user configuration and thresholds for a provider.
 type ProviderConfig struct {
-	Enabled           bool               `yaml:"enabled"`
+	Enabled           *bool              `yaml:"enabled,omitempty"`
 	Environment       string             `yaml:"environment,omitempty"`
 	MinBalanceKES     float64            `yaml:"min_balance_kes,omitempty"`
 	MinBalanceUSD     float64            `yaml:"min_balance_usd,omitempty"`
@@ -37,6 +47,11 @@ type ProviderConfig struct {
 	ConsumerSecretEnv string             `yaml:"consumer_secret_env,omitempty"`
 }
 
+// IsEnabled returns true unless Enabled is explicitly set to false.
+func (p ProviderConfig) IsEnabled() bool {
+	return p.Enabled == nil || *p.Enabled
+}
+
 // ResolveCurrencyThresholds determines the warning and critical thresholds for a currency wallet.
 func (p ProviderConfig) ResolveCurrencyThresholds(currency string, defaultWarn float64) (warn float64, crit float64, hasCrit bool) {
 	curr := strings.ToUpper(strings.TrimSpace(currency))
@@ -50,7 +65,7 @@ func (p ProviderConfig) ResolveCurrencyThresholds(currency string, defaultWarn f
 	if warn <= 0 {
 		if curr == "USD" && p.MinBalanceUSD > 0 {
 			warn = p.MinBalanceUSD
-		} else if curr != "USD" && p.MinBalanceKES > 0 {
+		} else if (curr == "KES" || curr == "") && p.MinBalanceKES > 0 {
 			warn = p.MinBalanceKES
 		} else {
 			warn = defaultWarn
@@ -119,7 +134,7 @@ func (c CheckConfig) HasTag(requested map[string]bool) bool {
 // ToProviderConfig converts a named CheckConfig into a ProviderConfig for adapter execution.
 func (c CheckConfig) ToProviderConfig() ProviderConfig {
 	return ProviderConfig{
-		Enabled:           c.IsEnabled(),
+		Enabled:           BoolPtr(c.IsEnabled()),
 		Environment:       c.Environment,
 		MinBalanceKES:     c.MinBalanceKES,
 		MinBalanceUSD:     c.MinBalanceUSD,
@@ -156,7 +171,13 @@ type SecretResolver struct {
 
 // NewSecretResolver creates a resolver scanning .env in the given dir or current working dir.
 func NewSecretResolver(dir string) *SecretResolver {
-	r, _ := NewSecretResolverWithOptions(dir, "", false)
+	r, err := NewSecretResolverWithOptions(dir, "", false)
+	if err != nil || r == nil {
+		return &SecretResolver{
+			envMap: make(map[string]string),
+			seen:   make(map[string]struct{}),
+		}
+	}
 	return r
 }
 
@@ -218,7 +239,7 @@ func (r *SecretResolver) ResolvedSecrets() []string {
 
 // Get resolves a key by checking host env first, then loaded .env map.
 func (r *SecretResolver) Get(key string) string {
-	if strings.TrimSpace(key) == "" {
+	if r == nil || strings.TrimSpace(key) == "" {
 		return ""
 	}
 	if val := os.Getenv(key); strings.TrimSpace(val) != "" {
@@ -255,14 +276,105 @@ func (r *SecretResolver) ResolveFirst(aliases ...string) (string, string) {
 	return "", ""
 }
 
-// ResolveWithOverride checks an explicit env variable override first before falling back to aliases.
+// ResolveWithOverride strictly resolves the configured overrideEnv when provided (preventing silent
+// cross-account fallbacks), or falls back to default aliases when overrideEnv is empty.
 func (r *SecretResolver) ResolveWithOverride(overrideEnv string, aliases ...string) (string, string) {
 	if clean := strings.TrimSpace(overrideEnv); clean != "" {
-		if val := r.Get(clean); val != "" {
-			return val, clean
-		}
+		return r.Get(clean), clean
 	}
 	return r.ResolveFirst(aliases...)
+}
+
+func mergeProviderConfig(base, ov ProviderConfig) ProviderConfig {
+	if ov.Enabled != nil {
+		val := *ov.Enabled
+		base.Enabled = &val
+	}
+	if ov.Environment != "" {
+		base.Environment = ov.Environment
+	}
+	if ov.MinBalanceKES > 0 {
+		base.MinBalanceKES = ov.MinBalanceKES
+	}
+	if ov.MinBalanceUSD > 0 {
+		base.MinBalanceUSD = ov.MinBalanceUSD
+	}
+	if ov.MinUnits > 0 {
+		base.MinUnits = ov.MinUnits
+	}
+	if ov.MinCredits > 0 {
+		base.MinCredits = ov.MinCredits
+	}
+	if len(ov.WarnBelow) > 0 {
+		base.WarnBelow = mergeThresholdMap(base.WarnBelow, ov.WarnBelow)
+	}
+	if len(ov.CriticalBelow) > 0 {
+		base.CriticalBelow = mergeThresholdMap(base.CriticalBelow, ov.CriticalBelow)
+	}
+	if ov.APIKeyEnv != "" {
+		base.APIKeyEnv = ov.APIKeyEnv
+	}
+	if ov.UsernameEnv != "" {
+		base.UsernameEnv = ov.UsernameEnv
+	}
+	if ov.TokenEnv != "" {
+		base.TokenEnv = ov.TokenEnv
+	}
+	if ov.SecretKeyEnv != "" {
+		base.SecretKeyEnv = ov.SecretKeyEnv
+	}
+	if ov.AccountSIDEnv != "" {
+		base.AccountSIDEnv = ov.AccountSIDEnv
+	}
+	if ov.AuthTokenEnv != "" {
+		base.AuthTokenEnv = ov.AuthTokenEnv
+	}
+	if ov.ConsumerKeyEnv != "" {
+		base.ConsumerKeyEnv = ov.ConsumerKeyEnv
+	}
+	if ov.ConsumerSecretEnv != "" {
+		base.ConsumerSecretEnv = ov.ConsumerSecretEnv
+	}
+	return base
+}
+
+func mergeWebhookConfig(dst *WebhookConfig, src WebhookConfig) {
+	if src.URL != "" {
+		dst.URL = src.URL
+	}
+	if len(src.URLs) > 0 {
+		if dst.URLs == nil {
+			dst.URLs = make(map[string]string, len(src.URLs))
+		}
+		for k, v := range src.URLs {
+			dst.URLs[k] = v
+		}
+	}
+	if src.OnWarning != nil {
+		val := *src.OnWarning
+		dst.OnWarning = &val
+	}
+	if src.OnCritical != nil {
+		val := *src.OnCritical
+		dst.OnCritical = &val
+	}
+}
+
+// LoadLocalConfigFile reads only <dir>/.apinot.yaml (without defaults or global layers).
+func LoadLocalConfigFile(dir string) (*Config, error) {
+	targetPath := filepath.Join(dir, ".apinot.yaml")
+	data, err := os.ReadFile(targetPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var cfg Config
+	if err := decodeStrictYAML(data, &cfg); err != nil {
+		return nil, fmt.Errorf("failed to parse %s: %w", targetPath, err)
+	}
+	return &cfg, nil
 }
 
 // LoadConfig merges built-in defaults -> global thresholds -> local .apinot.yaml overrides.
@@ -277,30 +389,20 @@ func LoadConfigFromPath(dir, configPath string) (*Config, error) {
 		merged.ExplicitProviders = make(map[string]bool)
 	}
 
-	// Layer 2: Global user thresholds (~/.config/apinot/config.yaml)
-	if globalCfg, err := LoadGlobalConfig(); err == nil && globalCfg != nil {
-		for id, gp := range globalCfg.Providers {
-			base := merged.Providers[id]
-			if gp.MinBalanceKES > 0 {
-				base.MinBalanceKES = gp.MinBalanceKES
+	// Layer 2: Global user thresholds & alerts (~/.config/apinot/config.yaml)
+	globalCfg, err := LoadGlobalConfig()
+	if err != nil {
+		return nil, fmt.Errorf("failed to load global config %s: %w", GetGlobalConfigPath(), err)
+	}
+	if globalCfg != nil {
+		for rawID, gp := range globalCfg.Providers {
+			id := NormalizeProviderID(rawID)
+			if !IsValidProviderID(id) {
+				return nil, fmt.Errorf("global config providers.%s: unknown provider", rawID)
 			}
-			if gp.MinBalanceUSD > 0 {
-				base.MinBalanceUSD = gp.MinBalanceUSD
-			}
-			if gp.MinUnits > 0 {
-				base.MinUnits = gp.MinUnits
-			}
-			if gp.MinCredits > 0 {
-				base.MinCredits = gp.MinCredits
-			}
-			if len(gp.WarnBelow) > 0 {
-				base.WarnBelow = mergeThresholdMap(base.WarnBelow, gp.WarnBelow)
-			}
-			if len(gp.CriticalBelow) > 0 {
-				base.CriticalBelow = mergeThresholdMap(base.CriticalBelow, gp.CriticalBelow)
-			}
-			merged.Providers[id] = base
+			merged.Providers[id] = mergeProviderConfig(merged.Providers[id], gp)
 		}
+		mergeWebhookConfig(&merged.Alerts.Webhook, globalCfg.Alerts.Webhook)
 	}
 
 	// Layer 3: Explicit --config or project-local .apinot.yaml
@@ -330,66 +432,19 @@ func LoadConfigFromPath(dir, configPath string) (*Config, error) {
 		merged.Version = localCfg.Version
 	}
 
-	for id, lp := range localCfg.Providers {
-		base, exists := merged.Providers[id]
-		if !exists {
-			base = ProviderConfig{}
+	for rawID, lp := range localCfg.Providers {
+		id := NormalizeProviderID(rawID)
+		if !IsValidProviderID(id) {
+			return nil, fmt.Errorf("providers.%s: unknown provider", rawID)
 		}
-		base.Enabled = lp.Enabled
-		if lp.Enabled {
+		base := merged.Providers[id]
+		merged.Providers[id] = mergeProviderConfig(base, lp)
+		if lp.Enabled != nil && *lp.Enabled {
 			merged.ExplicitProviders[id] = true
 		}
-		if lp.Environment != "" {
-			base.Environment = lp.Environment
-		}
-		if lp.MinBalanceKES > 0 {
-			base.MinBalanceKES = lp.MinBalanceKES
-		}
-		if lp.MinBalanceUSD > 0 {
-			base.MinBalanceUSD = lp.MinBalanceUSD
-		}
-		if lp.MinUnits > 0 {
-			base.MinUnits = lp.MinUnits
-		}
-		if lp.MinCredits > 0 {
-			base.MinCredits = lp.MinCredits
-		}
-		if len(lp.WarnBelow) > 0 {
-			base.WarnBelow = mergeThresholdMap(base.WarnBelow, lp.WarnBelow)
-		}
-		if len(lp.CriticalBelow) > 0 {
-			base.CriticalBelow = mergeThresholdMap(base.CriticalBelow, lp.CriticalBelow)
-		}
-		if lp.APIKeyEnv != "" {
-			base.APIKeyEnv = lp.APIKeyEnv
-		}
-		if lp.UsernameEnv != "" {
-			base.UsernameEnv = lp.UsernameEnv
-		}
-		if lp.TokenEnv != "" {
-			base.TokenEnv = lp.TokenEnv
-		}
-		if lp.SecretKeyEnv != "" {
-			base.SecretKeyEnv = lp.SecretKeyEnv
-		}
-		if lp.AccountSIDEnv != "" {
-			base.AccountSIDEnv = lp.AccountSIDEnv
-		}
-		if lp.AuthTokenEnv != "" {
-			base.AuthTokenEnv = lp.AuthTokenEnv
-		}
-		if lp.ConsumerKeyEnv != "" {
-			base.ConsumerKeyEnv = lp.ConsumerKeyEnv
-		}
-		if lp.ConsumerSecretEnv != "" {
-			base.ConsumerSecretEnv = lp.ConsumerSecretEnv
-		}
-		merged.Providers[id] = base
 	}
 
-	if localCfg.Alerts.Webhook.URL != "" || len(localCfg.Alerts.Webhook.URLs) > 0 || localCfg.Alerts.Webhook.OnWarning != nil || localCfg.Alerts.Webhook.OnCritical != nil {
-		merged.Alerts = localCfg.Alerts
-	}
+	mergeWebhookConfig(&merged.Alerts.Webhook, localCfg.Alerts.Webhook)
 
 	if len(localCfg.Checks) > 0 {
 		seenNames := make(map[string]bool, len(localCfg.Checks))
@@ -410,6 +465,12 @@ func LoadConfigFromPath(dir, configPath string) (*Config, error) {
 			}
 			chk.Name = cleanName
 			chk.Provider = normProv
+			if len(chk.WarnBelow) > 0 {
+				chk.WarnBelow = mergeThresholdMap(nil, chk.WarnBelow)
+			}
+			if len(chk.CriticalBelow) > 0 {
+				chk.CriticalBelow = mergeThresholdMap(nil, chk.CriticalBelow)
+			}
 			merged.Checks = append(merged.Checks, chk)
 		}
 	}
@@ -433,16 +494,16 @@ func DefaultConfig() *Config {
 	return &Config{
 		Version: 1,
 		Providers: map[string]ProviderConfig{
-			"africas_talking": {Enabled: true, MinBalanceKES: 500.0},
-			"mobilesasa":      {Enabled: true, MinUnits: 300},
-			"paystack":        {Enabled: true, MinBalanceKES: 5000.0},
-			"twilio":          {Enabled: true, MinBalanceUSD: 5.0},
-			"brevo":           {Enabled: true, MinCredits: 500},
-			"flutterwave":     {Enabled: true, MinBalanceKES: 5000.0},
-			"termii":          {Enabled: true, MinBalanceKES: 1000.0},
-			"wasiliana":       {Enabled: true},
-			"daraja":          {Enabled: true, Environment: "sandbox"},
-			"openai":          {Enabled: true},
+			"africas_talking": {MinBalanceKES: 500.0},
+			"mobilesasa":      {MinUnits: 300},
+			"paystack":        {MinBalanceKES: 5000.0},
+			"twilio":          {MinBalanceUSD: 5.0},
+			"brevo":           {MinCredits: 500},
+			"flutterwave":     {MinBalanceKES: 5000.0},
+			"termii":          {MinBalanceKES: 1000.0},
+			"wasiliana":       {},
+			"daraja":          {},
+			"openai":          {},
 		},
 	}
 }
@@ -476,6 +537,52 @@ func LoadGlobalConfig() (*Config, error) {
 	return &cfg, nil
 }
 
+// WriteFileAtomic writes content safely via a temp file in the destination directory,
+// enforces exact permissions (fixing any weaker pre-existing file mode), syncs, and renames.
+func WriteFileAtomic(path string, data []byte, perm os.FileMode) error {
+	dir := filepath.Dir(path)
+	dirPerm := os.FileMode(0700)
+	if perm&0077 != 0 {
+		dirPerm = 0755
+	}
+	if err := os.MkdirAll(dir, dirPerm); err != nil {
+		return fmt.Errorf("failed to create directory %s: %w", dir, err)
+	}
+
+	tmp, err := os.CreateTemp(dir, ".apinot-*.tmp")
+	if err != nil {
+		return fmt.Errorf("failed to create temporary file: %w", err)
+	}
+	tmpPath := tmp.Name()
+	cleaned := false
+	defer func() {
+		if !cleaned {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+
+	if err := tmp.Chmod(perm); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpPath, path); err != nil {
+		return err
+	}
+	cleaned = true
+	return nil
+}
+
 // ResolvedWebhook represents a destination webhook with its identifier and origin.
 type ResolvedWebhook struct {
 	Name   string `json:"name"`
@@ -483,7 +590,30 @@ type ResolvedWebhook struct {
 	Source string `json:"source"`
 }
 
-// ValidateWebhookURL ensures a webhook URL uses HTTP/HTTPS and has a non-empty host.
+func isLoopbackHost(host string) bool {
+	clean := strings.ToLower(strings.TrimSpace(host))
+	if clean == "localhost" {
+		return true
+	}
+	if ip := net.ParseIP(clean); ip != nil {
+		return ip.IsLoopback()
+	}
+	return false
+}
+
+func isBlockedWebhookHost(host string) bool {
+	clean := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
+	if clean == "metadata.google.internal" || clean == "metadata" {
+		return true
+	}
+	if ip := net.ParseIP(clean); ip != nil {
+		return ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified()
+	}
+	return false
+}
+
+// ValidateWebhookURL ensures webhook URLs use HTTPS (or HTTP only on localhost/loopback)
+// and rejects cloud metadata / link-local endpoints.
 func ValidateWebhookURL(raw string) error {
 	clean := strings.TrimSpace(raw)
 	if clean == "" {
@@ -493,16 +623,27 @@ func ValidateWebhookURL(raw string) error {
 	if err != nil {
 		return fmt.Errorf("invalid webhook URL: %w", err)
 	}
-	if u.Scheme != "http" && u.Scheme != "https" {
-		return fmt.Errorf("webhook URL must use http or https scheme (got %q)", u.Scheme)
-	}
-	if u.Host == "" {
+	host := u.Hostname()
+	if host == "" {
 		return fmt.Errorf("webhook URL must contain a valid host")
 	}
-	return nil
+	if isBlockedWebhookHost(host) {
+		return fmt.Errorf("webhook URL host %q is blocked (link-local/metadata endpoint)", host)
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "https":
+		return nil
+	case "http":
+		if !isLoopbackHost(host) {
+			return fmt.Errorf("non-localhost webhook URL must use https:// (got %q)", clean)
+		}
+		return nil
+	default:
+		return fmt.Errorf("webhook URL must use https (or http for localhost); got %q", u.Scheme)
+	}
 }
 
-// SaveGlobalWebhook writes a webhook URL to ~/.config/apinot/config.yaml with 0600 permissions.
+// SaveGlobalWebhook writes a webhook URL to ~/.config/apinot/config.yaml atomically with 0600 permissions.
 func SaveGlobalWebhook(name, webhookURL string) error {
 	if err := ValidateWebhookURL(webhookURL); err != nil {
 		return err
@@ -513,17 +654,18 @@ func SaveGlobalWebhook(name, webhookURL string) error {
 		return fmt.Errorf("unable to determine user home directory")
 	}
 
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return fmt.Errorf("failed to create config directory %s: %w", dir, err)
+	cfg, err := LoadGlobalConfig()
+	if err != nil {
+		return fmt.Errorf("existing global config %s is invalid (%w); fix or clear it before updating", path, err)
 	}
-
-	cfg, _ := LoadGlobalConfig()
 	if cfg == nil {
 		cfg = &Config{
 			Version:   1,
 			Providers: make(map[string]ProviderConfig),
 		}
+	}
+	if cfg.Version == 0 {
+		cfg.Version = 1
 	}
 	if cfg.Providers == nil {
 		cfg.Providers = make(map[string]ProviderConfig)
@@ -532,9 +674,14 @@ func SaveGlobalWebhook(name, webhookURL string) error {
 	cleanURL := strings.TrimSpace(webhookURL)
 	cleanName := strings.ToLower(strings.TrimSpace(name))
 	if cleanName == "" {
-		if strings.Contains(strings.ToLower(cleanURL), "discord.com") {
+		u, _ := url.Parse(cleanURL)
+		lowerHost := ""
+		if u != nil {
+			lowerHost = strings.ToLower(u.Hostname())
+		}
+		if lowerHost == "discord.com" || strings.HasSuffix(lowerHost, ".discord.com") || lowerHost == "discordapp.com" || strings.HasSuffix(lowerHost, ".discordapp.com") {
 			cleanName = "discord"
-		} else if strings.Contains(strings.ToLower(cleanURL), "slack.com") {
+		} else if lowerHost == "slack.com" || strings.HasSuffix(lowerHost, ".slack.com") {
 			cleanName = "slack"
 		} else {
 			cleanName = "default"
@@ -561,9 +708,12 @@ func SaveGlobalWebhook(name, webhookURL string) error {
 	}
 
 	cfg.Alerts.Webhook.URLs[cleanName] = cleanURL
-	boolTrue := true
-	cfg.Alerts.Webhook.OnWarning = &boolTrue
-	cfg.Alerts.Webhook.OnCritical = &boolTrue
+	if cfg.Alerts.Webhook.OnWarning == nil {
+		cfg.Alerts.Webhook.OnWarning = BoolPtr(true)
+	}
+	if cfg.Alerts.Webhook.OnCritical == nil {
+		cfg.Alerts.Webhook.OnCritical = BoolPtr(true)
+	}
 
 	data, err := yaml.Marshal(cfg)
 	if err != nil {
@@ -571,8 +721,7 @@ func SaveGlobalWebhook(name, webhookURL string) error {
 	}
 
 	header := "# apinot Global Configuration\n# Saved automatically by apinot\n\n"
-	full := append([]byte(header), data...)
-	return os.WriteFile(path, full, 0600)
+	return WriteFileAtomic(path, append([]byte(header), data...), 0600)
 }
 
 // DeleteGlobalWebhook removes a specific named webhook from global config.
@@ -600,7 +749,7 @@ func DeleteGlobalWebhook(name string) (bool, error) {
 	}
 
 	if legacy := strings.TrimSpace(cfg.Alerts.Webhook.URL); legacy != "" {
-		if cleanName == "default" || (deletedURL != "" && legacy == deletedURL) || len(cfg.Alerts.Webhook.URLs) == 0 {
+		if cleanName == "default" || (deletedURL != "" && legacy == deletedURL) {
 			cfg.Alerts.Webhook.URL = ""
 			deleted = true
 		}
@@ -616,8 +765,7 @@ func DeleteGlobalWebhook(name string) (bool, error) {
 	}
 
 	header := "# apinot Global Configuration\n# Saved automatically by apinot\n\n"
-	full := append([]byte(header), data...)
-	return true, os.WriteFile(path, full, 0600)
+	return true, WriteFileAtomic(path, append([]byte(header), data...), 0600)
 }
 
 // ClearGlobalWebhooks removes all configured webhooks.
@@ -628,7 +776,10 @@ func ClearGlobalWebhooks() error {
 	}
 
 	cfg, err := LoadGlobalConfig()
-	if err != nil || cfg == nil {
+	if err != nil {
+		return err
+	}
+	if cfg == nil {
 		return nil
 	}
 
@@ -641,11 +792,10 @@ func ClearGlobalWebhooks() error {
 	}
 
 	header := "# apinot Global Configuration\n# Saved automatically by apinot\n\n"
-	full := append([]byte(header), data...)
-	return os.WriteFile(path, full, 0600)
+	return WriteFileAtomic(path, append([]byte(header), data...), 0600)
 }
 
-// ResolveWebhooks returns all active webhooks across CLI flags, local env, and global config.
+// ResolveWebhooks returns all active webhooks across CLI flags, local env, and global config in deterministic order.
 func ResolveWebhooks(flagVal string, localCfg *Config, resolver *SecretResolver) []ResolvedWebhook {
 	seenURLs := make(map[string]bool)
 	var result []ResolvedWebhook
@@ -663,6 +813,20 @@ func ResolveWebhooks(flagVal string, localCfg *Config, resolver *SecretResolver)
 		})
 	}
 
+	addSortedMap := func(m map[string]string, source string) {
+		if len(m) == 0 {
+			return
+		}
+		keys := make([]string, 0, len(m))
+		for k := range m {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			add(k, m[k], source)
+		}
+	}
+
 	// 1. CLI flag
 	if clean := strings.TrimSpace(flagVal); clean != "" {
 		add("cli", clean, "CLI flag (--webhook)")
@@ -675,21 +839,17 @@ func ResolveWebhooks(flagVal string, localCfg *Config, resolver *SecretResolver)
 		}
 	}
 
-	// 3. Local .apinot.yaml
+	// 3. Local .apinot.yaml (and merged global webhooks if localCfg came from LoadConfig)
 	if localCfg != nil {
 		if localCfg.Alerts.Webhook.URL != "" {
-			add("local", localCfg.Alerts.Webhook.URL, "local .apinot.yaml")
+			add("local", localCfg.Alerts.Webhook.URL, "config")
 		}
-		for k, v := range localCfg.Alerts.Webhook.URLs {
-			add(k, v, "local .apinot.yaml")
-		}
+		addSortedMap(localCfg.Alerts.Webhook.URLs, "config")
 	}
 
-	// 4. Global config (~/.config/apinot/config.yaml)
-	if globalCfg, _ := LoadGlobalConfig(); globalCfg != nil {
-		for k, v := range globalCfg.Alerts.Webhook.URLs {
-			add(k, v, "global config")
-		}
+	// 4. Global config (~/.config/apinot/config.yaml) for direct callers passing nil/unmerged localCfg
+	if globalCfg, err := LoadGlobalConfig(); err == nil && globalCfg != nil {
+		addSortedMap(globalCfg.Alerts.Webhook.URLs, "global config")
 		if globalCfg.Alerts.Webhook.URL != "" {
 			add("global", globalCfg.Alerts.Webhook.URL, "global config")
 		}
@@ -754,8 +914,8 @@ func ApplyThreshold(cfg *Config, providerName string, value float64, currency st
 	if cfg == nil {
 		return "", fmt.Errorf("config cannot be nil")
 	}
-	if value <= 0 {
-		return "", fmt.Errorf("threshold value must be greater than 0 (got %.2f)", value)
+	if math.IsNaN(value) || math.IsInf(value, 0) || value <= 0 {
+		return "", fmt.Errorf("threshold value must be a finite number greater than 0 (got %v)", value)
 	}
 
 	id := NormalizeProviderID(providerName)
@@ -764,24 +924,40 @@ func ApplyThreshold(cfg *Config, providerName string, value float64, currency st
 	if cfg.Providers == nil {
 		cfg.Providers = make(map[string]ProviderConfig)
 	}
-	pCfg, exists := cfg.Providers[id]
-	if !exists {
-		pCfg = ProviderConfig{Enabled: true}
-	}
+	pCfg := cfg.Providers[id]
 
 	switch id {
 	case "africas_talking", "paystack", "flutterwave", "termii":
-		if curr == "USD" {
-			pCfg.MinBalanceUSD = value
-		} else {
+		switch curr {
+		case "":
 			pCfg.MinBalanceKES = value
+		case "USD":
+			pCfg.MinBalanceUSD = value
+		case "KES":
+			pCfg.MinBalanceKES = value
+		default:
+			if pCfg.WarnBelow == nil {
+				pCfg.WarnBelow = make(map[string]float64)
+			}
+			pCfg.WarnBelow[curr] = value
 		}
 	case "twilio":
-		pCfg.MinBalanceUSD = value
+		if curr == "" || curr == "USD" {
+			pCfg.MinBalanceUSD = value
+		} else {
+			if pCfg.WarnBelow == nil {
+				pCfg.WarnBelow = make(map[string]float64)
+			}
+			pCfg.WarnBelow[curr] = value
+		}
 	case "mobilesasa":
-		pCfg.MinUnits = int(value)
-		if pCfg.MinUnits <= 0 {
-			return "", fmt.Errorf("mobilesasa unit threshold must be at least 1")
+		if curr == "KES" {
+			pCfg.MinBalanceKES = value
+		} else {
+			pCfg.MinUnits = int(value)
+			if pCfg.MinUnits <= 0 {
+				return "", fmt.Errorf("mobilesasa unit threshold must be at least 1")
+			}
 		}
 	case "brevo":
 		pCfg.MinCredits = int(value)
@@ -798,7 +974,7 @@ func ApplyThreshold(cfg *Config, providerName string, value float64, currency st
 	return id, nil
 }
 
-// ParseThresholdArg parses a CLI threshold override like "at=2000", "twilio=10", or "at:usd=15".
+// ParseThresholdArg parses a CLI threshold override like "at=2000", "twilio=10", or "paystack:ngn=50000".
 func ParseThresholdArg(cfg *Config, spec string) (string, error) {
 	parts := strings.SplitN(spec, "=", 2)
 	if len(parts) != 2 {
@@ -815,11 +991,30 @@ func ParseThresholdArg(cfg *Config, spec string) (string, error) {
 	}
 
 	val, err := strconv.ParseFloat(valPart, 64)
-	if err != nil {
-		return "", fmt.Errorf("invalid numeric threshold %q: %w", valPart, err)
+	if err != nil || math.IsNaN(val) || math.IsInf(val, 0) {
+		return "", fmt.Errorf("invalid finite numeric threshold %q", valPart)
 	}
 
 	return ApplyThreshold(cfg, provPart, val, currency)
+}
+
+func isProviderConfigEmpty(p ProviderConfig) bool {
+	return p.Enabled == nil &&
+		p.Environment == "" &&
+		p.MinBalanceKES == 0 &&
+		p.MinBalanceUSD == 0 &&
+		p.MinUnits == 0 &&
+		p.MinCredits == 0 &&
+		len(p.WarnBelow) == 0 &&
+		len(p.CriticalBelow) == 0 &&
+		p.APIKeyEnv == "" &&
+		p.UsernameEnv == "" &&
+		p.TokenEnv == "" &&
+		p.SecretKeyEnv == "" &&
+		p.AccountSIDEnv == "" &&
+		p.AuthTokenEnv == "" &&
+		p.ConsumerKeyEnv == "" &&
+		p.ConsumerSecretEnv == ""
 }
 
 // SaveGlobalThreshold persists a custom provider threshold to ~/.config/apinot/config.yaml.
@@ -828,13 +1023,16 @@ func SaveGlobalThreshold(providerName string, value float64, currency string) (s
 	if path == "" {
 		return "", fmt.Errorf("unable to determine user home directory")
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-		return "", fmt.Errorf("failed to create config directory: %w", err)
-	}
 
-	cfg, _ := LoadGlobalConfig()
+	cfg, err := LoadGlobalConfig()
+	if err != nil {
+		return "", fmt.Errorf("existing global config %s is invalid (%w); fix or clear it before updating", path, err)
+	}
 	if cfg == nil {
 		cfg = &Config{Version: 1, Providers: make(map[string]ProviderConfig)}
+	}
+	if cfg.Version == 0 {
+		cfg.Version = 1
 	}
 
 	id, err := ApplyThreshold(cfg, providerName, value, currency)
@@ -847,7 +1045,7 @@ func SaveGlobalThreshold(providerName string, value float64, currency string) (s
 		return "", fmt.Errorf("failed to encode config: %w", err)
 	}
 	header := "# apinot Global Configuration\n# Saved automatically by apinot\n\n"
-	return id, os.WriteFile(path, append([]byte(header), data...), 0600)
+	return id, WriteFileAtomic(path, append([]byte(header), data...), 0600)
 }
 
 // DeleteGlobalThreshold removes a custom provider threshold so it falls back to the built-in default.
@@ -864,7 +1062,7 @@ func DeleteGlobalThreshold(providerName string) (string, bool, error) {
 
 	id := NormalizeProviderID(providerName)
 	pCfg, exists := cfg.Providers[id]
-	if !exists || (pCfg.MinBalanceKES == 0 && pCfg.MinBalanceUSD == 0 && pCfg.MinUnits == 0 && pCfg.MinCredits == 0) {
+	if !exists || (pCfg.MinBalanceKES == 0 && pCfg.MinBalanceUSD == 0 && pCfg.MinUnits == 0 && pCfg.MinCredits == 0 && len(pCfg.WarnBelow) == 0 && len(pCfg.CriticalBelow) == 0) {
 		return id, false, nil
 	}
 
@@ -872,7 +1070,9 @@ func DeleteGlobalThreshold(providerName string) (string, bool, error) {
 	pCfg.MinBalanceUSD = 0
 	pCfg.MinUnits = 0
 	pCfg.MinCredits = 0
-	if !pCfg.Enabled && pCfg.Environment == "" && pCfg.APIKeyEnv == "" && pCfg.TokenEnv == "" && pCfg.SecretKeyEnv == "" {
+	pCfg.WarnBelow = nil
+	pCfg.CriticalBelow = nil
+	if isProviderConfigEmpty(pCfg) {
 		delete(cfg.Providers, id)
 	} else {
 		cfg.Providers[id] = pCfg
@@ -883,10 +1083,10 @@ func DeleteGlobalThreshold(providerName string) (string, bool, error) {
 		return id, false, err
 	}
 	header := "# apinot Global Configuration\n# Saved automatically by apinot\n\n"
-	return id, true, os.WriteFile(path, append([]byte(header), data...), 0600)
+	return id, true, WriteFileAtomic(path, append([]byte(header), data...), 0600)
 }
 
-// SaveLocalThreshold writes a custom provider threshold into <dir>/.apinot.yaml.
+// SaveLocalThreshold writes a custom provider threshold into <dir>/.apinot.yaml without enabling unrelated providers.
 func SaveLocalThreshold(dir, providerName string, value float64, currency string) (string, error) {
 	configPath := filepath.Join(dir, ".apinot.yaml")
 	var cfg *Config
@@ -897,9 +1097,12 @@ func SaveLocalThreshold(dir, providerName string, value float64, currency string
 		}
 		cfg = &parsed
 	} else if os.IsNotExist(err) {
-		cfg = DefaultConfig()
+		cfg = &Config{Version: 1, Providers: make(map[string]ProviderConfig)}
 	} else {
 		return "", err
+	}
+	if cfg.Version == 0 {
+		cfg.Version = 1
 	}
 
 	id, err := ApplyThreshold(cfg, providerName, value, currency)
@@ -912,7 +1115,7 @@ func SaveLocalThreshold(dir, providerName string, value float64, currency string
 		return "", fmt.Errorf("failed to encode config: %w", err)
 	}
 	header := "# apinot Configuration File\n\n"
-	return id, os.WriteFile(configPath, append([]byte(header), data...), 0644)
+	return id, WriteFileAtomic(configPath, append([]byte(header), data...), 0600)
 }
 
 // DeleteLocalThreshold resets a provider's threshold in <dir>/.apinot.yaml back to default/global.
@@ -933,7 +1136,7 @@ func DeleteLocalThreshold(dir, providerName string) (string, bool, error) {
 
 	id := NormalizeProviderID(providerName)
 	pCfg, exists := cfg.Providers[id]
-	if !exists || (pCfg.MinBalanceKES == 0 && pCfg.MinBalanceUSD == 0 && pCfg.MinUnits == 0 && pCfg.MinCredits == 0) {
+	if !exists || (pCfg.MinBalanceKES == 0 && pCfg.MinBalanceUSD == 0 && pCfg.MinUnits == 0 && pCfg.MinCredits == 0 && len(pCfg.WarnBelow) == 0 && len(pCfg.CriticalBelow) == 0) {
 		return id, false, nil
 	}
 
@@ -941,14 +1144,20 @@ func DeleteLocalThreshold(dir, providerName string) (string, bool, error) {
 	pCfg.MinBalanceUSD = 0
 	pCfg.MinUnits = 0
 	pCfg.MinCredits = 0
-	cfg.Providers[id] = pCfg
+	pCfg.WarnBelow = nil
+	pCfg.CriticalBelow = nil
+	if isProviderConfigEmpty(pCfg) {
+		delete(cfg.Providers, id)
+	} else {
+		cfg.Providers[id] = pCfg
+	}
 
 	out, err := yaml.Marshal(&cfg)
 	if err != nil {
 		return id, false, err
 	}
 	header := "# apinot Configuration File\n\n"
-	return id, true, os.WriteFile(configPath, append([]byte(header), out...), 0644)
+	return id, true, WriteFileAtomic(configPath, append([]byte(header), out...), 0600)
 }
 
 // ClearGlobalThresholds resets all custom global thresholds while keeping saved webhooks intact.
@@ -958,7 +1167,10 @@ func ClearGlobalThresholds() error {
 		return fmt.Errorf("unable to determine user home directory")
 	}
 	cfg, err := LoadGlobalConfig()
-	if err != nil || cfg == nil {
+	if err != nil {
+		return err
+	}
+	if cfg == nil {
 		return nil
 	}
 	cfg.Providers = make(map[string]ProviderConfig)
@@ -967,76 +1179,134 @@ func ClearGlobalThresholds() error {
 		return err
 	}
 	header := "# apinot Global Configuration\n# Saved automatically by apinot\n\n"
-	return os.WriteFile(path, append([]byte(header), data...), 0600)
+	return WriteFileAtomic(path, append([]byte(header), data...), 0600)
 }
 
-// FormatThreshold formats the effective threshold for display along with whether it is customized.
-func FormatThreshold(id string, effective ProviderConfig, globalCfg *Config) (string, bool) {
-	isCustom := false
+func hasThresholdOverride(p ProviderConfig) bool {
+	return p.MinBalanceKES > 0 || p.MinBalanceUSD > 0 || p.MinUnits > 0 || p.MinCredits > 0 || len(p.WarnBelow) > 0 || len(p.CriticalBelow) > 0
+}
+
+// FormatThresholdWithSource formats the effective threshold and returns its provenance tag
+// ("custom (local)", "custom (global)", or "default").
+func FormatThresholdWithSource(id string, effective ProviderConfig, globalCfg, localCfg *Config) (string, string) {
+	source := "default"
 	if globalCfg != nil {
-		if gp, ok := globalCfg.Providers[id]; ok {
-			if gp.MinBalanceKES > 0 || gp.MinBalanceUSD > 0 || gp.MinUnits > 0 || gp.MinCredits > 0 {
-				isCustom = true
+		if gp, ok := globalCfg.Providers[id]; ok && hasThresholdOverride(gp) {
+			source = "custom (global)"
+		}
+	}
+	if localCfg != nil {
+		for rawID, lp := range localCfg.Providers {
+			if NormalizeProviderID(rawID) == id && hasThresholdOverride(lp) {
+				source = "custom (local)"
+				break
 			}
 		}
 	}
 
+	formatted, _ := FormatThreshold(id, effective, globalCfg)
+	return formatted, source
+}
+
+// FormatThreshold formats the effective threshold for display along with whether it is customized globally.
+func FormatThreshold(id string, effective ProviderConfig, globalCfg *Config) (string, bool) {
+	isCustom := false
+	if globalCfg != nil {
+		if gp, ok := globalCfg.Providers[id]; ok && hasThresholdOverride(gp) {
+			isCustom = true
+		}
+	}
+
+	var extra []string
+	if len(effective.WarnBelow) > 0 {
+		keys := make([]string, 0, len(effective.WarnBelow))
+		for k := range effective.WarnBelow {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			extra = append(extra, fmt.Sprintf("%s %.2f", strings.ToUpper(k), effective.WarnBelow[k]))
+		}
+	}
+
+	baseStr := "N/A"
 	switch id {
 	case "africas_talking", "paystack", "flutterwave":
 		if effective.MinBalanceUSD > 0 {
-			return fmt.Sprintf("KES %.2f / USD %.2f", effective.MinBalanceKES, effective.MinBalanceUSD), isCustom
+			baseStr = fmt.Sprintf("KES %.2f / USD %.2f", effective.MinBalanceKES, effective.MinBalanceUSD)
+		} else {
+			baseStr = fmt.Sprintf("KES %.2f", effective.MinBalanceKES)
 		}
-		return fmt.Sprintf("KES %.2f", effective.MinBalanceKES), isCustom
 	case "termii":
 		if effective.MinBalanceUSD > 0 {
-			return fmt.Sprintf("%.2f (NGN/KES) / USD %.2f", effective.MinBalanceKES, effective.MinBalanceUSD), isCustom
+			baseStr = fmt.Sprintf("%.2f (NGN/KES) / USD %.2f", effective.MinBalanceKES, effective.MinBalanceUSD)
+		} else {
+			baseStr = fmt.Sprintf("%.2f (NGN/KES)", effective.MinBalanceKES)
 		}
-		return fmt.Sprintf("%.2f (NGN/KES)", effective.MinBalanceKES), isCustom
 	case "twilio":
-		return fmt.Sprintf("USD %.2f", effective.MinBalanceUSD), isCustom
+		baseStr = fmt.Sprintf("USD %.2f", effective.MinBalanceUSD)
 	case "mobilesasa":
-		return fmt.Sprintf("%d SMS units", effective.MinUnits), isCustom
+		if effective.MinBalanceKES > 0 {
+			baseStr = fmt.Sprintf("%d SMS units / KES %.2f", effective.MinUnits, effective.MinBalanceKES)
+		} else {
+			baseStr = fmt.Sprintf("%d SMS units", effective.MinUnits)
+		}
 	case "brevo":
-		return fmt.Sprintf("%d email credits", effective.MinCredits), isCustom
+		baseStr = fmt.Sprintf("%d email credits", effective.MinCredits)
 	default:
 		return "N/A", false
 	}
+
+	if len(extra) > 0 {
+		baseStr += " / " + strings.Join(extra, " / ")
+	}
+	return baseStr, isCustom
 }
 
-// Redact safely masks a secret string so it can be logged without risk of leakage.
+// Redact safely masks a secret string in a UTF-8 safe manner so it can be logged without leakage.
 func Redact(secret string) string {
 	clean := strings.TrimSpace(secret)
-	if len(clean) == 0 {
+	runes := []rune(clean)
+	if len(runes) == 0 {
 		return "(empty)"
 	}
-	if len(clean) <= 6 {
+	if len(runes) <= 6 {
 		return "***"
 	}
-	prefix := clean[:3]
-	suffix := clean[len(clean)-3:]
-	return fmt.Sprintf("%s...%s", prefix, suffix)
+	return fmt.Sprintf("%s...%s", string(runes[:3]), string(runes[len(runes)-3:]))
 }
 
-// ScrubSecrets masks any resolved API keys or sensitive values present in error or detail text.
+// ScrubSecrets masks resolved API keys (including URL query/path-escaped variants) in output strings.
 func ScrubSecrets(text string, secrets []string) string {
 	if text == "" || len(secrets) == 0 {
 		return text
 	}
-	sorted := make([]string, len(secrets))
-	copy(sorted, secrets)
-	sort.Slice(sorted, func(i, j int) bool {
-		return len(sorted[i]) > len(sorted[j])
+	candidates := make([]string, 0, len(secrets)*3)
+	for _, s := range secrets {
+		if len(s) < 6 {
+			continue
+		}
+		candidates = append(candidates, s)
+		if qe := url.QueryEscape(s); qe != s && len(qe) >= 6 {
+			candidates = append(candidates, qe)
+		}
+		if pe := url.PathEscape(s); pe != s && pe != url.QueryEscape(s) && len(pe) >= 6 {
+			candidates = append(candidates, pe)
+		}
+	}
+	sort.Slice(candidates, func(i, j int) bool {
+		return len(candidates[i]) > len(candidates[j])
 	})
 	out := text
-	for _, s := range sorted {
-		if len(s) >= 6 && strings.Contains(out, s) {
-			out = strings.ReplaceAll(out, s, "[REDACTED]")
+	for _, c := range candidates {
+		if strings.Contains(out, c) {
+			out = strings.ReplaceAll(out, c, "[REDACTED]")
 		}
 	}
 	return out
 }
 
-// SanitizeError removes sensitive URL query parameters, userinfo, and webhook tokens from errors.
+// SanitizeError removes sensitive URL query parameters, userinfo, Twilio account SIDs, and webhook tokens from errors.
 func SanitizeError(err error) string {
 	if err == nil {
 		return ""
@@ -1044,9 +1314,13 @@ func SanitizeError(err error) string {
 	var urlErr *url.Error
 	if errors.As(err, &urlErr) {
 		safeURL := sanitizeURLString(urlErr.URL, false)
-		return fmt.Sprintf("%s %q: %v", urlErr.Op, safeURL, urlErr.Err)
+		innerErr := ""
+		if urlErr.Err != nil {
+			innerErr = inlineQuerySecretRe.ReplaceAllString(urlErr.Err.Error(), "$1=***")
+		}
+		return fmt.Sprintf("%s %q: %s", urlErr.Op, safeURL, innerErr)
 	}
-	return err.Error()
+	return inlineQuerySecretRe.ReplaceAllString(err.Error(), "$1=***")
 }
 
 // SanitizeWebhookError removes the entire URL path and query string from webhook errors,
@@ -1058,15 +1332,19 @@ func SanitizeWebhookError(err error) string {
 	var urlErr *url.Error
 	if errors.As(err, &urlErr) {
 		safeURL := sanitizeURLString(urlErr.URL, true)
-		return fmt.Sprintf("%s %q: %v", urlErr.Op, safeURL, urlErr.Err)
+		innerErr := ""
+		if urlErr.Err != nil {
+			innerErr = inlineQuerySecretRe.ReplaceAllString(urlErr.Err.Error(), "$1=***")
+		}
+		return fmt.Sprintf("%s %q: %s", urlErr.Op, safeURL, innerErr)
 	}
-	return err.Error()
+	return inlineQuerySecretRe.ReplaceAllString(err.Error(), "$1=***")
 }
 
 func sanitizeURLString(raw string, redactPath bool) string {
 	u, err := url.Parse(raw)
 	if err != nil {
-		return Redact(raw)
+		return "[REDACTED_URL]"
 	}
 	u.User = nil
 	if u.RawQuery != "" {
@@ -1081,11 +1359,19 @@ func sanitizeURLString(raw string, redactPath bool) string {
 		u.RawPath = ""
 		return u.String()
 	}
-	lowerHost := strings.ToLower(u.Host)
-	if strings.Contains(lowerHost, "discord.com") && strings.Contains(u.Path, "/api/webhooks/") {
+	lowerHost := strings.ToLower(u.Hostname())
+	if (strings.Contains(lowerHost, "discord.com") || strings.Contains(lowerHost, "discordapp.com")) && strings.Contains(u.Path, "/api/webhooks/") {
 		u.Path = "/api/webhooks/***"
-	} else if strings.Contains(lowerHost, "hooks.slack.com") && strings.Contains(u.Path, "/services/") {
+	} else if strings.Contains(lowerHost, "slack.com") && strings.Contains(u.Path, "/services/") {
 		u.Path = "/services/***"
+	} else if idx := strings.Index(u.Path, "/Accounts/"); idx >= 0 {
+		rest := u.Path[idx+len("/Accounts/"):]
+		if slash := strings.Index(rest, "/"); slash >= 0 {
+			u.Path = u.Path[:idx] + "/Accounts/***" + rest[slash:]
+		} else {
+			u.Path = u.Path[:idx] + "/Accounts/***"
+		}
+		u.RawPath = ""
 	}
 	return u.String()
 }

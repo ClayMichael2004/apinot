@@ -351,7 +351,7 @@ templ DocsUserManualPage() {
 								<tbody class="divide-y divide-gray-200">
 									<tr>
 										<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">ui -p, --port</td>
-										<td class="py-2.5 px-5 text-gray-700">Starts the local documentation UI server (default port 8080).</td>
+										<td class="py-2.5 px-5 text-gray-700">Starts the local documentation UI server on 127.0.0.1 (default port 8080; requires webui build or standalone apinot-web).</td>
 									</tr>
 									<tr>
 										<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">version / -v</td>
@@ -387,7 +387,7 @@ templ DocsUserManualPage() {
 								<td class="py-2.5 px-4 font-medium">Africa's Talking</td>
 								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">BALANCE</td>
 								<td class="py-2.5 px-4 font-mono text-xs font-semibold text-[#171a21]">AT_API_KEY, AT_USERNAME</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-gray-600">AFRICASTALKING_API_KEY, AFRICA_TALKING_KEY, AFRICAS_TALKING_API_KEY, AFRICASTALKING_USERNAME</td>
+								<td class="py-2.5 px-4 font-mono text-xs text-gray-600">AFRICASTALKING_API_KEY, AFRICA_TALKING_KEY, AFRICAS_TALKING_API_KEY, AFRICASTALKING_USERNAME, AFRICA_TALKING_USERNAME, AFRICAS_TALKING_USERNAME</td>
 							</tr>
 							<tr>
 								<td class="py-2.5 px-4 font-medium">Mobile Sasa</td>
@@ -427,19 +427,19 @@ templ DocsUserManualPage() {
 							</tr>
 							<tr>
 								<td class="py-2.5 px-4 font-medium">M-Pesa Daraja</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-gray-600">HEALTH</td>
+								<td class="py-2.5 px-4 font-mono text-xs text-gray-600">PROBE</td>
 								<td class="py-2.5 px-4 font-mono text-xs font-semibold text-[#171a21]">MPESA_CONSUMER_KEY, MPESA_CONSUMER_SECRET, MPESA_ENV</td>
 								<td class="py-2.5 px-4 font-mono text-xs text-gray-600">DARAJA_CONSUMER_KEY, DARAJA_CONSUMER_SECRET, MPESA_KEY, MPESA_SECRET, DARAJA_ENV</td>
 							</tr>
 							<tr>
 								<td class="py-2.5 px-4 font-medium">Wasiliana</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-gray-600">HEALTH</td>
+								<td class="py-2.5 px-4 font-mono text-xs text-gray-600">PROBE</td>
 								<td class="py-2.5 px-4 font-mono text-xs font-semibold text-[#171a21]">WASILIANA_API_KEY</td>
 								<td class="py-2.5 px-4 font-mono text-xs text-gray-600">WASILIANA_KEY, WASILIANA_TOKEN</td>
 							</tr>
 							<tr>
 								<td class="py-2.5 px-4 font-medium">OpenAI</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-gray-600">HEALTH</td>
+								<td class="py-2.5 px-4 font-mono text-xs text-gray-600">PROBE</td>
 								<td class="py-2.5 px-4 font-mono text-xs font-semibold text-[#171a21]">OPENAI_API_KEY</td>
 								<td class="py-2.5 px-4 font-mono text-xs text-gray-600">OPENAI_KEY</td>
 							</tr>
@@ -533,7 +533,7 @@ templ DocsUserManualPage() {
 				<div class="bg-white border border-gray-300 rounded-lg overflow-hidden">
 					<div class="bg-gray-50 border-b border-gray-200 px-5 py-3 flex flex-wrap items-baseline justify-between gap-2">
 						<h2 class="text-base font-bold text-[#0f2d52]">Built-in Default Thresholds &amp; YAML Keys</h2>
-						<span class="text-xs text-gray-600">All providers also accept currency-keyed warn_below / critical_below maps (e.g. warn_below: &#123; NGN: 50000 &#125;).</span>
+						<span class="text-xs text-gray-600">All currency, Mobile Sasa (UNITS/KES), and Brevo (CREDITS) checks also honor currency/unit-keyed warn_below / critical_below maps.</span>
 					</div>
 					<div class="overflow-x-auto">
 						<table class="w-full text-left border-collapse text-sm">
@@ -637,7 +637,7 @@ templ DocsUserManualPage() {
 							</tr>
 							<tr>
 								<td class="py-2.5 px-4 font-medium">M-Pesa Daraja (Ratiba / Bonga / Pull / Bill Manager / C2B)</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">1050–1051, 6000–6011, ResponseCode 1000–1001, rescode 200/409, C2B00011–C2B00016</td>
+								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">1050–1051, 6000–6001, 6004–6011, ResponseCode 1000–1001, rescode 200/409, C2B00011–C2B00016</td>
 								<td class="py-2.5 px-4 text-gray-700">Ratiba duplicate/invalid standing orders, Lipa na Bonga points errors, Pull transaction windows, Bill Manager conflicts, and C2B validation rejections.</td>
 							</tr>
 							<tr>
@@ -663,7 +663,7 @@ templ DocsUserManualPage() {
 							<tr>
 								<td class="py-2.5 px-4 font-medium">Twilio</td>
 								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">All 3,047 official Error &amp; Warning Dictionary codes</td>
-								<td class="py-2.5 px-4 text-gray-700">Complete offline Twilio Error &amp; Warning Dictionary (10xxx–90xxx+, including 20xxx Auth, 21xxx REST validation like 21211/21608/21610, 30xxx carrier failures 30001–30008, and 6-digit codes) plus HTTP 400–503 with Twilio context.</td>
+								<td class="py-2.5 px-4 text-gray-700">Complete offline Twilio Error &amp; Warning Dictionary (10xxx–90xxx+, including 20xxx Auth, 21xxx REST validation like 21211/21608/21610, 30xxx carrier failures 30001–30008, and 6-digit codes) plus HTTP 400, 403, 404, 410, 503 with Twilio context.</td>
 							</tr>
 							<tr>
 								<td class="py-2.5 px-4 font-medium">OpenAI</td>
@@ -705,8 +705,8 @@ templ DocsReleaseNotesPage() {
 		<section class="bg-white text-[#171a21] py-12 border-b border-gray-200">
 			<div class="w-[92%] mx-auto">
 				<div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-gray-200">
-					<h2 class="text-2xl font-bold text-[#0f2d52] font-mono">v0.1.0-dev</h2>
-					<span class="text-sm font-medium text-gray-600">Initial Core, Watchdog &amp; Multi-Provider Release</span>
+					<h2 class="text-2xl font-bold text-[#0f2d52] font-mono">v0.1.2</h2>
+					<span class="text-sm font-medium text-gray-600">Full Catalog, Multi-Currency &amp; Hardened V1 Release</span>
 				</div>
 				<p class="mt-4 text-sm text-[#171a21] leading-relaxed max-w-4xl">
 					First release of apinot providing unified live balance monitoring, credential verification, offline error diagnostics, and automated desktop and team webhook alerts across African and global developer platforms.
@@ -786,7 +786,7 @@ templ DocsTipsPage() {
 
 				@CommandBlock(
 					"4. Block git push automatically whenever credentials fail or balances are depleted:",
-					"printf \"apinot check --strict\\n\" >> .git/hooks/pre-push && chmod +x .git/hooks/pre-push",
+					"printf \"#!/bin/sh\\napinot check --strict\\n\" > .git/hooks/pre-push && chmod +x .git/hooks/pre-push",
 				)
 
 				@CommandBlock(

@@ -55,3 +55,39 @@ func TestTwilioHTTPFixtures(t *testing.T) {
 		})
 	}
 }
+
+func TestTwilioNonUSDAndNaNGuards(t *testing.T) {
+	srvEUR := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"account_sid":"AC123","balance":"4.00","currency":"EUR"}`))
+	}))
+	defer srvEUR.Close()
+
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, ".env"), []byte("TWILIO_ACCOUNT_SID=AC123456\nTWILIO_AUTH_TOKEN=tok_secret_123\n"), 0644)
+
+	p := &twilio.TwilioProvider{}
+	resEUR, _ := p.CheckWithBaseURL(&providers.CheckContext{
+		Ctx:      context.Background(),
+		Client:   srvEUR.Client(),
+		Resolver: config.NewSecretResolver(dir),
+		Config:   config.ProviderConfig{MinBalanceUSD: 10.0},
+	}, srvEUR.URL)
+	if resEUR.Status != model.StatusWarn || resEUR.Value != "EUR 4.00" {
+		t.Fatalf("expected StatusWarn EUR 4.00 (< 10.0), got status=%s val=%q", resEUR.Status, resEUR.Value)
+	}
+
+	srvNaN := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"account_sid":"AC123","balance":"NaN","currency":"USD"}`))
+	}))
+	defer srvNaN.Close()
+	resNaN, _ := p.CheckWithBaseURL(&providers.CheckContext{
+		Ctx:      context.Background(),
+		Client:   srvNaN.Client(),
+		Resolver: config.NewSecretResolver(dir),
+	}, srvNaN.URL)
+	if resNaN.Status != model.StatusUnknown {
+		t.Fatalf("expected StatusUnknown for NaN balance, got %s", resNaN.Status)
+	}
+}

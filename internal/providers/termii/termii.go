@@ -31,10 +31,10 @@ func (p *TermiiProvider) Detect(r *config.SecretResolver) bool {
 }
 
 type termiiResponse struct {
-	User     string  `json:"user"`
-	Balance  float64 `json:"balance"`
-	Currency string  `json:"currency"`
-	Message  string  `json:"message,omitempty"`
+	User     string   `json:"user"`
+	Balance  *float64 `json:"balance"`
+	Currency string   `json:"currency"`
+	Message  string   `json:"message,omitempty"`
 }
 
 func (p *TermiiProvider) Check(cc *providers.CheckContext) (*model.ProviderResult, error) {
@@ -60,6 +60,14 @@ func (p *TermiiProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBa
 	}
 
 	baseURL := "https://api.ng.termii.com/api/get-balance"
+	if customBase, _ := cc.Resolver.ResolveFirst("TERMII_BASE_URL"); strings.HasPrefix(strings.ToLower(customBase), "https://") {
+		cleanBase := strings.TrimRight(customBase, "/")
+		if strings.HasSuffix(cleanBase, "/api/get-balance") {
+			baseURL = cleanBase
+		} else {
+			baseURL = cleanBase + "/api/get-balance"
+		}
+	}
 	if overrideBaseURL != "" {
 		baseURL = strings.TrimRight(overrideBaseURL, "/")
 	}
@@ -95,7 +103,7 @@ func (p *TermiiProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBa
 
 	if resp.StatusCode != http.StatusOK {
 		res.Status = model.StatusCritical
-		res.Error = fmt.Sprintf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		res.Error = fmt.Sprintf("HTTP %d: %s", resp.StatusCode, providers.TruncateErrorSnippet(body, 280))
 		return res, nil
 	}
 
@@ -105,23 +113,38 @@ func (p *TermiiProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBa
 		res.Error = "Invalid JSON response from Termii"
 		return res, nil
 	}
+	if data.Balance == nil {
+		res.Status = model.StatusCritical
+		if msg := strings.TrimSpace(data.Message); msg != "" {
+			res.Error = fmt.Sprintf("Termii API error: %s", msg)
+		} else {
+			res.Error = "Termii response missing balance field"
+		}
+		return res, nil
+	}
 
+	balance := *data.Balance
 	curr := strings.ToUpper(strings.TrimSpace(data.Currency))
 	if curr == "" {
 		curr = "NGN"
 	}
 
-	res.Value = fmt.Sprintf("%s %.2f", curr, data.Balance)
+	res.Value = fmt.Sprintf("%s %.2f", curr, balance)
 
 	defaultWarn := 1000.0
-	if curr == "USD" {
+	switch curr {
+	case "USD", "GBP", "EUR", "CAD", "AUD":
 		defaultWarn = 5.0
+	case "NGN":
+		if cc.Config.MinBalanceKES > 0 {
+			defaultWarn = cc.Config.MinBalanceKES
+		}
 	}
 	warn, crit, hasCrit := cc.Config.ResolveCurrencyThresholds(curr, defaultWarn)
-	st, msg, warnPtr, critPtr := providers.EvaluateNumericThreshold(curr, data.Balance, warn, crit, hasCrit)
+	st, msg, warnPtr, critPtr := providers.EvaluateNumericThreshold(curr, balance, warn, crit, hasCrit)
 	res.Balances = []model.BalanceMetric{
 		{
-			Amount:        data.Balance,
+			Amount:        balance,
 			Currency:      curr,
 			WarnBelow:     warnPtr,
 			CriticalBelow: critPtr,

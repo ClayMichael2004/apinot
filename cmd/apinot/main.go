@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -21,8 +22,19 @@ import (
 
 var version = "0.1.0-dev"
 
+type exitCoder interface {
+	ExitCode() int
+}
+
 func main() {
 	if err := commands.Execute(version); err != nil {
+		var ec exitCoder
+		if errors.As(err, &ec) {
+			if err.Error() != "" {
+				fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			}
+			os.Exit(ec.ExitCode())
+		}
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}

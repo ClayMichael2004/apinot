@@ -19,6 +19,7 @@ var (
 	flagJSON       bool
 	flagStrict     bool
 	flagAll        bool
+	flagQuiet      bool
 	flagTimeout    int
 	flagDir        string
 	flagThresholds []string
@@ -42,7 +43,7 @@ func validateFailOn(failOn string) error {
 // evaluateCIExitCode enforces non-zero exits for strict/CI gates:
 //   - 0: OK (or soft WARN when --fail-on=critical)
 //   - 1: Zero providers evaluated under gate mode, or CRITICAL failure
-//   - 2: WARN under --strict / --fail-on=warn
+//   - 2: WARN / UNKNOWN under --strict / --fail-on=warn
 func evaluateCIExitCode(res *engine.EngineResult, strict bool, failOn string) int {
 	cleanFailOn := strings.ToLower(strings.TrimSpace(failOn))
 	if !strict && cleanFailOn == "" {
@@ -54,7 +55,7 @@ func evaluateCIExitCode(res *engine.EngineResult, strict bool, failOn string) in
 	if res.CritCount > 0 {
 		return 1
 	}
-	if res.WarnCount > 0 {
+	if res.WarnCount > 0 || res.UnknownCount > 0 {
 		if cleanFailOn == "critical" {
 			return 0
 		}
@@ -73,6 +74,9 @@ Use --json for automated scripts/extensions, or --strict / --fail-on for CI/CD d
   apinot check --strict --no-dotenv --fail-on=critical
   apinot check --provider paystack,daraja --dry-run`,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if flagTimeout <= 0 {
+			return fmt.Errorf("--timeout must be greater than 0 ms (got %d)", flagTimeout)
+		}
 		if err := validateFailOn(flagFailOn); err != nil {
 			return err
 		}
@@ -98,6 +102,7 @@ Use --json for automated scripts/extensions, or --strict / --fail-on for CI/CD d
 			return err
 		}
 		eng := engine.NewEngine(cfg, resolver)
+		defer eng.CloseIdleConnections()
 
 		opts := engine.CheckOptions{
 			Timeout:   time.Duration(flagTimeout) * time.Millisecond,
@@ -115,17 +120,21 @@ Use --json for automated scripts/extensions, or --strict / --fail-on for CI/CD d
 		if err != nil {
 			return fmt.Errorf("check failed: %w", err)
 		}
+		if ctx.Err() != nil {
+			return &ExitError{Code: 130, Err: fmt.Errorf("check interrupted")}
+		}
 
+		exitCode := evaluateCIExitCode(result, flagStrict, flagFailOn)
 		if flagJSON {
 			if err := ui.RenderJSON(result); err != nil {
 				return err
 			}
-		} else {
+		} else if !flagQuiet || exitCode != 0 || result.HasFailures() {
 			ui.RenderTable(result)
 		}
 
-		if exitCode := evaluateCIExitCode(result, flagStrict, flagFailOn); exitCode != 0 {
-			os.Exit(exitCode)
+		if exitCode != 0 {
+			return &ExitError{Code: exitCode}
 		}
 
 		return nil
@@ -136,6 +145,7 @@ func init() {
 	checkCmd.Flags().BoolVarP(&flagJSON, "json", "j", false, "Output results as JSON")
 	checkCmd.Flags().BoolVarP(&flagStrict, "strict", "s", false, "Exit non-zero if any API fails, warns, or 0 providers match")
 	checkCmd.Flags().BoolVarP(&flagAll, "all", "a", false, "Check all providers even if credentials are not in .env")
+	checkCmd.Flags().BoolVarP(&flagQuiet, "quiet", "q", false, "Suppress table output when all checks pass")
 	checkCmd.Flags().IntVarP(&flagTimeout, "timeout", "t", 6000, "Global timeout in milliseconds")
 	checkCmd.Flags().StringVarP(&flagDir, "dir", "d", ".", "Directory to search for .env or .apinot.yaml")
 	checkCmd.Flags().StringArrayVar(&flagThresholds, "threshold", nil, "Override provider warning threshold (e.g. --threshold at=2000)")

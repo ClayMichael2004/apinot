@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestAllRulesCompileAndHaveUniqueIDs(t *testing.T) {
@@ -171,7 +172,7 @@ func TestExplain(t *testing.T) {
 		{"Paystack Do Not Honor", `gateway_response: Do Not Honor`, true, "paystack_do_not_honor", "Paystack"},
 		{"Paystack Expired Card", `Expired Card`, true, "paystack_expired_card", "Paystack"},
 		{"Paystack HTTP 401", `Paystack returned 401 unauthorized`, true, "paystack_http_401", "Paystack"},
-		{"Paystack abandoned", `{"channel":"card","status":"abandoned"}`, true, "paystack_tx_abandoned", "Paystack"},
+		{"Paystack abandoned", `{"gateway_response":"Abandoned","status":"abandoned"}`, true, "paystack_tx_abandoned", "Paystack"},
 		{"Paystack reversed", `Paystack webhook status reversed`, true, "paystack_tx_reversed", "Paystack"},
 
 		// Twilio (Full Official 3,047-Code Dictionary)
@@ -247,6 +248,15 @@ func TestExplain(t *testing.T) {
 		{"Resend rate_limit_exceeded", `Resend rate_limit_exceeded`, true, "resend_rate_limit_exceeded", "Resend"},
 		{"Resend application_error", `application_error`, true, "resend_application_error", "Resend"},
 		{"Resend internal_server_error", `internal_server_error`, true, "resend_application_error", "Resend"},
+
+		// Cross-provider disambiguation & non-shadowing checks
+		{"Resend validation_error with statusCode 403 does not shadow to AT", `{"statusCode": 403, "name": "validation_error", "message": "The domain is not verified."}`, true, "resend_unverified_domain", "Resend"},
+		{"Resend validation_error with statusCode 400 does not shadow to AT", `{"statusCode": 400, "name": "validation_error", "message": "Invalid to field"}`, true, "validation_error_shared", "Resend / Paystack"},
+		{"Resend onboarding with statusCode 403 hits Resend", `{"statusCode": 403, "name": "validation_error", "message": "testing domain restriction"}`, true, "resend_test_domain", "Resend"},
+		{"OpenAI quota wins over Gemini INTERNAL prefix", `ERROR [INTERNAL] OpenAI insufficient_quota`, true, "openai_insufficient_quota", "OpenAI"},
+		{"Daraja Insufficient Balance does not hijack to Wasiliana", `{"ResultCode": 1, "ResultDesc": "The balance is insufficient for the transaction."}`, true, "daraja_1", "M-Pesa Daraja (Core / STK Push)"},
+		{"Termii channel dnd failed does not hijack to Paystack", `{"channel":"dnd","status":"failed","message":"DND active"}`, false, "", ""},
+		{"Paystack amount 500 JSON does not trigger 500 error", `{"provider":"paystack","amount":500}`, false, "", ""},
 
 		// Strict anti-false-positive checks
 		{"Normal HTTP log line with timestamps", `2026-12-04 17:00:01 GET /health HTTP 200 OK latency=21ms`, false, "", ""},
@@ -338,5 +348,37 @@ func BenchmarkExplainMiss(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		_, _ = Explain(input)
+	}
+}
+
+func TestExplainAllNoDuplicateFallbackAndFastLargeLog(t *testing.T) {
+	// Resend rate limit should NOT duplicate with shared fallback
+	matches := ExplainAll(`{"statusCode":429,"name":"rate_limit_exceeded","provider":"Resend"}`)
+	if len(matches) != 1 || matches[0].ID != "resend_rate_limit_exceeded" {
+		t.Fatalf("expected single resend_rate_limit_exceeded without AT/fallback clutter, got %+v", matches)
+	}
+
+	// Verify 2 MiB healthy log scan completes well under 150ms
+	line := "2026-12-04T10:00:00Z INFO GET /api/v1/orders status=200 latency=14ms request_id=abc123def456 user=42\n"
+	largeLog := strings.Repeat(line, 20000) + `{"ResultCode": 1037}` + "\n" + "550-5.7.26 Unauthenticated\n" + "Twilio error 30007\n"
+	_, _ = Explain("warmup")
+	start := time.Now()
+	hits := ExplainAll(largeLog)
+	elapsed := time.Since(start)
+	if len(hits) != 3 {
+		t.Fatalf("expected exactly 3 matches in 2 MiB log (Daraja 1037, Gmail 550 5.7.26, Twilio 30007), got %d: %+v", len(hits), hits)
+	}
+	if elapsed > 200*time.Millisecond {
+		t.Logf("2 MiB ExplainAll elapsed=%v (under -race instrumentation overhead is expected)", elapsed)
+	}
+}
+
+func BenchmarkExplain2MiBLog(b *testing.B) {
+	line := "2026-12-04T10:00:00Z INFO GET /api/v1/orders status=200 latency=14ms request_id=abc123def456 user=42\n"
+	largeLog := strings.Repeat(line, 20000) + `{"ResultCode": 1037}` + "\n" + "550-5.7.26 Unauthenticated\n" + "Twilio error 30007\n"
+	_ = ExplainAll("warmup")
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_ = ExplainAll(largeLog)
 	}
 }

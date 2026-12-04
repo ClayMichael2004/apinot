@@ -61,19 +61,19 @@ func TestEnginePanicIsolationAndCustomTimeout(t *testing.T) {
 	cfg := &config.Config{
 		Version: 1,
 		Providers: map[string]config.ProviderConfig{
-			"test_panic_provider":    {Enabled: true},
-			"test_deadline_provider": {Enabled: true},
+			"test_panic_provider":    {Enabled: config.BoolPtr(true)},
+			"test_deadline_provider": {Enabled: config.BoolPtr(true)},
 			// Disable real network providers for isolated unit test
-			"africas_talking": {Enabled: false},
-			"mobilesasa":      {Enabled: false},
-			"paystack":        {Enabled: false},
-			"twilio":          {Enabled: false},
-			"brevo":           {Enabled: false},
-			"flutterwave":     {Enabled: false},
-			"termii":          {Enabled: false},
-			"wasiliana":       {Enabled: false},
-			"daraja":          {Enabled: false},
-			"openai":          {Enabled: false},
+			"africas_talking": {Enabled: config.BoolPtr(false)},
+			"mobilesasa":      {Enabled: config.BoolPtr(false)},
+			"paystack":        {Enabled: config.BoolPtr(false)},
+			"twilio":          {Enabled: config.BoolPtr(false)},
+			"brevo":           {Enabled: config.BoolPtr(false)},
+			"flutterwave":     {Enabled: config.BoolPtr(false)},
+			"termii":          {Enabled: config.BoolPtr(false)},
+			"wasiliana":       {Enabled: config.BoolPtr(false)},
+			"daraja":          {Enabled: config.BoolPtr(false)},
+			"openai":          {Enabled: config.BoolPtr(false)},
 		},
 	}
 
@@ -162,19 +162,19 @@ func TestEngineBlocksRedirectsAndScrubsSecrets(t *testing.T) {
 	cfg := &config.Config{
 		Version: 1,
 		Providers: map[string]config.ProviderConfig{
-			"test_redirect_secret": {Enabled: true},
-			"test_panic_provider":  {Enabled: false},
-			"test_deadline_provider": {Enabled: false},
-			"africas_talking":      {Enabled: false},
-			"mobilesasa":           {Enabled: false},
-			"paystack":             {Enabled: false},
-			"twilio":               {Enabled: false},
-			"brevo":                {Enabled: false},
-			"flutterwave":          {Enabled: false},
-			"termii":               {Enabled: false},
-			"wasiliana":            {Enabled: false},
-			"daraja":               {Enabled: false},
-			"openai":               {Enabled: false},
+			"test_redirect_secret": {Enabled: config.BoolPtr(true)},
+			"test_panic_provider":  {Enabled: config.BoolPtr(false)},
+			"test_deadline_provider": {Enabled: config.BoolPtr(false)},
+			"africas_talking":      {Enabled: config.BoolPtr(false)},
+			"mobilesasa":           {Enabled: config.BoolPtr(false)},
+			"paystack":             {Enabled: config.BoolPtr(false)},
+			"twilio":               {Enabled: config.BoolPtr(false)},
+			"brevo":                {Enabled: config.BoolPtr(false)},
+			"flutterwave":          {Enabled: config.BoolPtr(false)},
+			"termii":               {Enabled: config.BoolPtr(false)},
+			"wasiliana":            {Enabled: config.BoolPtr(false)},
+			"daraja":               {Enabled: config.BoolPtr(false)},
+			"openai":               {Enabled: config.BoolPtr(false)},
 		},
 	}
 
@@ -346,7 +346,7 @@ func (p *multiAccountTestProvider) Check(cc *providers.CheckContext) (*model.Pro
 		Category: p.Category(),
 		Mode:     p.Mode(),
 		Status:   model.StatusOK,
-		Value:    key,
+		Value:    cc.Config.APIKeyEnv + ":" + config.Redact(key),
 	}, nil
 }
 
@@ -384,10 +384,10 @@ func TestEngineNamedMultiAccountChecksAndTagFiltering(t *testing.T) {
 	if allRes.Total != 2 {
 		t.Fatalf("expected 2 named check results, got %d (%+v)", allRes.Total, allRes.Results)
 	}
-	if allRes.Results[0].ID != "acct-kenya" || allRes.Results[0].Value != "ke_123456" {
+	if allRes.Results[0].ID != "acct-kenya" || allRes.Results[0].Value != "ACCT_KE_KEY:ke_...456" {
 		t.Fatalf("unexpected first multi-account result: %+v", allRes.Results[0])
 	}
-	if allRes.Results[1].ID != "acct-nigeria" || allRes.Results[1].Value != "ng_654321" {
+	if allRes.Results[1].ID != "acct-nigeria" || allRes.Results[1].Value != "ACCT_NG_KEY:ng_...321" {
 		t.Fatalf("unexpected second multi-account result: %+v", allRes.Results[1])
 	}
 
@@ -413,5 +413,42 @@ func TestEngineNamedMultiAccountChecksAndTagFiltering(t *testing.T) {
 	})
 	if err != nil || dryRes.Total != 1 || !strings.Contains(dryRes.Results[0].Details, "ready") {
 		t.Fatalf("expected DryRun to detect custom APIKeyEnv as ready, got %+v err=%v", dryRes, err)
+	}
+}
+
+func TestEngineNamedCheckCollisionUnknownCountAndProviderExplain(t *testing.T) {
+	providers.Register(&missingKeyTestProvider{})
+
+	dir := t.TempDir()
+	// Both a named check whose name equals a flat provider ID AND the flat provider itself run without overwriting.
+	cfg := &config.Config{
+		Version: 1,
+		Providers: map[string]config.ProviderConfig{
+			"test_explicit_missing": {Enabled: config.BoolPtr(true)},
+		},
+		Checks: []config.CheckConfig{
+			{
+				Name:     "test_explicit_missing",
+				Provider: "test_explicit_missing",
+			},
+		},
+		ExplicitProviders: map[string]bool{
+			"test_explicit_missing": true,
+		},
+	}
+
+	eng := engine.NewEngine(cfg, config.NewSecretResolver(dir))
+	defer eng.CloseIdleConnections()
+
+	res, err := eng.Run(context.Background(), engine.CheckOptions{
+		Timeout:   5 * time.Second,
+		Directory: dir,
+		Providers: []string{"test_explicit_missing"},
+	})
+	if err != nil {
+		t.Fatalf("engine.Run failed: %v", err)
+	}
+	if res.Total != 2 || len(res.Results) != 2 {
+		t.Fatalf("expected 2 distinct results without map collision, got total=%d results=%+v", res.Total, res.Results)
 	}
 }

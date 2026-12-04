@@ -104,3 +104,27 @@ func TestTermiiThresholdsAndErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestTermiiMissingBalanceFieldFailsCritical(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"message":"Invalid API key"}`))
+	}))
+	defer srv.Close()
+
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, ".env"), []byte("TERMII_API_KEY=TL_TEST_KEY\n"), 0644)
+
+	p := &termii.TermiiProvider{}
+	res, err := p.CheckWithBaseURL(&providers.CheckContext{
+		Ctx:      context.Background(),
+		Client:   srv.Client(),
+		Resolver: config.NewSecretResolver(dir),
+	}, srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Status != model.StatusCritical || !strings.Contains(res.Error, "Invalid API key") {
+		t.Fatalf("expected StatusCritical surfacing Termii error message, got status=%s err=%q", res.Status, res.Error)
+	}
+}

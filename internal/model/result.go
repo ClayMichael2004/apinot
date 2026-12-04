@@ -43,7 +43,7 @@ type ProviderResult struct {
 	Value     string          `json:"value"`
 	Balances  []BalanceMetric `json:"balances,omitempty"`
 	Details   string          `json:"details,omitempty"`
-	Latency    time.Duration   `json:"latency"`
+	Latency   time.Duration `json:"-"`
 	Timestamp  time.Time       `json:"timestamp"`
 	Error      string          `json:"error,omitempty"`
 	Suggestion string          `json:"suggestion,omitempty"`

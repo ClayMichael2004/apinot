@@ -51,11 +51,11 @@ func (p *WasilianaProvider) CheckWithBaseURL(cc *providers.CheckContext, overrid
 	}
 
 	// Validate API key structure
-	if !strings.HasPrefix(key, "wk_") && len(key) < 16 {
+	if !(strings.HasPrefix(key, "wk_") && len(key) >= 12) && len(key) < 16 {
 		res.Latency = time.Since(start)
 		res.Status = model.StatusWarn
 		res.Value = "Unusual Key Format"
-		res.Details = "Expected Wasiliana key with wk_ prefix"
+		res.Details = "Expected Wasiliana key with wk_ prefix (or >= 16 characters)"
 		return res, nil
 	}
 
@@ -66,24 +66,35 @@ func (p *WasilianaProvider) CheckWithBaseURL(cc *providers.CheckContext, overrid
 			probeURL = strings.TrimRight(overrideBaseURL, "/")
 		}
 		req, err := http.NewRequestWithContext(cc.Ctx, http.MethodHead, probeURL, nil)
-		if err == nil {
-			req.Header.Set("User-Agent", "apinot-CLI/0.1.0")
-			resp, reqErr := cc.Client.Do(req)
+		if err != nil {
 			res.Latency = time.Since(start)
-			if reqErr != nil {
-				res.Status = model.StatusCritical
-				res.Value = "Gateway Unreachable"
-				res.Error = fmt.Sprintf("Network error: %s", config.SanitizeError(reqErr))
-				return res, nil
-			}
-			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4*1024))
-			resp.Body.Close()
-
-			res.Value = "Gateway Reachable (Key Unverified)"
-			res.Status = model.StatusUnverified
-			res.Details = "Gateway TLS reachable and key format valid; Wasiliana does not expose a balance or token-check endpoint"
+			res.Status = model.StatusCritical
+			res.Error = config.SanitizeError(err)
 			return res, nil
 		}
+		req.Header.Set("User-Agent", "apinot-CLI/0.1.0")
+		resp, reqErr := cc.Client.Do(req)
+		res.Latency = time.Since(start)
+		if reqErr != nil {
+			res.Status = model.StatusCritical
+			res.Value = "Gateway Unreachable"
+			res.Error = fmt.Sprintf("Network error: %s", config.SanitizeError(reqErr))
+			return res, nil
+		}
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4*1024))
+		resp.Body.Close()
+
+		if resp.StatusCode >= http.StatusInternalServerError {
+			res.Status = model.StatusCritical
+			res.Value = fmt.Sprintf("HTTP %d Gateway Error", resp.StatusCode)
+			res.Error = fmt.Sprintf("Wasiliana gateway returned HTTP %d", resp.StatusCode)
+			return res, nil
+		}
+
+		res.Value = "Gateway Reachable (Key Unverified)"
+		res.Status = model.StatusUnverified
+		res.Details = "Gateway TLS reachable and key format valid; Wasiliana does not expose a balance or token-check endpoint"
+		return res, nil
 	}
 
 	res.Latency = time.Since(start)

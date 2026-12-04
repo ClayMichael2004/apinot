@@ -37,7 +37,7 @@ var paystackRules = []Rule{
 	{
 		ID:          "paystack_invalid_pin",
 		Provider:    "Paystack",
-		PatternRaw:  `(?i)(?:gateway_response|paystack).*\bInvalid\s+PIN\b|\bInvalid\s+PIN\b.*(?:paystack|card|transaction)`,
+		PatternRaw:  `(?i)(?:(?:gateway_response|paystack)[^\n]{0,80}\bInvalid\s+PIN\b|\bInvalid\s+PIN\b[^\n]{0,80}(?:paystack|card|transaction))`,
 		Title:       "Paystack Gateway Decline: Invalid Card PIN",
 		Explanation: "The cardholder entered an incorrect PIN or card authorization secret during verification.",
 		Action:      "Prompt the customer to retry payment and carefully verify their card PIN.",
@@ -53,7 +53,7 @@ var paystackRules = []Rule{
 	{
 		ID:          "paystack_validation_error",
 		Provider:    "Paystack",
-		PatternRaw:  `(?i)(?:paystack.*validation_error|validation_error.*paystack)`,
+		PatternRaw:  `(?i)(?:paystack[^\n]{0,80}validation_error|validation_error[^\n]{0,80}paystack)`,
 		Title:       "HTTP 400 (validation_error): Invalid Paystack Parameters",
 		Explanation: "Paystack rejected the request because one or more parameters failed schema or business validation.",
 		Action:      "Check amount integer units (lowest currency subunit), currency code, and email formatting.",
@@ -61,7 +61,7 @@ var paystackRules = []Rule{
 	{
 		ID:          "paystack_http_401",
 		Provider:    "Paystack",
-		PatternRaw:  `(?i)paystack.*(?:\b401\b|invalid\s+key|unauthorized|api_error.*auth)`,
+		PatternRaw:  `(?i)paystack[^\n]{0,80}(?:\b401\b|invalid\s+key|unauthorized|api_error[^\n]{0,30}auth)`,
 		Title:       "HTTP 401 (api_error): Invalid or Missing Paystack Secret Key",
 		Explanation: "The Authorization: Bearer <SECRET_KEY> header is missing, malformed, or uses a test/revoked key for a live endpoint.",
 		Action:      "Verify PAYSTACK_SECRET_KEY (sk_live_... or sk_test_...) is set properly in the Bearer header.",
@@ -69,7 +69,7 @@ var paystackRules = []Rule{
 	{
 		ID:          "paystack_http_404",
 		Provider:    "Paystack",
-		PatternRaw:  `(?i)paystack.*(?:\b404\b|not\s+found)`,
+		PatternRaw:  `(?i)paystack[^\n]{0,80}(?:\b404\b|not\s+found)`,
 		Title:       "HTTP 404 (api_error): Paystack Resource Not Found",
 		Explanation: "The requested transaction reference, customer code, plan, or split ID does not exist in this Paystack environment (test vs live).",
 		Action:      "Confirm the ID/reference spelling and verify you aren't querying a test resource with a live secret key (or vice versa).",
@@ -77,7 +77,7 @@ var paystackRules = []Rule{
 	{
 		ID:          "paystack_http_429",
 		Provider:    "Paystack",
-		PatternRaw:  `(?i)paystack.*(?:\b429\b|rate\s+limit)`,
+		PatternRaw:  `(?i)paystack[^\n]{0,80}(?:\b429\b|rate\s+limit)`,
 		Title:       "HTTP 429 (api_error): Paystack Rate Limit Exceeded",
 		Explanation: "Too many requests were sent to Paystack APIs in a short window.",
 		Action:      "Retry with exponential backoff and rely on Paystack webhooks instead of polling /transaction/verify aggressively.",
@@ -85,7 +85,7 @@ var paystackRules = []Rule{
 	{
 		ID:          "paystack_http_5xx",
 		Provider:    "Paystack",
-		PatternRaw:  `(?i)paystack.*(?:\b50[0-4]\b|server\s+error|upstream)`,
+		PatternRaw:  `(?i)paystack[^\n]{0,60}(?:(?:http|status|error|gateway)[^\d\n]{0,16}\b50[0-4]\b|server\s+error|upstream)`,
 		Title:       "HTTP 500-504 (api_error): Paystack Server or Gateway Error",
 		Explanation: "Paystack's servers or an upstream bank/switch gateway returned a temporary 5xx failure.",
 		Action:      "Retry safely using the same unique transaction reference so you do not double-charge, and check status.paystack.com.",
@@ -93,7 +93,7 @@ var paystackRules = []Rule{
 	{
 		ID:          "paystack_tx_abandoned",
 		Provider:    "Paystack",
-		PatternRaw:  `(?i)(?:(?:paystack|gateway_response|"channel").*"status"\s*:\s*"abandoned"|paystack.*\babandoned\b)`,
+		PatternRaw:  `(?i)(?:(?:paystack|gateway_response|authorization_code)[^\n]{0,160}"status"\s*:\s*"abandoned"|paystack[^\n]{0,80}\babandoned\b)`,
 		Title:       "Paystack data.status \"abandoned\": Checkout Never Completed",
 		Explanation: "The customer initialized a payment session but closed checkout or timed out without completing card/bank/mobile authorization.",
 		Action:      "Do not fulfill the order; allow the customer to start a fresh checkout if they still wish to pay.",
@@ -101,7 +101,7 @@ var paystackRules = []Rule{
 	{
 		ID:          "paystack_tx_reversed",
 		Provider:    "Paystack",
-		PatternRaw:  `(?i)(?:(?:paystack|gateway_response|"channel").*"status"\s*:\s*"reversed"|paystack.*\breversed\b)`,
+		PatternRaw:  `(?i)(?:(?:paystack|gateway_response|authorization_code)[^\n]{0,160}"status"\s*:\s*"reversed"|paystack[^\n]{0,80}\breversed\b)`,
 		Title:       "Paystack data.status \"reversed\": Payment Refunded or Chargebacked",
 		Explanation: "A previously charged Paystack transaction or transfer was refunded or reversed.",
 		Action:      "Revoke/adjust order fulfillment or ledger credit in response to the refund/charge.dispute webhook.",
@@ -109,7 +109,7 @@ var paystackRules = []Rule{
 	{
 		ID:          "paystack_tx_pending_states",
 		Provider:    "Paystack",
-		PatternRaw:  `(?i)(?:(?:paystack|gateway_response|"channel").*"status"\s*:\s*"(?:pending|ongoing|processing|queued)"|paystack.*\b(?:pending|ongoing|processing|queued)\b)`,
+		PatternRaw:  `(?i)(?:(?:paystack|gateway_response|authorization_code)[^\n]{0,160}"status"\s*:\s*"(?:pending|ongoing|processing|queued)"|paystack[^\n]{0,40}status[^\n]{0,20}\b(?:pending|ongoing|processing|queued)\b)`,
 		Title:       "Paystack data.status Pending / Ongoing / Processing / Queued",
 		Explanation: "The transaction or transfer is still awaiting bank confirmation, 3DS/OTP step (ongoing), or async batch execution (queued).",
 		Action:      "Do not treat this as final success or failure yet; wait for charge.success / transfer.success webhook or re-verify.",
@@ -117,7 +117,7 @@ var paystackRules = []Rule{
 	{
 		ID:          "paystack_tx_failed",
 		Provider:    "Paystack",
-		PatternRaw:  `(?i)(?:paystack|gateway_response|"channel").*"status"\s*:\s*"failed"`,
+		PatternRaw:  `(?i)(?:paystack|gateway_response|authorization_code)[^\n]{0,160}"status"\s*:\s*"failed"`,
 		Title:       "Paystack data.status \"failed\": Charge or Transfer Failed",
 		Explanation: "Paystack can return HTTP 200 for bank/card charge endpoints even when the transaction itself fails; inspect data.gateway_response.",
 		Action:      "Inspect data.gateway_response for bank decline reasons ('Do Not Honor', 'Insufficient Funds', 'Invalid PIN') before prompting the user.",
@@ -125,7 +125,7 @@ var paystackRules = []Rule{
 	{
 		ID:          "paystack_tx_success",
 		Provider:    "Paystack",
-		PatternRaw:  `(?i)(?:paystack|gateway_response|"channel").*"status"\s*:\s*"success"`,
+		PatternRaw:  `(?i)(?:paystack|gateway_response|authorization_code)[^\n]{0,160}"status"\s*:\s*"success"`,
 		Title:       "Paystack data.status \"success\": Payment Confirmed",
 		Explanation: "Paystack confirmed that the transaction succeeded and funds were authorized/captured.",
 		Action:      "Confirm amount and currency match your expected order total, then fulfill the order idempotently.",

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -59,7 +60,7 @@ func (p *AfricaTalkingProvider) CheckWithBaseURL(cc *providers.CheckContext, ove
 		return res, nil
 	}
 
-	username, _ := cc.Resolver.ResolveWithOverride(cc.Config.UsernameEnv, "AT_USERNAME", "AFRICASTALKING_USERNAME", "AFRICA_TALKING_USERNAME")
+	username, _ := cc.Resolver.ResolveWithOverride(cc.Config.UsernameEnv, "AT_USERNAME", "AFRICASTALKING_USERNAME", "AFRICA_TALKING_USERNAME", "AFRICAS_TALKING_USERNAME")
 	if username == "" {
 		res.Latency = time.Since(start)
 		res.Status = model.StatusCritical
@@ -106,7 +107,7 @@ func (p *AfricaTalkingProvider) CheckWithBaseURL(cc *providers.CheckContext, ove
 
 	if resp.StatusCode != http.StatusOK {
 		res.Status = model.StatusCritical
-		res.Error = fmt.Sprintf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		res.Error = fmt.Sprintf("HTTP %d: %s", resp.StatusCode, providers.TruncateErrorSnippet(body, 280))
 		return res, nil
 	}
 
@@ -130,9 +131,10 @@ func (p *AfricaTalkingProvider) CheckWithBaseURL(cc *providers.CheckContext, ove
 	if len(parts) >= 2 {
 		currency := strings.ToUpper(parts[0])
 		cleanNum := strings.ReplaceAll(parts[1], ",", "")
-		if val, err := strconv.ParseFloat(cleanNum, 64); err == nil {
+		if val, err := strconv.ParseFloat(cleanNum, 64); err == nil && !math.IsNaN(val) && !math.IsInf(val, 0) {
 			defaultWarn := 500.0
-			if currency == "USD" {
+			switch currency {
+			case "USD", "GBP", "EUR", "CAD", "AUD":
 				defaultWarn = 5.0
 			}
 			warn, crit, hasCrit := cc.Config.ResolveCurrencyThresholds(currency, defaultWarn)

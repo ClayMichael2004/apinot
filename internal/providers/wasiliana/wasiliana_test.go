@@ -60,3 +60,37 @@ func TestWasilianaHonestUnverifiedAndFailures(t *testing.T) {
 		t.Fatalf("expected StatusCritical when gateway unreachable, got %s", resCrit.Status)
 	}
 }
+
+func TestWasilianaGateway5xxIsCriticalAndTinyPrefixWarns(t *testing.T) {
+	srv503 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer srv503.Close()
+
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, ".env"), []byte("WASILIANA_API_KEY=wk_live_abcdef123456\n"), 0644)
+
+	p := &wasiliana.WasilianaProvider{}
+	res5xx, err := p.CheckWithBaseURL(&providers.CheckContext{
+		Ctx:      context.Background(),
+		Client:   srv503.Client(),
+		Resolver: config.NewSecretResolver(dir),
+	}, srv503.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res5xx.Status != model.StatusCritical {
+		t.Fatalf("expected StatusCritical on HTTP 503, got %s", res5xx.Status)
+	}
+
+	tinyDir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(tinyDir, ".env"), []byte("WASILIANA_API_KEY=wk_\n"), 0644)
+	resTiny, _ := p.CheckWithBaseURL(&providers.CheckContext{
+		Ctx:      context.Background(),
+		Client:   srv503.Client(),
+		Resolver: config.NewSecretResolver(tinyDir),
+	}, srv503.URL)
+	if resTiny.Status != model.StatusWarn {
+		t.Fatalf("expected StatusWarn for tiny 'wk_' key, got %s", resTiny.Status)
+	}
+}

@@ -112,3 +112,41 @@ func TestWebhookRetriesTransientErrorsAndSkips400(t *testing.T) {
 		t.Fatalf("expected 400 Bad Request not to retry, got %d attempts", badAttempts.Load())
 	}
 }
+
+func TestDiscordDescriptionTruncatedUnder4096AndRecoveryPayload(t *testing.T) {
+	hugeErr := strings.Repeat("x", 6000)
+	res := model.ProviderResult{
+		ID:         "paystack",
+		Name:       "Paystack",
+		Category:   "Payouts",
+		Status:     model.StatusOK,
+		Value:      "KES 10,000.00",
+		Error:      hugeErr,
+		Suggestion: "All good",
+	}
+
+	discordRaw, err := formatDiscordPayloadEvent(res, true)
+	if err != nil {
+		t.Fatalf("formatDiscordPayloadEvent error: %v", err)
+	}
+	var payload struct {
+		Embeds []struct {
+			Title       string `json:"title"`
+			Description string `json:"description"`
+		} `json:"embeds"`
+	}
+	if err := json.Unmarshal(discordRaw, &payload); err != nil {
+		t.Fatal(err)
+	}
+	if len(payload.Embeds) != 1 || !strings.Contains(payload.Embeds[0].Title, "RECOVERED") {
+		t.Fatalf("expected RECOVERED title, got %+v", payload.Embeds)
+	}
+	if len([]rune(payload.Embeds[0].Description)) > 4096 {
+		t.Fatalf("expected Discord embed description <= 4096, got %d", len([]rune(payload.Embeds[0].Description)))
+	}
+
+	genericRaw, _ := formatGenericPayloadEvent(res, true)
+	if !strings.Contains(string(genericRaw), `"event":"apinot.recovery"`) {
+		t.Fatalf("expected apinot.recovery event in generic payload, got %s", string(genericRaw))
+	}
+}

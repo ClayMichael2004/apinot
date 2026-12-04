@@ -97,7 +97,7 @@ func (p *FlutterwaveProvider) CheckWithBaseURL(cc *providers.CheckContext, overr
 
 	if resp.StatusCode != http.StatusOK {
 		res.Status = model.StatusCritical
-		res.Error = fmt.Sprintf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		res.Error = fmt.Sprintf("HTTP %d: %s", resp.StatusCode, providers.TruncateErrorSnippet(body, 280))
 		return res, nil
 	}
 
@@ -136,7 +136,8 @@ func (p *FlutterwaveProvider) CheckWithBaseURL(cc *providers.CheckContext, overr
 		summaryParts = append(summaryParts, fmt.Sprintf("%s %.2f", curr, item.AvailableBalance))
 
 		defaultWarn := 5000.0
-		if curr == "USD" {
+		switch curr {
+		case "USD", "GBP", "EUR", "CAD", "AUD":
 			defaultWarn = 5.0
 		}
 		warn, crit, hasCrit := cc.Config.ResolveCurrencyThresholds(curr, defaultWarn)

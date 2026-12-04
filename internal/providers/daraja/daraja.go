@@ -58,11 +58,12 @@ func (p *DarajaProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBa
 		return res, nil
 	}
 
-	envStr, _ := cc.Resolver.ResolveFirst("MPESA_ENV", "DARAJA_ENV")
-	envDefaulted := false
+	// Explicit YAML environment takes precedence over .env so multi-env named checks stay isolated.
+	envStr := strings.TrimSpace(cc.Config.Environment)
 	if envStr == "" {
-		envStr = cc.Config.Environment
+		envStr, _ = cc.Resolver.ResolveFirst("MPESA_ENV", "DARAJA_ENV")
 	}
+	envDefaulted := false
 	cleanEnv := strings.ToLower(strings.TrimSpace(envStr))
 	if cleanEnv == "" {
 		cleanEnv = "sandbox"
@@ -118,7 +119,7 @@ func (p *DarajaProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBa
 
 	if resp.StatusCode != http.StatusOK {
 		res.Status = model.StatusCritical
-		res.Error = fmt.Sprintf("HTTP %d (%s): %s", resp.StatusCode, envLabel, strings.TrimSpace(string(body)))
+		res.Error = fmt.Sprintf("HTTP %d (%s): %s", resp.StatusCode, envLabel, providers.TruncateErrorSnippet(body, 280))
 		if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusUnauthorized {
 			otherEnv := "production"
 			if envLabel == "Production" {
@@ -138,10 +139,14 @@ func (p *DarajaProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBa
 
 	res.Value = fmt.Sprintf("Token Active (%s)", envLabel)
 	res.Status = model.StatusOK
+	exp := strings.TrimSpace(data.ExpiresIn)
+	if exp != "" {
+		exp = fmt.Sprintf(", expires in %ss", exp)
+	}
 	if envDefaulted {
-		res.Details = fmt.Sprintf("OAuth handshake succeeded on default sandbox endpoint (set MPESA_ENV=production for live), expires in %ss", data.ExpiresIn)
+		res.Details = fmt.Sprintf("OAuth handshake succeeded on default sandbox endpoint (set MPESA_ENV=production for live)%s", exp)
 	} else {
-		res.Details = fmt.Sprintf("OAuth handshake successful (%s), expires in %ss", envLabel, data.ExpiresIn)
+		res.Details = fmt.Sprintf("OAuth handshake successful (%s)%s", envLabel, exp)
 	}
 
 	return res, nil

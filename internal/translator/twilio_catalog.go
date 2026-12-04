@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 )
 
@@ -31,6 +32,7 @@ var (
 	twilioLongTokenRe  = regexp.MustCompile(`\b([1-9]\d{4,5})\b`)
 	twilioShortTokenRe = regexp.MustCompile(`\b([1-9]\d{2,3})\b`)
 	twilioMentionRe    = regexp.MustCompile(`(?i)\btwilio\b`)
+	twilioLineHintRe   = regexp.MustCompile(`(?i)\b(?:twilio|err(?:or)?|fail(?:ed|ure)?|warn(?:ing)?|exception|code|sms|whatsapp|verify|sip|callback|webhook|sid)\b`)
 )
 
 func loadTwilioCatalog() {
@@ -87,18 +89,18 @@ func hasAdjacentDot(s string, start, end int) bool {
 	return false
 }
 
-func collectCandidateCodes(clean string, re *regexp.Regexp) []int {
-	locs := re.FindAllStringSubmatchIndex(clean, -1)
+func collectCandidateCodes(segment string, re *regexp.Regexp) []int {
+	locs := re.FindAllStringSubmatchIndex(segment, -1)
 	if len(locs) == 0 {
 		return nil
 	}
 	var out []int
 	for _, loc := range locs {
 		gStart, gEnd := loc[2], loc[3]
-		if hasAdjacentDot(clean, gStart, gEnd) {
+		if hasAdjacentDot(segment, gStart, gEnd) {
 			continue
 		}
-		code, err := strconv.Atoi(clean[gStart:gEnd])
+		code, err := strconv.Atoi(segment[gStart:gEnd])
 		if err != nil {
 			continue
 		}
@@ -107,14 +109,78 @@ func collectCandidateCodes(clean string, re *regexp.Regexp) []int {
 	return out
 }
 
-func matchTwilioCodes(clean string) []Rule {
-	// Fast exit: avoid decompressing the embedded gzip catalog unless a candidate
-	// 5-6 digit code (not part of a dotted code) or explicit "twilio" keyword appears.
-	longCandidates := collectCandidateCodes(clean, twilioLongTokenRe)
-	var shortCandidates []int
-	if twilioMentionRe.MatchString(clean) {
-		shortCandidates = collectCandidateCodes(clean, twilioShortTokenRe)
+func extractTwilioCandidates(clean, lower string) ([]int, []int) {
+	// For multi-line piped logs, scan ASCII digit runs in one linear pass and SIMD-search "twilio"
+	// so healthy HTTP log lines never execute RE2 regexes.
+	if strings.Contains(clean, "\n") {
+		var longCands, shortCands []int
+
+		for i := 0; i < len(clean); {
+			b := clean[i]
+			if b < '1' || b > '9' {
+				i++
+				continue
+			}
+			if i > 0 && (isASCIIWordByte(clean[i-1]) || clean[i-1] == '.') {
+				for i < len(clean) && (isASCIIWordByte(clean[i]) || clean[i] == '.') {
+					i++
+				}
+				continue
+			}
+			j := i + 1
+			for j < len(clean) && clean[j] >= '0' && clean[j] <= '9' {
+				j++
+			}
+			length := j - i
+			if (length == 5 || length == 6) && (j == len(clean) || (!isASCIIWordByte(clean[j]) && clean[j] != '.')) {
+				lineStart, lineEnd := lineBoundsAt(clean, i)
+				if twilioLineHintRe.MatchString(clean[lineStart:lineEnd]) {
+					if code, err := strconv.Atoi(clean[i:j]); err == nil {
+						longCands = append(longCands, code)
+					}
+				}
+			}
+			i = j
+		}
+
+		if len(lower) == len(clean) {
+			off := 0
+			for off < len(lower) {
+				rel := strings.Index(lower[off:], "twilio")
+				if rel < 0 {
+					break
+				}
+				pos := off + rel
+				lineStart, lineEnd := lineBoundsAt(clean, pos)
+				if twilioMentionRe.MatchString(clean[lineStart:lineEnd]) {
+					if c := collectCandidateCodes(clean[lineStart:lineEnd], twilioShortTokenRe); len(c) > 0 {
+						shortCands = append(shortCands, c...)
+					}
+				}
+				off = lineEnd + 1
+			}
+		} else {
+			for _, loc := range twilioMentionRe.FindAllStringIndex(clean, -1) {
+				lineStart, lineEnd := lineBoundsAt(clean, loc[0])
+				if c := collectCandidateCodes(clean[lineStart:lineEnd], twilioShortTokenRe); len(c) > 0 {
+					shortCands = append(shortCands, c...)
+				}
+			}
+		}
+		return longCands, shortCands
 	}
+
+	longCands := collectCandidateCodes(clean, twilioLongTokenRe)
+	var shortCands []int
+	if twilioMentionRe.MatchString(clean) {
+		shortCands = collectCandidateCodes(clean, twilioShortTokenRe)
+	}
+	return longCands, shortCands
+}
+
+func matchTwilioCodes(clean, lower string) []Rule {
+	// Fast exit: avoid decompressing the embedded gzip catalog unless candidate tokens exist.
+	longCandidates, shortCandidates := extractTwilioCandidates(clean, lower)
 	if len(longCandidates) == 0 && len(shortCandidates) == 0 {
 		return nil
 	}

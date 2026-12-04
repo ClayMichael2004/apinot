@@ -1,0 +1,12 @@
+.git
+bin
+dist
+*.out
+*.test
+.env
+.env.*
+.apinot.yaml
+.apinot-state.json
+docs/*.pdf
+.vscode
+.idea

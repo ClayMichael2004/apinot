@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -41,11 +43,60 @@ var defaultWebhookClient = &http.Client{
 	},
 }
 
+func detectWebhookPlatform(cleanURL string) string {
+	u, err := url.Parse(cleanURL)
+	if err != nil {
+		return "generic"
+	}
+	host := strings.ToLower(u.Hostname())
+	path := strings.ToLower(u.Path)
+	if host == "hooks.slack.com" || strings.HasSuffix(host, ".slack.com") {
+		return "slack"
+	}
+	if (host == "discord.com" || strings.HasSuffix(host, ".discord.com") || host == "discordapp.com" || strings.HasSuffix(host, ".discordapp.com")) &&
+		strings.Contains(path, "/api/webhooks") {
+		return "discord"
+	}
+	return "generic"
+}
+
+func truncateRunes(s string, maxLen int) string {
+	runes := []rune(s)
+	if len(runes) <= maxLen {
+		return s
+	}
+	return string(runes[:maxLen-3]) + "..."
+}
+
+func webhookRetryDelay(resp *http.Response, fallback time.Duration) time.Duration {
+	if resp == nil {
+		return fallback
+	}
+	if ra := strings.TrimSpace(resp.Header.Get("Retry-After")); ra != "" {
+		if secs, err := strconv.Atoi(ra); err == nil && secs > 0 {
+			d := time.Duration(secs) * time.Second
+			if d > 5*time.Second {
+				d = 5 * time.Second
+			}
+			return d
+		}
+	}
+	return fallback
+}
+
 // SendWebhook dispatches an alert to a Slack, Discord, or generic webhook endpoint.
 func SendWebhook(ctx context.Context, client *http.Client, webhookURL string, res model.ProviderResult) error {
+	return SendWebhookEvent(ctx, client, webhookURL, res, false)
+}
+
+// SendWebhookEvent dispatches an alert or recovery event to a validated webhook endpoint.
+func SendWebhookEvent(ctx context.Context, client *http.Client, webhookURL string, res model.ProviderResult, isRecovery bool) error {
 	cleanURL := strings.TrimSpace(webhookURL)
 	if cleanURL == "" {
 		return nil
+	}
+	if err := config.ValidateWebhookURL(cleanURL); err != nil {
+		return err
 	}
 
 	if ctx == nil {
@@ -58,13 +109,13 @@ func SendWebhook(ctx context.Context, client *http.Client, webhookURL string, re
 	var payload []byte
 	var err error
 
-	lowerURL := strings.ToLower(cleanURL)
-	if strings.Contains(lowerURL, "hooks.slack.com") {
-		payload, err = formatSlackPayload(res)
-	} else if strings.Contains(lowerURL, "discord.com/api/webhooks") {
-		payload, err = formatDiscordPayload(res)
-	} else {
-		payload, err = formatGenericPayload(res)
+	switch detectWebhookPlatform(cleanURL) {
+	case "slack":
+		payload, err = formatSlackPayloadEvent(res, isRecovery)
+	case "discord":
+		payload, err = formatDiscordPayloadEvent(res, isRecovery)
+	default:
+		payload, err = formatGenericPayloadEvent(res, isRecovery)
 	}
 
 	if err != nil {
@@ -73,11 +124,11 @@ func SendWebhook(ctx context.Context, client *http.Client, webhookURL string, re
 
 	maxAttempts := 1 + len(webhookBackoff)
 	var lastErr error
+	var nextDelay time.Duration
 
 	for attempt := 0; attempt < maxAttempts; attempt++ {
 		if attempt > 0 {
-			delay := webhookBackoff[attempt-1]
-			timer := time.NewTimer(delay)
+			timer := time.NewTimer(nextDelay)
 			select {
 			case <-ctx.Done():
 				timer.Stop()
@@ -100,6 +151,9 @@ func SendWebhook(ctx context.Context, client *http.Client, webhookURL string, re
 			if ctx.Err() != nil {
 				return lastErr
 			}
+			if attempt < len(webhookBackoff) {
+				nextDelay = webhookBackoff[attempt]
+			}
 			continue // Transient network error: retry
 		}
 
@@ -113,6 +167,9 @@ func SendWebhook(ctx context.Context, client *http.Client, webhookURL string, re
 		lastErr = fmt.Errorf("webhook returned HTTP %d", resp.StatusCode)
 		// Retry only on rate limit (429) or upstream 5xx errors.
 		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
+			if attempt < len(webhookBackoff) {
+				nextDelay = webhookRetryDelay(resp, webhookBackoff[attempt])
+			}
 			continue
 		}
 		return lastErr
@@ -122,6 +179,10 @@ func SendWebhook(ctx context.Context, client *http.Client, webhookURL string, re
 }
 
 func formatSlackPayload(res model.ProviderResult) ([]byte, error) {
+	return formatSlackPayloadEvent(res, false)
+}
+
+func formatSlackPayloadEvent(res model.ProviderResult, isRecovery bool) ([]byte, error) {
 	color := "#EF4444" // red
 	statusIcon := "🚨"
 	if res.Status == model.StatusWarn {
@@ -132,16 +193,20 @@ func formatSlackPayload(res model.ProviderResult) ([]byte, error) {
 		statusIcon = "✅"
 	}
 
-	title := fmt.Sprintf("%s [apinot] %s - %s", statusIcon, res.Name, res.Status)
+	label := string(res.Status)
+	if isRecovery {
+		label = "RECOVERED"
+	}
+	title := fmt.Sprintf("%s [apinot] %s - %s", statusIcon, res.Name, label)
 	text := fmt.Sprintf("*Provider:* %s (%s)\n*Balance / Status:* `%s`", res.Name, res.Category, res.Value)
 	if res.Details != "" {
-		text += fmt.Sprintf("\n*Details:* %s", res.Details)
+		text += fmt.Sprintf("\n*Details:* %s", truncateRunes(res.Details, 1200))
 	}
 	if res.Error != "" {
-		text += fmt.Sprintf("\n*Error:* `%s`", res.Error)
+		text += fmt.Sprintf("\n*Error:* `%s`", truncateRunes(res.Error, 1200))
 	}
 	if res.Suggestion != "" {
-		text += fmt.Sprintf("\n*Fix:* %s", res.Suggestion)
+		text += fmt.Sprintf("\n*Fix:* %s", truncateRunes(res.Suggestion, 1200))
 	}
 
 	slackBody := map[string]interface{}{
@@ -161,6 +226,10 @@ func formatSlackPayload(res model.ProviderResult) ([]byte, error) {
 }
 
 func formatDiscordPayload(res model.ProviderResult) ([]byte, error) {
+	return formatDiscordPayloadEvent(res, false)
+}
+
+func formatDiscordPayloadEvent(res model.ProviderResult, isRecovery bool) ([]byte, error) {
 	color := 15673960 // red
 	if res.Status == model.StatusWarn {
 		color = 16096779 // yellow
@@ -169,16 +238,23 @@ func formatDiscordPayload(res model.ProviderResult) ([]byte, error) {
 	}
 
 	title := fmt.Sprintf("[%s] %s Alert", res.Status, res.Name)
+	if isRecovery {
+		title = fmt.Sprintf("[RECOVERED] %s", res.Name)
+	}
+	title = truncateRunes(title, 250)
+
 	desc := fmt.Sprintf("**Category:** %s\n**Balance/Status:** `%s`", res.Category, res.Value)
 	if res.Details != "" {
-		desc += fmt.Sprintf("\n**Details:** %s", res.Details)
+		desc += fmt.Sprintf("\n**Details:** %s", truncateRunes(res.Details, 800))
 	}
 	if res.Error != "" {
-		desc += fmt.Sprintf("\n**Error:** `%s`", res.Error)
+		desc += fmt.Sprintf("\n**Error:** `%s`", truncateRunes(res.Error, 1200))
 	}
 	if res.Suggestion != "" {
-		desc += fmt.Sprintf("\n**Fix:** %s", res.Suggestion)
+		desc += fmt.Sprintf("\n**Fix:** %s", truncateRunes(res.Suggestion, 800))
 	}
+	// Discord hard limit on embed description is 4096 characters.
+	desc = truncateRunes(desc, 3800)
 
 	discordBody := map[string]interface{}{
 		"embeds": []map[string]interface{}{
@@ -198,8 +274,16 @@ func formatDiscordPayload(res model.ProviderResult) ([]byte, error) {
 }
 
 func formatGenericPayload(res model.ProviderResult) ([]byte, error) {
+	return formatGenericPayloadEvent(res, false)
+}
+
+func formatGenericPayloadEvent(res model.ProviderResult, isRecovery bool) ([]byte, error) {
+	evt := "apinot.alert"
+	if isRecovery {
+		evt = "apinot.recovery"
+	}
 	p := WebhookPayload{
-		Event:     "apinot.alert",
+		Event:     evt,
 		Timestamp: time.Now().UTC().Format(time.RFC3339),
 		Result:    res,
 		Action:    res.Suggestion,

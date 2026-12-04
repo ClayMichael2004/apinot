@@ -6,7 +6,7 @@ var africasTalkingRules = []Rule{
 	{
 		ID:          "at_status_100",
 		Provider:    "Africa's Talking (SMS)",
-		PatternRaw:  `(?i)(?:statusCode["'\s:=]+["']?100\b|africas?\s*talking.*\bProcessed\b)`,
+		PatternRaw:  `(?i)(?:statusCode["'\s:=]+["']?100\b|africas?\s*talking[^\n]{0,60}\bProcessed\b)`,
 		Title:       "statusCode 100: Processed (Accepted)",
 		Explanation: "The SMS request was accepted and processed by Africa's Talking and handed off for carrier dispatch.",
 		Action:      "No error — wait for the Delivery Report webhook for final handset confirmation.",
@@ -182,11 +182,11 @@ var africasTalkingRules = []Rule{
 		Action:      "Retry once after a delay if time-sensitive, or fall back to email/WhatsApp for critical OTPs.",
 	},
 
-	// ── Delivery Report Webhook status Values (scoped to AT payloads) ──
+	// ── Delivery Report Webhook status Values (scoped to AT payloads on same line) ──
 	{
 		ID:          "at_dlr_status_failed",
 		Provider:    "Africa's Talking (SMS)",
-		PatternRaw:  `(?i)(?:africas?\s*talking|SMSMessageData|networkCode|failureReason).*status["'\s:=]+["']?(?:Failed|Rejected)\b`,
+		PatternRaw:  `(?i)(?:africas?\s*talking|SMSMessageData|networkCode|failureReason)[^\n]{0,120}status["'\s:=]+["']?(?:Failed|Rejected)\b`,
 		Title:       "AT Webhook Delivery Status: Failed / Rejected",
 		Explanation: "Africa's Talking's delivery callback reported that the SMS failed or was rejected by the carrier.",
 		Action:      "Inspect the webhook 'failureReason' field to diagnose credit, DND, or invalid number issues.",
@@ -194,7 +194,7 @@ var africasTalkingRules = []Rule{
 	{
 		ID:          "at_dlr_status_progress",
 		Provider:    "Africa's Talking (SMS)",
-		PatternRaw:  `(?i)(?:africas?\s*talking|SMSMessageData|networkCode).*status["'\s:=]+["']?(?:Submitted|Buffered|Sent|Success)\b`,
+		PatternRaw:  `(?i)(?:africas?\s*talking|SMSMessageData|networkCode)[^\n]{0,120}status["'\s:=]+["']?(?:Submitted|Buffered|Sent|Success)\b`,
 		Title:       "AT Webhook Delivery Status: Submitted / Buffered / Sent / Success",
 		Explanation: "Africa's Talking delivery states: Submitted (sent to aggregator), Buffered (queued for unreachable handset), Sent (forwarded to telco), Success (confirmed delivered).",
 		Action:      "Treat 'Success' as confirmed handset delivery; keep waiting for final callbacks if 'Submitted' or 'Buffered'.",
@@ -206,7 +206,7 @@ var wasilianaRules = []Rule{
 	{
 		ID:          "wasiliana_insufficient_balance",
 		Provider:    "Wasiliana",
-		PatternRaw:  `(?i)(?:insufficient.*balance|wallet.*empty)`,
+		PatternRaw:  `(?i)(?:wasiliana[^\n]{0,80}(?:insufficient[^\n]{0,20}balance|wallet[^\n]{0,20}empty)|wallet[^\n]{0,20}empty)`,
 		Title:       "Wasiliana Shared Wallet Depleted",
 		Explanation: "Your Wasiliana main wallet balance has insufficient funds to send this message batch.",
 		Action:      "Top up your wallet on the Wasiliana dashboard (v3.wasiliana.com) via M-Pesa.",
@@ -214,7 +214,7 @@ var wasilianaRules = []Rule{
 	{
 		ID:          "wasiliana_sender_id",
 		Provider:    "Wasiliana",
-		PatternRaw:  `(?i)(?:sender_id.*not.*found|invalid[\s_]+sender)`,
+		PatternRaw:  `(?i)(?:sender_id[^\n]{0,30}not[\s_]+found|wasiliana[^\n]{0,60}invalid[\s_]+sender|invalid[\s_]+sender[^\n]{0,60}wasiliana)`,
 		Title:       "Wasiliana Sender ID Mismatch",
 		Explanation: "The sender ID passed in the payload does not match any approved sender ID registered on your Wasiliana account.",
 		Action:      "Check 'Sender IDs' under your Wasiliana dashboard settings and copy the exact registered spelling.",
@@ -254,7 +254,7 @@ var wasilianaRules = []Rule{
 	{
 		ID:          "wasiliana_blacklisted",
 		Provider:    "Wasiliana",
-		PatternRaw:  `(?i)(?:wasiliana|failure_reason|deliveryStatus).*blacklisted`,
+		PatternRaw:  `(?i)(?:wasiliana|failure_reason|deliveryStatus)[^\n]{0,80}blacklisted`,
 		Title:       "Wasiliana Delivery Failure: Recipient Blacklisted",
 		Explanation: "The subscriber opted out or was blocked on a telco DND / recipient blacklist.",
 		Action:      "Remove the number from promotional campaigns or send transactional OTPs over a whitelisted Transactional Sender ID.",
@@ -262,7 +262,7 @@ var wasilianaRules = []Rule{
 	{
 		ID:          "wasiliana_http_401",
 		Provider:    "Wasiliana",
-		PatternRaw:  `(?i)(?:wasiliana.*(?:\b401\b|invalid.*api\s*key|unauthorized)|invalid\s+ApiKey)`,
+		PatternRaw:  `(?i)wasiliana[^\n]{0,80}(?:\b401\b|invalid[^\n]{0,20}api\s*key|unauthorized)`,
 		Title:       "Wasiliana HTTP 401: Invalid ApiKey",
 		Explanation: "Wasiliana rejected the request because the ApiKey header is missing, malformed, or revoked.",
 		Action:      "Verify WASILIANA_API_KEY matches the active API token in your Wasiliana dashboard.",
@@ -270,7 +270,7 @@ var wasilianaRules = []Rule{
 	{
 		ID:          "wasiliana_http_400_422",
 		Provider:    "Wasiliana",
-		PatternRaw:  `(?i)wasiliana.*\b(?:400|422)\b`,
+		PatternRaw:  `(?i)wasiliana[^\n]{0,60}(?:http|status|error|code)?[^\d\n]{0,12}\b(?:400|422)\b`,
 		Title:       "Wasiliana HTTP 400 / 422: Validation Failure or Bad Request",
 		Explanation: "Wasiliana rejected the API request due to missing required fields, bad recipient phone format, or unapproved sender ID.",
 		Action:      "Inspect the JSON validation message and verify recipients, message text, and sender_id spelling.",
@@ -278,7 +278,7 @@ var wasilianaRules = []Rule{
 	{
 		ID:          "wasiliana_http_500",
 		Provider:    "Wasiliana",
-		PatternRaw:  `(?i)wasiliana.*\b500\b`,
+		PatternRaw:  `(?i)wasiliana[^\n]{0,60}(?:http|status|error|gateway)[^\d\n]{0,12}\b500\b`,
 		Title:       "Wasiliana HTTP 500: Upstream Server Error",
 		Explanation: "Wasiliana's API gateway encountered an internal server error while accepting the SMS batch.",
 		Action:      "Safe to retry with backoff after checking Wasiliana service status.",

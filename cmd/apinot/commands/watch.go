@@ -19,14 +19,15 @@ import (
 )
 
 var (
-	flagWatchInterval string
-	flagWatchNotify   bool
-	flagWatchWebhook  string
-	flagWatchCooldown string
-	flagWatchOnce     bool
-	flagWatchTest     bool
-	flagWatchSave     bool
+	flagWatchInterval   string
+	flagWatchNotify     bool
+	flagWatchWebhook    string
+	flagWatchCooldown   string
+	flagWatchOnce       bool
+	flagWatchTest       bool
+	flagWatchSave       bool
 	flagWatchStrict     bool
+	flagWatchQuiet      bool
 	flagWatchTimeout    int
 	flagWatchDir        string
 	flagWatchThresholds []string
@@ -49,6 +50,9 @@ var watchCmd = &cobra.Command{
   apinot watch --webhook https://hooks.slack.com/services/...
   apinot watch --once # Runs once and alerts (ideal for cron jobs)`,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if flagWatchTimeout <= 0 {
+			return fmt.Errorf("--timeout must be greater than 0 ms (got %d)", flagWatchTimeout)
+		}
 		if err := validateFailOn(flagWatchFailOn); err != nil {
 			return err
 		}
@@ -99,7 +103,7 @@ var watchCmd = &cobra.Command{
 
 		if flagWatchSave && strings.TrimSpace(flagWatchWebhook) != "" {
 			if err := config.SaveGlobalWebhook("", flagWatchWebhook); err != nil {
-				fmt.Printf("⚠️  Failed to save global webhook: %v\n", err)
+				fmt.Fprintf(os.Stderr, "⚠️  Failed to save global webhook: %v\n", err)
 			} else {
 				fmt.Println("💾 Webhook saved globally to ~/.config/apinot/config.yaml!")
 			}
@@ -120,34 +124,50 @@ var watchCmd = &cobra.Command{
 				Timestamp: time.Now(),
 			}
 
+			webhookSucceeded := 0
+			var lastWebhookErr error
 			if len(resolvedWebhooks) > 0 {
 				for _, rw := range resolvedWebhooks {
 					if err := alert.SendWebhook(ctx, nil, rw.URL, testRes); err != nil {
-						fmt.Printf("❌ Failed to send to %s (%s): %v\n", rw.Name, config.Redact(rw.URL), err)
+						fmt.Fprintf(os.Stderr, "❌ Failed to send to %s (%s): %v\n", rw.Name, config.Redact(rw.URL), err)
+						lastWebhookErr = err
 					} else {
+						webhookSucceeded++
 						fmt.Printf("✅ Test alert sent to %s [%s] successfully!\n", rw.Name, config.Redact(rw.URL))
 					}
 				}
 			} else {
-				fmt.Println("⚠️  No webhook URL provided. Use --webhook <url>, `apinot config set webhook <url>`, or set APINOT_WEBHOOK_URL.")
+				fmt.Fprintln(os.Stderr, "⚠️  No webhook URL provided. Use --webhook <url>, `apinot config set webhook <url>`, or set APINOT_WEBHOOK_URL.")
 			}
 
+			desktopOK := false
 			if flagWatchNotify {
-				if err := alert.SendDesktopNotification("apinot Test", "Desktop notifications are working!"); err != nil {
-					fmt.Printf("⚠️  Desktop notification unavailable: %v\n", err)
+				if err := alert.SendDesktopNotificationContext(ctx, "apinot Test", "Desktop notifications are working!", "normal"); err != nil {
+					fmt.Fprintf(os.Stderr, "⚠️  Desktop notification unavailable: %v\n", err)
 				} else {
+					desktopOK = true
 					fmt.Println("✅ Desktop test notification sent!")
 				}
+			}
+
+			if len(resolvedWebhooks) > 0 && webhookSucceeded < len(resolvedWebhooks) {
+				return fmt.Errorf("test alert delivery failed (%w)", lastWebhookErr)
+			}
+			if len(resolvedWebhooks) == 0 && !desktopOK {
+				return fmt.Errorf("no notification channels succeeded or configured")
 			}
 			return nil
 		}
 
-		var destinations []alert.WebhookDestination
-		for _, rw := range resolvedWebhooks {
-			destinations = append(destinations, alert.WebhookDestination{
-				Name: rw.Name,
-				URL:  rw.URL,
-			})
+		toDestinations := func(list []config.ResolvedWebhook) []alert.WebhookDestination {
+			out := make([]alert.WebhookDestination, 0, len(list))
+			for _, rw := range list {
+				out = append(out, alert.WebhookDestination{
+					Name: rw.Name,
+					URL:  rw.URL,
+				})
+			}
+			return out
 		}
 
 		desktopEnabled := flagWatchNotify
@@ -159,54 +179,63 @@ var watchCmd = &cobra.Command{
 
 		alertMgr := alert.NewManager(alert.Options{
 			EnableDesktop: desktopEnabled,
-			Webhooks:      destinations,
+			Webhooks:      toDestinations(resolvedWebhooks),
 			Cooldown:      cooldown,
 			OnWarning:     cfg.Alerts.Webhook.OnWarning,
 			OnCritical:    cfg.Alerts.Webhook.OnCritical,
 			StateFile:     flagWatchStateFile,
 		})
 
-		bannerStyle := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#10B981"))
-		metaStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("#6B7280"))
+		if !flagWatchQuiet {
+			bannerStyle := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#10B981"))
+			metaStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("#6B7280"))
 
-		fmt.Println()
-		fmt.Println(bannerStyle.Render("⚡ apinot Background Watchdog Started"))
-		fmt.Printf("   Interval: %s | Cooldown: %s\n", interval, cooldown)
-		if headlessSkipped {
-			fmt.Println("   Desktop Notifications: auto-disabled (headless environment)")
-		} else {
-			fmt.Printf("   Desktop Notifications: %v\n", desktopEnabled)
-		}
-		if strings.TrimSpace(flagWatchStateFile) != "" {
-			fmt.Printf("   State File: %s\n", flagWatchStateFile)
-		}
-		if len(resolvedWebhooks) > 0 {
-			fmt.Println("   Active Webhooks:")
-			for _, rw := range resolvedWebhooks {
-				fmt.Printf("     • %-10s : %s (%s)\n", rw.Name, config.Redact(rw.URL), rw.Source)
+			fmt.Println()
+			fmt.Println(bannerStyle.Render("⚡ apinot Background Watchdog Started"))
+			fmt.Printf("   Interval: %s | Cooldown: %s\n", interval, cooldown)
+			if headlessSkipped {
+				fmt.Println("   Desktop Notifications: auto-disabled (headless environment)")
+			} else {
+				fmt.Printf("   Desktop Notifications: %v\n", desktopEnabled)
 			}
-		} else {
-			fmt.Println(metaStyle.Render("   Webhook Alerts: (disabled - set --webhook or `apinot config set webhook <url>`)"))
+			if strings.TrimSpace(flagWatchStateFile) != "" {
+				fmt.Printf("   State File: %s\n", flagWatchStateFile)
+			}
+			if len(resolvedWebhooks) > 0 {
+				fmt.Println("   Active Webhooks:")
+				for _, rw := range resolvedWebhooks {
+					fmt.Printf("     • %-10s : %s (%s)\n", rw.Name, config.Redact(rw.URL), rw.Source)
+				}
+			} else {
+				fmt.Println(metaStyle.Render("   Webhook Alerts: (disabled - set --webhook or `apinot config set webhook <url>`)"))
+			}
+			fmt.Println(metaStyle.Render("   Press Ctrl+C to stop."))
+			fmt.Println()
 		}
-		fmt.Println(metaStyle.Render("   Press Ctrl+C to stop."))
-		fmt.Println()
 
-		runCheck := func(t time.Time) *engine.EngineResult {
-			// Reload config and .env per cycle so updated keys or thresholds take effect without restarting.
+		runCheck := func(t time.Time) (*engine.EngineResult, error) {
+			// Reload config, webhooks, and .env per cycle so updated keys or thresholds take effect without restarting.
 			cycleCfg, loadErr := config.LoadConfigFromPath(dir, flagWatchConfig)
 			if loadErr != nil {
-				fmt.Printf("[%s] ❌ Config reload error: %v\n", t.Format("15:04:05"), loadErr)
-				return nil
+				fmt.Fprintf(os.Stderr, "[%s] ❌ Config reload error: %v\n", t.Format("15:04:05"), loadErr)
+				return nil, loadErr
 			}
 			for _, spec := range flagWatchThresholds {
-				_, _ = config.ParseThresholdArg(cycleCfg, spec)
+				if _, pErr := config.ParseThresholdArg(cycleCfg, spec); pErr != nil {
+					fmt.Fprintf(os.Stderr, "[%s] ❌ Threshold error: %v\n", t.Format("15:04:05"), pErr)
+					return nil, pErr
+				}
 			}
 			cycleResolver, resErr := config.NewSecretResolverWithOptions(dir, flagWatchEnvFile, flagWatchNoDotenv)
 			if resErr != nil {
-				fmt.Printf("[%s] ❌ Env reload error: %v\n", t.Format("15:04:05"), resErr)
-				return nil
+				fmt.Fprintf(os.Stderr, "[%s] ❌ Env reload error: %v\n", t.Format("15:04:05"), resErr)
+				return nil, resErr
 			}
+			cycleWebhooks := config.ResolveWebhooks(flagWatchWebhook, cycleCfg, cycleResolver)
+			alertMgr.UpdateDestinations(toDestinations(cycleWebhooks), cycleCfg.Alerts.Webhook.OnWarning, cycleCfg.Alerts.Webhook.OnCritical)
+
 			eng := engine.NewEngine(cycleCfg, cycleResolver)
+			defer eng.CloseIdleConnections()
 
 			opts := engine.CheckOptions{
 				Timeout:   time.Duration(flagWatchTimeout) * time.Millisecond,
@@ -216,29 +245,44 @@ var watchCmd = &cobra.Command{
 				Tags:      flagWatchTags,
 			}
 
-			res, err := eng.Run(ctx, opts)
-			if err != nil {
-				fmt.Printf("[%s] ❌ Engine run error: %v\n", t.Format("15:04:05"), err)
-				return nil
+			res, runErr := eng.Run(ctx, opts)
+			if runErr != nil {
+				fmt.Fprintf(os.Stderr, "[%s] ❌ Engine run error: %v\n", t.Format("15:04:05"), runErr)
+				return nil, runErr
 			}
 
-			ui.RenderTable(res)
+			// Abort before rendering or mutating state.json if interrupted via Ctrl+C / SIGTERM.
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+
+			if !flagWatchQuiet || res.HasFailures() {
+				ui.RenderTable(res)
+			}
 
 			alertErrors := alertMgr.Process(ctx, res.Results)
 			for _, aErr := range alertErrors {
-				fmt.Printf("[%s] ⚠️ Alert error: %v\n", t.Format("15:04:05"), aErr)
+				fmt.Fprintf(os.Stderr, "[%s] ⚠️ Alert error: %v\n", t.Format("15:04:05"), aErr)
 			}
-			return res
+			return res, nil
 		}
 
 		// Initial check immediately on startup
-		firstRes := runCheck(time.Now())
+		firstRes, firstErr := runCheck(time.Now())
 
 		if flagWatchOnce {
-			fmt.Println("Completed single watch cycle (--once). Exiting.")
+			if ctx.Err() != nil {
+				return &ExitError{Code: 130}
+			}
+			if firstErr != nil {
+				return firstErr
+			}
+			if !flagWatchQuiet {
+				fmt.Println("Completed single watch cycle (--once). Exiting.")
+			}
 			if flagWatchStrict || flagWatchFailOn != "" {
 				if exitCode := evaluateCIExitCode(firstRes, flagWatchStrict, flagWatchFailOn); exitCode != 0 {
-					os.Exit(exitCode)
+					return &ExitError{Code: exitCode}
 				}
 			}
 			return nil
@@ -253,7 +297,7 @@ var watchCmd = &cobra.Command{
 				fmt.Println("\n🛑 Stopping apinot watchdog...")
 				return nil
 			case t := <-ticker.C:
-				runCheck(t)
+				_, _ = runCheck(t)
 			}
 		}
 	},
@@ -268,6 +312,7 @@ func init() {
 	watchCmd.Flags().BoolVar(&flagWatchTest, "test", false, "Send an immediate test alert to verify webhook/desktop and exit")
 	watchCmd.Flags().BoolVarP(&flagWatchSave, "save", "s", false, "Save webhook URL globally to ~/.config/apinot/config.yaml")
 	watchCmd.Flags().BoolVar(&flagWatchStrict, "strict", false, "With --once, exit non-zero if any provider fails or is low")
+	watchCmd.Flags().BoolVarP(&flagWatchQuiet, "quiet", "q", false, "Suppress banners and healthy tables in cron/background output")
 	watchCmd.Flags().IntVarP(&flagWatchTimeout, "timeout", "t", 6000, "Global timeout in milliseconds per cycle")
 	watchCmd.Flags().StringVarP(&flagWatchDir, "dir", "d", ".", "Target directory containing .env or .apinot.yaml")
 	watchCmd.Flags().StringArrayVar(&flagWatchThresholds, "threshold", nil, "Override provider warning threshold (e.g. --threshold at=2000)")

@@ -8,6 +8,7 @@ type Rule struct {
 	Provider    string         `json:"provider"`
 	PatternRaw  string         `json:"pattern"`
 	Pattern     *regexp.Regexp `json:"-"`
+	Hints       []string       `json:"-"` // Optional lowercase ASCII substrings checked via SIMD before regex execution
 	Title       string         `json:"title"`
 	Explanation string         `json:"explanation"`
 	Action      string         `json:"action"`

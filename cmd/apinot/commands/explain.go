@@ -80,14 +80,50 @@ Twilio, Wasiliana, OpenAI, Gemini, Resend, and Gmail SMTP. Reads from arguments 
 	},
 }
 
+func normalizeExplainToken(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	replacer := strings.NewReplacer("'", "", "-", "", "_", "", " ", "")
+	return replacer.Replace(s)
+}
+
+func filterMatchesRule(filterLower, filterNorm string, r translator.Rule) bool {
+	haystack := strings.ToLower(r.Provider + " " + r.ID + " " + r.Title)
+	if strings.Contains(haystack, filterLower) {
+		return true
+	}
+	if filterNorm == "" {
+		return false
+	}
+	return strings.Contains(normalizeExplainToken(r.Provider+" "+r.ID+" "+r.Title), filterNorm)
+}
+
+func needsTwilioCatalogForFilter(filterLower, filterNorm string) bool {
+	if flagExplainAll || strings.Contains(filterNorm, "twilio") {
+		return true
+	}
+	for i := 0; i < len(filterLower); i++ {
+		if filterLower[i] >= '0' && filterLower[i] <= '9' {
+			return true
+		}
+	}
+	return false
+}
+
 func runExplainList(args []string) error {
 	filter := strings.ToLower(strings.TrimSpace(strings.Join(args, " ")))
 	if filter != "" {
+		filterNorm := normalizeExplainToken(filter)
 		var filtered []translator.Rule
-		for _, r := range translator.GetAllRules() {
-			haystack := strings.ToLower(r.Provider + " " + r.ID + " " + r.Title)
-			if strings.Contains(haystack, filter) {
+		for _, r := range translator.GetCoreRules() {
+			if filterMatchesRule(filter, filterNorm, r) {
 				filtered = append(filtered, r)
+			}
+		}
+		if needsTwilioCatalogForFilter(filter, filterNorm) || len(filtered) == 0 {
+			for _, r := range translator.GetTwilioRules() {
+				if filterMatchesRule(filter, filterNorm, r) {
+					filtered = append(filtered, r)
+				}
 			}
 		}
 		noun := "rules"

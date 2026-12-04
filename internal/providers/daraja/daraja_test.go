@@ -60,3 +60,28 @@ func TestDarajaOAuthAndEnvironmentValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestDarajaExplicitConfigEnvironmentBeatsDotenv(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"access_token":"tok_prod","expires_in":"3599"}`))
+	}))
+	defer srv.Close()
+
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, ".env"), []byte("MPESA_CONSUMER_KEY=k123\nMPESA_CONSUMER_SECRET=s123\nMPESA_ENV=sandbox\n"), 0644)
+
+	p := &daraja.DarajaProvider{}
+	res, err := p.CheckWithBaseURL(&providers.CheckContext{
+		Ctx:      context.Background(),
+		Client:   srv.Client(),
+		Resolver: config.NewSecretResolver(dir),
+		Config:   config.ProviderConfig{Environment: "production"},
+	}, srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(res.Value, "Production") {
+		t.Fatalf("expected explicit YAML environment=production to beat MPESA_ENV=sandbox, got %q", res.Value)
+	}
+}

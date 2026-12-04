@@ -32,7 +32,10 @@ var initCmd = &cobra.Command{
 			return nil
 		}
 
-		resolver := config.NewSecretResolver(dir)
+		resolver, err := config.NewSecretResolverWithOptions(dir, "", false)
+		if err != nil {
+			return err
+		}
 		allProviders := providers.GetAll()
 
 		cfg := config.DefaultConfig()
@@ -43,12 +46,10 @@ var initCmd = &cobra.Command{
 		for _, p := range allProviders {
 			detected := p.Detect(resolver)
 			pCfg := cfg.Providers[p.ID()]
+			pCfg.Enabled = config.BoolPtr(detected)
 			if detected {
-				pCfg.Enabled = true
 				detectedCount++
 				fmt.Printf("  ✓ Found credentials for: %s (%s)\n", p.Name(), p.Category())
-			} else {
-				pCfg.Enabled = false
 			}
 			cfg.Providers[p.ID()] = pCfg
 		}
@@ -61,7 +62,7 @@ var initCmd = &cobra.Command{
 		header := "# apinot Configuration File\n# Generated automatically by `apinot init`\n\n"
 		fullContent := append([]byte(header), data...)
 
-		if err := os.WriteFile(targetFile, fullContent, 0644); err != nil {
+		if err := config.WriteFileAtomic(targetFile, fullContent, 0600); err != nil {
 			return fmt.Errorf("failed to write %s: %w", targetFile, err)
 		}
 

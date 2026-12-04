@@ -1,7 +1,6 @@
 package translator
 
 import (
-	"regexp"
 	"strings"
 	"sync"
 )
@@ -123,7 +122,7 @@ var openaiRules = []Rule{
 	{
 		ID:          "openai_rate_limit",
 		Provider:    "OpenAI",
-		PatternRaw:  `(?i)(?:\brate_limit_error\b|openai.*\brate_limit_exceeded\b|\brate_limit_exceeded\b.*openai)`,
+		PatternRaw:  `(?i)(?:\brate_limit_error\b|openai[^\n]{0,80}\brate_limit_exceeded\b|\brate_limit_exceeded\b[^\n]{0,80}openai)`,
 		Title:       "HTTP 429 (rate_limit_error): Per-Minute RPM/TPM Limit Exceeded",
 		Explanation: "You exceeded OpenAI's Requests Per Minute (RPM) or Tokens Per Minute (TPM) ceiling for your usage tier.",
 		Action:      "Safe to retry using jittered exponential backoff; respect Retry-After / x-ratelimit-reset-* headers or raise your tier.",
@@ -149,7 +148,20 @@ var openaiRules = []Rule{
 var (
 	geminiOnce   sync.Once
 	geminiIndex  map[string]int
-	geminiCodeRe = regexp.MustCompile(`\b(?:INVALID_ARGUMENT|FAILED_PRECONDITION|UNAUTHENTICATED|PERMISSION_DENIED|NOT_FOUND|ABORTED|RESOURCE_EXHAUSTED|CANCELLED|INTERNAL|UNIMPLEMENTED|UNAVAILABLE|DEADLINE_EXCEEDED)\b`)
+	geminiTokens = []string{
+		"INVALID_ARGUMENT",
+		"FAILED_PRECONDITION",
+		"UNAUTHENTICATED",
+		"PERMISSION_DENIED",
+		"NOT_FOUND",
+		"ABORTED",
+		"RESOURCE_EXHAUSTED",
+		"CANCELLED",
+		"INTERNAL",
+		"UNIMPLEMENTED",
+		"UNAVAILABLE",
+		"DEADLINE_EXCEEDED",
+	}
 )
 
 func ensureGeminiIndex() {
@@ -162,30 +174,40 @@ func ensureGeminiIndex() {
 	})
 }
 
+func isASCIIWordByte(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_'
+}
+
 func matchGeminiCodes(clean string) []Rule {
-	tokens := geminiCodeRe.FindAllString(clean, -1)
-	if len(tokens) == 0 {
-		return nil
-	}
 	ensureGeminiIndex()
 
 	var matches []Rule
 	var seen map[int]bool
-	for _, tok := range tokens {
-		idx, ok := geminiIndex[tok]
-		if !ok {
-			continue
-		}
-		if len(tokens) > 1 {
-			if seen == nil {
-				seen = make(map[int]bool, len(tokens))
+	for _, tok := range geminiTokens {
+		off := 0
+		for off < len(clean) {
+			rel := strings.Index(clean[off:], tok)
+			if rel < 0 {
+				break
 			}
-			if seen[idx] {
-				continue
+			pos := off + rel
+			end := pos + len(tok)
+			leftOK := pos == 0 || !isASCIIWordByte(clean[pos-1])
+			rightOK := end == len(clean) || !isASCIIWordByte(clean[end])
+			if leftOK && rightOK {
+				if idx, ok := geminiIndex[tok]; ok {
+					if seen == nil {
+						seen = make(map[int]bool, 2)
+					}
+					if !seen[idx] {
+						seen[idx] = true
+						matches = append(matches, geminiRules[idx])
+					}
+				}
+				break
 			}
-			seen[idx] = true
+			off = end
 		}
-		matches = append(matches, geminiRules[idx])
 	}
 	return matches
 }
@@ -296,7 +318,7 @@ var resendRules = []Rule{
 	{
 		ID:          "resend_test_domain",
 		Provider:    "Resend",
-		PatternRaw:  `(?i)(?:validation_error.*testing domain restriction|onboarding@resend\.dev)`,
+		PatternRaw:  `(?i)(?:validation_error[^\n]{0,80}testing domain restriction|onboarding@resend\.dev)`,
 		Title:       "HTTP 403 (validation_error): Sandbox Testing Domain Restriction",
 		Explanation: "When sending from 'onboarding@resend.dev', Resend only delivers emails to the email address registered on your own Resend account.",
 		Action:      "Verify your custom sending domain in Resend DNS settings before emailing external recipients.",
@@ -328,7 +350,7 @@ var resendRules = []Rule{
 	{
 		ID:          "resend_unverified_domain",
 		Provider:    "Resend",
-		PatternRaw:  `(?i)resend.*(?:\b403\b|unverified\s+domain|domain\s+is\s+not\s+verified)`,
+		PatternRaw:  `(?i)(?:resend[^\n]{0,80}(?:status[^\d\n]{0,6}\b403\b|http[^\d\n]{0,6}\b403\b|unverified\s+domain|domain\s+is\s+not\s+verified)|(?:"statusCode"\s*:\s*403|"name"\s*:\s*"validation_error")[^\n]{0,120}(?:domain\s+is\s+not\s+verified|unverified\s+domain))`,
 		Title:       "HTTP 403 (validation_error): Sender Domain Not Verified",
 		Explanation: "You tried sending from a domain that has not completed DNS verification (SPF/DKIM MX/TXT) in Resend.",
 		Action:      "Open Resend Dashboard -> Domains, add the required DNS records, and wait for Verified status.",
@@ -336,7 +358,7 @@ var resendRules = []Rule{
 	{
 		ID:          "resend_not_found",
 		Provider:    "Resend",
-		PatternRaw:  `(?i)(?:resend.*\bnot_found\b|\bnot_found\b.*(?:resend|audience|domain|email))`,
+		PatternRaw:  `(?i)(?:resend[^\n]{0,60}\bnot_found\b|\bnot_found\b[^\n]{0,60}(?:resend|audience|domain|email))`,
 		Title:       "HTTP 404 (not_found): Resend Resource Not Found",
 		Explanation: "The requested email ID, domain ID, contact, or audience ID does not exist under this Resend account.",
 		Action:      "Confirm the UUID belongs to the active workspace/API key before fetching or updating.",
@@ -400,7 +422,7 @@ var resendRules = []Rule{
 	{
 		ID:          "resend_rate_limit_exceeded",
 		Provider:    "Resend",
-		PatternRaw:  `(?i)(?:resend.*\brate_limit_exceeded\b|\brate_limit_exceeded\b.*resend)`,
+		PatternRaw:  `(?i)(?:resend[^\n]{0,80}\brate_limit_exceeded\b|\brate_limit_exceeded\b[^\n]{0,80}resend)`,
 		Title:       "HTTP 429 (rate_limit_exceeded): Resend Per-Second Rate Limit Hit",
 		Explanation: "You exceeded Resend's per-second API rate ceiling (default 2-10 req/s depending on plan/batching).",
 		Action:      "Safe to retry after respecting Retry-After / x-ratelimit-reset headers, or use POST /emails/batch.",

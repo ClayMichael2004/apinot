@@ -388,3 +388,77 @@ checks:
 		t.Fatalf("expected unknown provider in checks to fail")
 	}
 }
+
+func TestQAConfigAndSecurityRegressions(t *testing.T) {
+	fakeHome := t.TempDir()
+	t.Setenv("HOME", fakeHome)
+	projDir := t.TempDir()
+
+	// 1. SaveLocalThreshold when .apinot.yaml does not exist must NOT enable unrelated providers
+	if _, err := config.SaveLocalThreshold(projDir, "at", 2500, ""); err != nil {
+		t.Fatalf("SaveLocalThreshold failed: %v", err)
+	}
+	cfg, err := config.LoadConfig(projDir)
+	if err != nil {
+		t.Fatalf("LoadConfig failed: %v", err)
+	}
+	if cfg.ExplicitProviders["paystack"] || cfg.ExplicitProviders["twilio"] || cfg.ExplicitProviders["africas_talking"] {
+		t.Fatalf("expected SaveLocalThreshold not to enable unrelated providers: %+v", cfg.ExplicitProviders)
+	}
+	// Setting only threshold in YAML without `enabled: false` must keep provider enabled if detected
+	if !cfg.Providers["africas_talking"].IsEnabled() {
+		t.Fatalf("expected africas_talking IsEnabled()=true when enabled is omitted")
+	}
+
+	// 2. Local threshold source provenance reports "custom (local)" vs global vs default
+	localOnly, err := config.LoadLocalConfigFile(projDir)
+	if err != nil {
+		t.Fatalf("LoadLocalConfigFile failed: %v", err)
+	}
+	_, src := config.FormatThresholdWithSource("africas_talking", cfg.Providers["africas_talking"], nil, localOnly)
+	if src != "custom (local)" {
+		t.Fatalf("expected 'custom (local)', got %q", src)
+	}
+
+	// 3. Unknown provider key in local providers: map fails strictly
+	badYAML := "version: 1\nproviders:\n  paystck:\n    min_balance_kes: 5000\n"
+	badPath := filepath.Join(projDir, "unknown_prov.yaml")
+	_ = os.WriteFile(badPath, []byte(badYAML), 0644)
+	if _, err := config.LoadConfigFromPath(projDir, badPath); err == nil {
+		t.Fatalf("expected unknown provider key 'paystck' to fail")
+	}
+
+	// 4. ResolveWithOverride must NOT silently fall back to default env var when override is missing
+	_ = os.WriteFile(filepath.Join(projDir, ".env"), []byte("PAYSTACK_SECRET_KEY=default_key_12345\n"), 0644)
+	res := config.NewSecretResolver(projDir)
+	if v, _ := res.ResolveWithOverride("PAYSTACK_NG_KEY", "PAYSTACK_SECRET_KEY"); v != "" {
+		t.Fatalf("expected missing explicit override env to return empty (no cross-account fallback), got %q", v)
+	}
+
+	// 5. URL-encoded ScrubSecrets & UTF-8 Redact
+	encSecret := "sec+ret/val=123"
+	scrubbed := config.ScrubSecrets("err?key=sec%2Bret%2Fval%3D123", []string{encSecret})
+	if strings.Contains(scrubbed, "sec%2B") {
+		t.Fatalf("expected URL-escaped secret to be scrubbed, got %q", scrubbed)
+	}
+	if r := config.Redact("🔑alpha🔑omega🔑"); !strings.Contains(r, "...") {
+		t.Fatalf("unexpected UTF-8 Redact result: %q", r)
+	}
+
+	// 6. SSRF / HTTPS webhook validation
+	for _, blocked := range []string{
+		"http://example.com/hook",
+		"http://169.254.169.254/latest/meta-data/",
+		"https://metadata.google.internal/computeMetadata/v1/",
+	} {
+		if err := config.ValidateWebhookURL(blocked); err == nil {
+			t.Fatalf("expected ValidateWebhookURL to block %q", blocked)
+		}
+	}
+
+	// 7. Non-USD currency fallback does not falsely apply MinBalanceKES to GBP/EUR
+	pCfg := config.ProviderConfig{MinBalanceKES: 5000}
+	if w, _, _ := pCfg.ResolveCurrencyThresholds("GBP", 5.0); w != 5.0 {
+		t.Fatalf("expected GBP default warn 5.0 (not KES 5000), got %v", w)
+	}
+}

@@ -1,0 +1,62 @@
+package templates
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/a-h/templ"
+)
+
+// NewWebHandler builds the shared HTTP mux with security headers for both `apinot ui` and `apinot-web`.
+func NewWebHandler() http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("GET /{$}", templ.Handler(Page()))
+	mux.Handle("GET /learn", templ.Handler(LearnPage()))
+	mux.Handle("GET /docs/user-manual", templ.Handler(DocsUserManualPage()))
+	mux.Handle("GET /docs/release-notes", templ.Handler(DocsReleaseNotesPage()))
+	mux.Handle("GET /docs/tips", templ.Handler(DocsTipsPage()))
+	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:;")
+		mux.ServeHTTP(w, r)
+	})
+}
+
+// ServeUntilCanceled starts an HTTP server on addr and gracefully shuts down when ctx is canceled.
+func ServeUntilCanceled(ctx context.Context, addr string) error {
+	server := &http.Server{
+		Addr:              addr,
+		Handler:           NewWebHandler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	errCh := make(chan error, 1)
+	go func() {
+		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- err
+		} else {
+			errCh <- nil
+		}
+	}()
+
+	select {
+	case <-ctx.Done():
+		shutCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		_ = server.Shutdown(shutCtx)
+		return <-errCh
+	case err := <-errCh:
+		return err
+	}
+}

@@ -81,6 +81,15 @@ func NewManager(opts Options) *Manager {
 	}
 }
 
+// UpdateDestinations refreshes live webhook destinations and severity filters across watch cycles.
+func (m *Manager) UpdateDestinations(webhooks []WebhookDestination, onWarning, onCritical *bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.opts.Webhooks = webhooks
+	m.opts.OnWarning = onWarning
+	m.opts.OnCritical = onCritical
+}
+
 func (m *Manager) shouldTriggerForStatus(status model.StatusLevel) bool {
 	if status == model.StatusWarn {
 		return m.opts.OnWarning == nil || *m.opts.OnWarning
@@ -107,6 +116,11 @@ func (m *Manager) Process(ctx context.Context, results []model.ProviderResult) [
 	}
 
 	for _, r := range results {
+		// Transient UNKNOWN / UNVERIFIED probe states must not overwrite incident history or suppress recovery.
+		if r.Status == model.StatusUnknown || r.Status == model.StatusUnverified {
+			continue
+		}
+
 		prevStatus := m.lastStatus[r.ID]
 		lastSent := m.lastAlertTime[r.ID]
 		now := time.Now()
@@ -114,7 +128,6 @@ func (m *Manager) Process(ctx context.Context, results []model.ProviderResult) [
 		shouldAlert := false
 		isRecovery := false
 
-		// State transition logic
 		if (r.Status == model.StatusWarn || r.Status == model.StatusCritical) && m.shouldTriggerForStatus(r.Status) {
 			if prevStatus != r.Status {
 				shouldAlert = true
@@ -127,31 +140,43 @@ func (m *Manager) Process(ctx context.Context, results []model.ProviderResult) [
 		}
 
 		if !shouldAlert {
-			m.lastStatus[r.ID] = r.Status
+			// Only update lastStatus to OK (or non-alerting healthy state); never record suppressed
+			// WARN/CRITICAL transitions as active incidents so they don't emit spurious recovery alerts later.
+			if r.Status == model.StatusOK {
+				m.lastStatus[r.ID] = r.Status
+			}
 			continue
 		}
 
-		attempted := 0
-		succeeded := 0
+		desktopAttempted, desktopOK := false, false
 
 		// 1. Dispatch Desktop Notification
 		if m.opts.EnableDesktop {
-			attempted++
+			desktopAttempted = true
 			title := fmt.Sprintf("apinot: %s Alert", r.Name)
 			msg := fmt.Sprintf("[%s] %s: %s", r.Status, r.Category, r.Value)
+			urgency := "normal"
+			if r.Status == model.StatusCritical {
+				urgency = "critical"
+			}
 			if isRecovery {
 				title = fmt.Sprintf("apinot: %s Recovered", r.Name)
-				msg = fmt.Sprintf("✅ Balance restored to %s", r.Value)
+				urgency = "normal"
+				if r.Mode == model.ModeProbe {
+					msg = fmt.Sprintf("✅ Health restored: %s", r.Value)
+				} else {
+					msg = fmt.Sprintf("✅ Balance restored to %s", r.Value)
+				}
 			} else if r.Details != "" {
 				msg += fmt.Sprintf(" (%s)", r.Details)
 			} else if r.Error != "" {
 				msg = fmt.Sprintf("[%s] %s: %s", r.Status, r.Category, r.Error)
 			}
 
-			if err := SendDesktopNotification(title, msg); err != nil {
+			if err := SendDesktopNotificationContext(ctx, title, msg, urgency); err != nil {
 				errs = append(errs, fmt.Errorf("desktop alert failed for %s: %w", r.ID, err))
 			} else {
-				succeeded++
+				desktopOK = true
 			}
 		}
 
@@ -167,18 +192,26 @@ func (m *Manager) Process(ctx context.Context, results []model.ProviderResult) [
 			targets = append(targets, WebhookDestination{Name: "default", URL: m.opts.WebhookURL})
 		}
 
+		webhooksAttempted := len(targets)
+		webhooksOK := 0
 		for _, target := range targets {
-			attempted++
-			if err := SendWebhook(ctx, m.client, target.URL, r); err != nil {
+			if err := SendWebhookEvent(ctx, m.client, target.URL, r, isRecovery); err != nil {
 				errs = append(errs, fmt.Errorf("webhook %q (%s) failed for %s: %w", target.Name, config.Redact(target.URL), r.ID, err))
 			} else {
-				succeeded++
+				webhooksOK++
 			}
 		}
 
-		// Only advance status & cooldown when at least one alert channel succeeded (or none were configured).
-		// If every delivery target failed, preserve previous state so the next cycle retries immediately.
-		if attempted == 0 || succeeded > 0 {
+		// Advance cooldown when all configured webhooks succeeded (or if no remote webhooks were configured
+		// and desktop notification succeeded or no alert channels exist). Prevents silent 4h drops on partial webhook failures.
+		deliveryConfirmed := false
+		if webhooksAttempted > 0 {
+			deliveryConfirmed = webhooksOK == webhooksAttempted
+		} else if !desktopAttempted || desktopOK {
+			deliveryConfirmed = true
+		}
+
+		if deliveryConfirmed {
 			m.lastStatus[r.ID] = r.Status
 			m.lastAlertTime[r.ID] = now
 		}

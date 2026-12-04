@@ -5,6 +5,7 @@ import (
 
 	"github.com/ClayMichael2004/apinot/internal/engine"
 	"github.com/ClayMichael2004/apinot/internal/model"
+	"github.com/ClayMichael2004/apinot/internal/translator"
 )
 
 func TestEvaluateCIExitCode(t *testing.T) {
@@ -45,5 +46,20 @@ func TestEvaluateCIExitCode(t *testing.T) {
 	// Non-gate mode exits 0
 	if code := evaluateCIExitCode(critRes, false, ""); code != 0 {
 		t.Fatalf("expected exit 0 when neither strict nor fail-on set, got %d", code)
+	}
+}
+
+func TestEvaluateCIExitCodeUnknownAndFilterNormalization(t *testing.T) {
+	unkRes := &engine.EngineResult{Total: 1, UnknownCount: 1, Results: []model.ProviderResult{{ID: "a", Status: model.StatusUnknown}}}
+	if code := evaluateCIExitCode(unkRes, true, ""); code != 2 {
+		t.Fatalf("expected exit 2 on UNKNOWN under --strict, got %d", code)
+	}
+	if code := evaluateCIExitCode(unkRes, false, "critical"); code != 0 {
+		t.Fatalf("expected exit 0 on UNKNOWN under --fail-on=critical, got %d", code)
+	}
+
+	r := translator.Rule{ID: "at_invalid_sender_id", Provider: "Africa's Talking (SMS)", Title: "statusCode 402"}
+	if !filterMatchesRule("africas", normalizeExplainToken("africas"), r) {
+		t.Fatalf("expected normalized --list filter 'africas' to match Africa's Talking")
 	}
 }

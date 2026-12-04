@@ -33,7 +33,32 @@ func ensureGmailIndex() {
 }
 
 func matchGmailSMTP(clean string) []Rule {
-	subs := gmailSMTPRe.FindAllStringSubmatch(clean, -1)
+	var subs [][]string
+	if len(clean) <= 4096 {
+		subs = gmailSMTPRe.FindAllStringSubmatch(clean, -1)
+	} else {
+		// Fast SIMD scan for '4.' or '5.' followed by digit + '.', running RE2 only on candidate lines.
+		off := 0
+		for off < len(clean) {
+			rel := strings.IndexByte(clean[off:], '.')
+			if rel < 0 {
+				break
+			}
+			idx := off + rel
+			if idx >= 1 && idx+2 < len(clean) &&
+				(clean[idx-1] == '4' || clean[idx-1] == '5') &&
+				clean[idx+1] >= '0' && clean[idx+1] <= '9' &&
+				clean[idx+2] == '.' {
+				lineStart, lineEnd := lineBoundsAt(clean, idx)
+				if lineSubs := gmailSMTPRe.FindAllStringSubmatch(clean[lineStart:lineEnd], -1); len(lineSubs) > 0 {
+					subs = append(subs, lineSubs...)
+				}
+				off = lineEnd + 1
+				continue
+			}
+			off = idx + 1
+		}
+	}
 	if len(subs) == 0 {
 		return nil
 	}

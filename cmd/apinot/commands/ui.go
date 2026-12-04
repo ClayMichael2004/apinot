@@ -3,59 +3,55 @@
 package commands
 
 import (
+	"context"
 	"fmt"
-	"net/http"
-	"time"
+	"net"
+	"os"
+	"os/signal"
+	"strconv"
+	"strings"
+	"syscall"
 
 	"github.com/ClayMichael2004/apinot/web/templates"
-	"github.com/a-h/templ"
 	"github.com/spf13/cobra"
 )
 
-var flagUIPort int
-
-func newUIHandler() http.Handler {
-	mux := http.NewServeMux()
-	mux.Handle("GET /{$}", templ.Handler(templates.Page()))
-	mux.Handle("GET /learn", templ.Handler(templates.LearnPage()))
-	mux.Handle("GET /docs/user-manual", templ.Handler(templates.DocsUserManualPage()))
-	mux.Handle("GET /docs/release-notes", templ.Handler(templates.DocsReleaseNotesPage()))
-	mux.Handle("GET /docs/tips", templ.Handler(templates.DocsTipsPage()))
-	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusNoContent)
-	})
-
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Referrer-Policy", "no-referrer")
-		mux.ServeHTTP(w, r)
-	})
-}
+var (
+	flagUIPort int
+	flagUIHost string
+)
 
 var uiCmd = &cobra.Command{
 	Use:   "ui",
 	Short: "Start the local web UI and documentation dashboard",
-	Long:  `Serves the clean apinot website and documentation on http://localhost:8080.`,
+	Long:  `Serves the clean apinot website and documentation locally (default 127.0.0.1:8080).`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		addr := fmt.Sprintf(":%d", flagUIPort)
+		if flagUIPort < 1 || flagUIPort > 65535 {
+			return fmt.Errorf("--port must be between 1 and 65535 (got %d)", flagUIPort)
+		}
+		host := strings.TrimSpace(flagUIHost)
+		if host == "" {
+			host = "127.0.0.1"
+		}
+		addr := net.JoinHostPort(host, strconv.Itoa(flagUIPort))
+		displayHost := host
+		if host == "127.0.0.1" {
+			displayHost = "localhost"
+		}
 
 		fmt.Println()
-		fmt.Printf("⚡ apinot Web UI started at http://localhost:%d\n", flagUIPort)
+		fmt.Printf("⚡ apinot Web UI started at http://%s:%d\n", displayHost, flagUIPort)
 		fmt.Println("   Press Ctrl+C to stop.")
 		fmt.Println()
 
-		server := &http.Server{
-			Addr:              addr,
-			Handler:           newUIHandler(),
-			ReadHeaderTimeout: 5 * time.Second,
-			ReadTimeout:       15 * time.Second,
-			WriteTimeout:      30 * time.Second,
-			IdleTimeout:       60 * time.Second,
-		}
-		return server.ListenAndServe()
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+
+		return templates.ServeUntilCanceled(ctx, addr)
 	},
 }
 
 func init() {
 	uiCmd.Flags().IntVarP(&flagUIPort, "port", "p", 8080, "Port to run the Web UI on")
+	uiCmd.Flags().StringVar(&flagUIHost, "host", "127.0.0.1", "Host interface to bind the Web UI server to")
 }

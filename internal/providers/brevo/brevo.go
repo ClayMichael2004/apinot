@@ -95,7 +95,7 @@ func (p *BrevoProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBas
 
 	if resp.StatusCode != http.StatusOK {
 		res.Status = model.StatusCritical
-		res.Error = fmt.Sprintf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		res.Error = fmt.Sprintf("HTTP %d: %s", resp.StatusCode, providers.TruncateErrorSnippet(body, 280))
 		return res, nil
 	}
 
@@ -106,26 +106,42 @@ func (p *BrevoProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBas
 		return res, nil
 	}
 
-	var totalCredits float64
+	var emailCredits, smsCredits float64
+	var hasSMS bool
 	for _, plan := range data.Plan {
-		totalCredits += plan.Credits
+		if strings.EqualFold(strings.TrimSpace(plan.Type), "sms") {
+			smsCredits += plan.Credits
+			hasSMS = true
+			continue
+		}
+		emailCredits += plan.Credits
 	}
 
-	res.Value = fmt.Sprintf("%.0f email credits", totalCredits)
+	if hasSMS {
+		res.Value = fmt.Sprintf("%.0f email credits | %.0f sms credits", emailCredits, smsCredits)
+	} else {
+		res.Value = fmt.Sprintf("%.0f email credits", emailCredits)
+	}
 
-	minCredits := cc.Config.MinCredits
+	minCredits := float64(cc.Config.MinCredits)
 	if minCredits <= 0 {
 		minCredits = 500
 	}
-	warnFloat := float64(minCredits)
-	st, msg, warnPtr, critPtr := providers.EvaluateNumericThreshold("Email credits", totalCredits, warnFloat, 0, false)
+	warnFloat, critFloat, hasCrit := cc.Config.ResolveCurrencyThresholds("CREDITS", minCredits)
+	st, msg, warnPtr, critPtr := providers.EvaluateNumericThreshold("Email credits", emailCredits, warnFloat, critFloat, hasCrit)
 	res.Balances = []model.BalanceMetric{
 		{
-			Amount:        totalCredits,
+			Amount:        emailCredits,
 			Unit:          "credits",
 			WarnBelow:     warnPtr,
 			CriticalBelow: critPtr,
 		},
+	}
+	if hasSMS {
+		res.Balances = append(res.Balances, model.BalanceMetric{
+			Amount: smsCredits,
+			Unit:   "sms_credits",
+		})
 	}
 	res.Status = st
 	res.Details = msg

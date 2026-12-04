@@ -116,7 +116,7 @@ func SetupSection() templ.Component {
 			return templ_7745c5c3_Err
 		}
 		templ_7745c5c3_Err = CommandBlock(
-			"Run a strict pre-flight gate in CI/CD pipelines (exits with status 1 if any balance is low or invalid):",
+			"Run a strict pre-flight gate in CI/CD pipelines (exits 2 on low balances, 1 on critical or auth errors):",
 			"apinot check --strict",
 		).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {

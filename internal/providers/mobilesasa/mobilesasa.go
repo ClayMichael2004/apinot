@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -94,7 +95,7 @@ func (p *MobileSasaProvider) CheckWithBaseURL(cc *providers.CheckContext, overri
 
 	if resp.StatusCode != http.StatusOK {
 		res.Status = model.StatusCritical
-		res.Error = fmt.Sprintf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		res.Error = fmt.Sprintf("HTTP %d: %s", resp.StatusCode, providers.TruncateErrorSnippet(body, 280))
 		return res, nil
 	}
 
@@ -115,13 +116,28 @@ func (p *MobileSasaProvider) CheckWithBaseURL(cc *providers.CheckContext, overri
 		return res, nil
 	}
 
+	if math.IsNaN(data.Data.WalletBalance) || math.IsInf(data.Data.WalletBalance, 0) {
+		res.Status = model.StatusUnknown
+		res.Details = "Unexpected non-finite wallet balance returned by Mobile Sasa"
+		return res, nil
+	}
+
 	res.Value = fmt.Sprintf("%d units / KES %.2f", data.Data.SMSBalance, data.Data.WalletBalance)
 
-	minUnits := cc.Config.MinUnits
+	minUnits := float64(cc.Config.MinUnits)
 	if minUnits <= 0 {
 		minUnits = 300
 	}
-	warnUnits := float64(minUnits)
+	unitsWarn, unitsCrit, hasUnitsCrit := cc.Config.ResolveCurrencyThresholds("UNITS", minUnits)
+	var unitsWarnPtr, unitsCritPtr *float64
+	if unitsWarn > 0 {
+		uw := unitsWarn
+		unitsWarnPtr = &uw
+	}
+	if hasUnitsCrit {
+		uc := unitsCrit
+		unitsCritPtr = &uc
+	}
 
 	kesWarn, kesCrit, kesHasCrit := cc.Config.ResolveCurrencyThresholds("KES", 0)
 	var kesWarnPtr, kesCritPtr *float64
@@ -136,9 +152,10 @@ func (p *MobileSasaProvider) CheckWithBaseURL(cc *providers.CheckContext, overri
 
 	res.Balances = []model.BalanceMetric{
 		{
-			Amount:    float64(data.Data.SMSBalance),
-			Unit:      "units",
-			WarnBelow: &warnUnits,
+			Amount:        float64(data.Data.SMSBalance),
+			Unit:          "units",
+			WarnBelow:     unitsWarnPtr,
+			CriticalBelow: unitsCritPtr,
 		},
 		{
 			Amount:        data.Data.WalletBalance,
@@ -148,15 +165,37 @@ func (p *MobileSasaProvider) CheckWithBaseURL(cc *providers.CheckContext, overri
 		},
 	}
 
+	overall := model.StatusOK
+	var detailParts []string
+
+	// Evaluate SMS units
 	if data.Data.SMSBalance <= 0 && data.Data.WalletBalance <= 0 {
-		res.Status = model.StatusCritical
-		res.Details = "Both SMS units and wallet balance are empty"
-	} else if data.Data.SMSBalance < minUnits {
-		res.Status = model.StatusWarn
-		res.Details = fmt.Sprintf("SMS units below warning threshold of %d", minUnits)
-	} else {
-		res.Status = model.StatusOK
+		overall = model.StatusCritical
+		detailParts = append(detailParts, "Both SMS units and wallet balance are empty")
+	} else if hasUnitsCrit && float64(data.Data.SMSBalance) <= unitsCrit {
+		overall = model.StatusCritical
+		detailParts = append(detailParts, fmt.Sprintf("SMS units at or below critical threshold (%.0f)", unitsCrit))
+	} else if float64(data.Data.SMSBalance) < unitsWarn {
+		overall = model.StatusWarn
+		detailParts = append(detailParts, fmt.Sprintf("SMS units below warning threshold of %.0f", unitsWarn))
 	}
+
+	// Evaluate KES wallet whenever explicit KES thresholds are configured or wallet is negative
+	if kesWarn > 0 || kesHasCrit {
+		kst, kmsg, _, _ := providers.EvaluateNumericThreshold("KES wallet", data.Data.WalletBalance, kesWarn, kesCrit, kesHasCrit)
+		if providers.StatusSeverity(kst) > providers.StatusSeverity(overall) {
+			overall = kst
+		}
+		if kmsg != "" {
+			detailParts = append(detailParts, kmsg)
+		}
+	} else if data.Data.WalletBalance < 0 {
+		overall = model.StatusCritical
+		detailParts = append(detailParts, "KES wallet balance is negative")
+	}
+
+	res.Status = overall
+	res.Details = strings.Join(detailParts, "; ")
 
 	return res, nil
 }

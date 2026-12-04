@@ -3,7 +3,9 @@ package providers
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/http"
+	"strings"
 	"sync"
 
 	"github.com/ClayMichael2004/apinot/internal/config"
@@ -73,6 +75,10 @@ func Get(id string) (Provider, bool) {
 
 // EvaluateNumericThreshold scores an account balance or credit quantity against warn/critical floors.
 func EvaluateNumericThreshold(label string, amount, warn, crit float64, hasCrit bool) (model.StatusLevel, string, *float64, *float64) {
+	if math.IsNaN(amount) || math.IsInf(amount, 0) {
+		return model.StatusUnknown, fmt.Sprintf("%s returned a non-finite balance value", label), nil, nil
+	}
+
 	var warnPtr, critPtr *float64
 	if warn > 0 {
 		w := warn
@@ -93,6 +99,19 @@ func EvaluateNumericThreshold(label string, amount, warn, crit float64, hasCrit 
 		return model.StatusWarn, fmt.Sprintf("%s below warning threshold (%.2f)", label, warn), warnPtr, critPtr
 	}
 	return model.StatusOK, "", warnPtr, critPtr
+}
+
+// TruncateErrorSnippet collapses excess whitespace and bounds raw HTTP error bodies for readable diagnostics.
+func TruncateErrorSnippet(body []byte, maxRunes int) string {
+	collapsed := strings.Join(strings.Fields(string(body)), " ")
+	if maxRunes <= 0 {
+		maxRunes = 280
+	}
+	runes := []rune(collapsed)
+	if len(runes) <= maxRunes {
+		return collapsed
+	}
+	return string(runes[:maxRunes]) + "..."
 }
 
 // StatusSeverity ranks StatusLevel for multi-wallet worst-status aggregation.

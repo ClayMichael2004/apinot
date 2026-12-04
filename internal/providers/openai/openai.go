@@ -97,21 +97,30 @@ func (p *OpenAIProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBa
 	} else if resp.StatusCode == http.StatusTooManyRequests {
 		res.Status = model.StatusCritical
 		res.Value = "429 Rate Limited"
+		if snippet := providers.TruncateErrorSnippet(body, 280); snippet != "" {
+			res.Error = fmt.Sprintf("HTTP 429: %s", snippet)
+		} else {
+			res.Error = "HTTP 429: rate_limit_exceeded"
+		}
 		res.Details = "Rate limit reached or credits expired"
 		return res, nil
 	} else if resp.StatusCode != http.StatusOK {
 		res.Status = model.StatusCritical
 		res.Value = fmt.Sprintf("HTTP %d", resp.StatusCode)
-		res.Error = strings.TrimSpace(string(body))
+		res.Error = providers.TruncateErrorSnippet(body, 280)
 		return res, nil
 	}
 
 	var data openAIModelsResponse
-	if err := json.Unmarshal(body, &data); err != nil || len(data.Data) == 0 {
-		res.Status = model.StatusOK
-		res.Value = "Key Active"
+	if err := json.Unmarshal(body, &data); err != nil {
+		res.Status = model.StatusCritical
+		res.Error = "Invalid JSON response from OpenAI models endpoint"
+		return res, nil
+	}
+	res.Status = model.StatusOK
+	if len(data.Data) == 0 {
+		res.Value = "Key Active (0 models)"
 	} else {
-		res.Status = model.StatusOK
 		res.Value = fmt.Sprintf("Key Active (%d models)", len(data.Data))
 	}
 

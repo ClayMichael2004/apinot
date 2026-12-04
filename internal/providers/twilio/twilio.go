@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -95,7 +96,7 @@ func (p *TwilioProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBa
 
 	if resp.StatusCode != http.StatusOK {
 		res.Status = model.StatusCritical
-		res.Error = fmt.Sprintf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		res.Error = fmt.Sprintf("HTTP %d: %s", resp.StatusCode, providers.TruncateErrorSnippet(body, 280))
 		return res, nil
 	}
 
@@ -106,21 +107,26 @@ func (p *TwilioProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBa
 		return res, nil
 	}
 
-	res.Value = fmt.Sprintf("%s %s", data.Balance, data.Currency)
-
-	val, err := strconv.ParseFloat(strings.TrimSpace(data.Balance), 64)
-	if err != nil {
-		res.Status = model.StatusUnknown
-		res.Details = "Unexpected balance format returned by Twilio"
-		return res, nil
-	}
-
 	curr := strings.ToUpper(strings.TrimSpace(data.Currency))
 	if curr == "" {
 		curr = "USD"
 	}
 
-	warn, crit, hasCrit := cc.Config.ResolveCurrencyThresholds(curr, 5.0)
+	val, err := strconv.ParseFloat(strings.TrimSpace(data.Balance), 64)
+	if err != nil || math.IsNaN(val) || math.IsInf(val, 0) {
+		res.Value = strings.TrimSpace(fmt.Sprintf("%s %s", curr, strings.TrimSpace(data.Balance)))
+		res.Status = model.StatusUnknown
+		res.Details = "Unexpected balance format returned by Twilio"
+		return res, nil
+	}
+
+	res.Value = fmt.Sprintf("%s %.2f", curr, val)
+
+	defaultWarn := 5.0
+	if cc.Config.MinBalanceUSD > 0 {
+		defaultWarn = cc.Config.MinBalanceUSD
+	}
+	warn, crit, hasCrit := cc.Config.ResolveCurrencyThresholds(curr, defaultWarn)
 	st, msg, warnPtr, critPtr := providers.EvaluateNumericThreshold(curr, val, warn, crit, hasCrit)
 	res.Balances = []model.BalanceMetric{
 		{

@@ -1,46 +1,52 @@
 package main
 
 import (
+	"context"
+	"flag"
 	"fmt"
 	"log"
-	"net/http"
-	"time"
+	"net"
+	"os"
+	"os/signal"
+	"strconv"
+	"strings"
+	"syscall"
 
 	"github.com/ClayMichael2004/apinot/web/templates"
-	"github.com/a-h/templ"
 )
 
-func newWebHandler() http.Handler {
-	mux := http.NewServeMux()
-	mux.Handle("GET /{$}", templ.Handler(templates.Page()))
-	mux.Handle("GET /learn", templ.Handler(templates.LearnPage()))
-	mux.Handle("GET /docs/user-manual", templ.Handler(templates.DocsUserManualPage()))
-	mux.Handle("GET /docs/release-notes", templ.Handler(templates.DocsReleaseNotesPage()))
-	mux.Handle("GET /docs/tips", templ.Handler(templates.DocsTipsPage()))
-	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusNoContent)
-	})
-
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Referrer-Policy", "no-referrer")
-		mux.ServeHTTP(w, r)
-	})
-}
-
 func main() {
-	port := ":8080"
-	server := &http.Server{
-		Addr:              port,
-		Handler:           newWebHandler(),
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       60 * time.Second,
+	defaultPort := 8080
+	if envPort := strings.TrimSpace(os.Getenv("PORT")); envPort != "" {
+		if p, err := strconv.Atoi(envPort); err == nil && p >= 1 && p <= 65535 {
+			defaultPort = p
+		}
 	}
 
-	fmt.Printf("⚡ apinot Web UI running at http://localhost%s\n", port)
-	if err := server.ListenAndServe(); err != nil {
+	port := flag.Int("port", defaultPort, "Port to run the Web UI server on")
+	host := flag.String("host", "127.0.0.1", "Host interface to bind to")
+	flag.Parse()
+
+	if *port < 1 || *port > 65535 {
+		log.Fatalf("Invalid port %d (expected 1-65535)", *port)
+	}
+	cleanHost := strings.TrimSpace(*host)
+	if cleanHost == "" {
+		cleanHost = "127.0.0.1"
+	}
+
+	addr := net.JoinHostPort(cleanHost, strconv.Itoa(*port))
+	displayHost := cleanHost
+	if cleanHost == "127.0.0.1" {
+		displayHost = "localhost"
+	}
+
+	fmt.Printf("⚡ apinot Web UI running at http://%s:%d\n", displayHost, *port)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	if err := templates.ServeUntilCanceled(ctx, addr); err != nil {
 		log.Fatalf("Server failed: %v", err)
 	}
 }

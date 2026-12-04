@@ -61,7 +61,7 @@ templ SetupSection() {
 			)
 
 			@CommandBlock(
-				"Run a strict pre-flight gate in CI/CD pipelines (exits with status 1 if any balance is low or invalid):",
+				"Run a strict pre-flight gate in CI/CD pipelines (exits 2 on low balances, 1 on critical or auth errors):",
 				"apinot check --strict",
 			)
 

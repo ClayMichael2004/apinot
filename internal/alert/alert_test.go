@@ -245,3 +245,43 @@ func TestFailedWebhookDoesNotAdvanceCooldown(t *testing.T) {
 		t.Fatalf("expected immediate retry delivery on tick 2, got %d", delivered)
 	}
 }
+
+func TestSuppressedWarningDoesNotEmitSpuriousRecoveryAndUnknownKeepsState(t *testing.T) {
+	received := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		received++
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	disableWarn := false
+	enableCrit := true
+	mgr := alert.NewManager(alert.Options{
+		EnableDesktop: false,
+		WebhookURL:    server.URL,
+		Cooldown:      time.Hour,
+		OnWarning:     &disableWarn,
+		OnCritical:    &enableCrit,
+	})
+
+	// 1. WARN when OnWarning=false -> suppressed, then OK -> NO spurious recovery webhook!
+	mgr.Process(context.Background(), []model.ProviderResult{{ID: "p1", Name: "P1", Status: model.StatusWarn}})
+	mgr.Process(context.Background(), []model.ProviderResult{{ID: "p1", Name: "P1", Status: model.StatusOK}})
+	if received != 0 {
+		t.Fatalf("expected 0 webhooks (no spurious recovery for suppressed WARN), got %d", received)
+	}
+
+	// 2. CRITICAL -> UNKNOWN -> CRITICAL within cooldown must NOT double-alert
+	mgr.Process(context.Background(), []model.ProviderResult{{ID: "p2", Name: "P2", Status: model.StatusCritical}})
+	mgr.Process(context.Background(), []model.ProviderResult{{ID: "p2", Name: "P2", Status: model.StatusUnknown}})
+	mgr.Process(context.Background(), []model.ProviderResult{{ID: "p2", Name: "P2", Status: model.StatusCritical}})
+	if received != 1 {
+		t.Fatalf("expected UNKNOWN glitch not to re-trigger CRITICAL alert, got %d", received)
+	}
+
+	// 3. Recovery from CRITICAL after UNKNOWN still fires
+	mgr.Process(context.Background(), []model.ProviderResult{{ID: "p2", Name: "P2", Status: model.StatusOK}})
+	if received != 2 {
+		t.Fatalf("expected recovery after CRITICAL -> UNKNOWN -> OK, got %d", received)
+	}
+}

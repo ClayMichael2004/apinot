@@ -31,17 +31,22 @@ var (
 	metaStyle  = lipgloss.NewStyle().Foreground(gray)
 )
 
+func shouldUseColor() bool {
+	if _, noColor := os.LookupEnv("NO_COLOR"); noColor {
+		return false
+	}
+	return isatty.IsTerminal(os.Stdout.Fd()) || isatty.IsCygwinTerminal(os.Stdout.Fd())
+}
+
 // RenderTable renders results in a formatted terminal table or falls back to plain text.
 func RenderTable(res *engine.EngineResult) {
-	isTerminal := isatty.IsTerminal(os.Stdout.Fd()) || isatty.IsCygwinTerminal(os.Stdout.Fd())
-
 	if len(res.Results) == 0 {
 		fmt.Println("No active provider credentials detected in .env or environment.")
 		fmt.Println("Run `apinot init` to set up your configuration, or add keys to .env.")
 		return
 	}
 
-	if !isTerminal {
+	if !shouldUseColor() {
 		renderPlain(res)
 		return
 	}
@@ -54,14 +59,14 @@ func renderStyled(res *engine.EngineResult) {
 	fmt.Printf("⚡ apinot API Health & Quota Monitor (completed in %v)\n\n", res.Duration.Round(time.Millisecond))
 
 	// Header
-	header := fmt.Sprintf("%-18s  %-18s  %-34s  %-10s  %-8s", "PROVIDER", "CATEGORY", "STATUS / BALANCE", "HEALTH", "LATENCY")
+	header := fmt.Sprintf("%-24s  %-18s  %-40s  %-10s  %-8s", "PROVIDER", "CATEGORY", "STATUS / BALANCE", "HEALTH", "LATENCY")
 	fmt.Println(lipgloss.NewStyle().Bold(true).Foreground(gray).Render(header))
-	fmt.Println(lipgloss.NewStyle().Foreground(gray).Render(strings.Repeat("─", 94)))
+	fmt.Println(lipgloss.NewStyle().Foreground(gray).Render(strings.Repeat("─", len(header))))
 
 	for _, r := range res.Results {
-		name := fmt.Sprintf("%-18s", truncate(r.Name, 18))
+		name := fmt.Sprintf("%-24s", truncate(r.Name, 24))
 		cat := fmt.Sprintf("%-18s", truncate(r.Category, 18))
-		val := fmt.Sprintf("%-34s", truncate(r.Value, 34))
+		val := fmt.Sprintf("%-40s", truncate(r.Value, 40))
 		lat := fmt.Sprintf("%-8s", r.Latency.Round(time.Millisecond).String())
 
 		var healthBadge string
@@ -90,17 +95,35 @@ func renderStyled(res *engine.EngineResult) {
 		}
 	}
 
-	fmt.Println(lipgloss.NewStyle().Foreground(gray).Render(strings.Repeat("─", 94)))
+	fmt.Println(lipgloss.NewStyle().Foreground(gray).Render(strings.Repeat("─", len(header))))
 
-	summary := fmt.Sprintf("Total: %d | OK: %d | Warnings: %d | Critical: %d", res.Total, res.OKCount, res.WarnCount, res.CritCount)
+	summary := formatSummaryLine(res)
 	if res.CritCount > 0 {
 		fmt.Println(critStyle.Render(summary))
-	} else if res.WarnCount > 0 {
+	} else if res.WarnCount > 0 || res.UnknownCount > 0 {
 		fmt.Println(warnStyle.Render(summary))
-	} else {
+	} else if res.OKCount > 0 {
 		fmt.Println(okStyle.Render(summary))
+	} else {
+		fmt.Println(metaStyle.Render(summary))
 	}
 	fmt.Println()
+}
+
+func formatSummaryLine(res *engine.EngineResult) string {
+	parts := []string{
+		fmt.Sprintf("Total: %d", res.Total),
+		fmt.Sprintf("OK: %d", res.OKCount),
+		fmt.Sprintf("Warnings: %d", res.WarnCount),
+		fmt.Sprintf("Critical: %d", res.CritCount),
+	}
+	if res.UnverifiedCount > 0 {
+		parts = append(parts, fmt.Sprintf("Unverified: %d", res.UnverifiedCount))
+	}
+	if res.UnknownCount > 0 {
+		parts = append(parts, fmt.Sprintf("Unknown: %d", res.UnknownCount))
+	}
+	return strings.Join(parts, " | ")
 }
 
 func renderPlain(res *engine.EngineResult) {
@@ -117,6 +140,7 @@ func renderPlain(res *engine.EngineResult) {
 			fmt.Printf("  Fix: %s\n", r.Suggestion)
 		}
 	}
+	fmt.Println(formatSummaryLine(res))
 }
 
 // RenderJSON outputs the full result as formatted JSON.
@@ -128,8 +152,15 @@ func RenderJSON(res *engine.EngineResult) error {
 
 // RenderExplanation renders a clean diagnostic card for `apinot explain`.
 func RenderExplanation(rule *translator.Rule, rawInput string) {
+	if !shouldUseColor() {
+		fmt.Printf("[%s] %s\n", rule.Provider, rule.Title)
+		fmt.Printf("  What Happened: %s\n", rule.Explanation)
+		fmt.Printf("  How to Fix: %s\n\n", rule.Action)
+		return
+	}
+
 	header := titleStyle.Render(fmt.Sprintf(" 🔍 %s ", rule.Provider))
-	title := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#F3F4F6")).Render(rule.Title)
+	title := lipgloss.NewStyle().Bold(true).Render(rule.Title)
 
 	causeHeader := lipgloss.NewStyle().Bold(true).Foreground(yellow).Render("💡 What Happened:")
 	actionHeader := lipgloss.NewStyle().Bold(true).Foreground(green).Render("🛠️ How to Fix:")

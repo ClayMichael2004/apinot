@@ -58,3 +58,31 @@ func TestMobileSasaHTTPFixtures(t *testing.T) {
 		})
 	}
 }
+
+func TestMobileSasaKESThresholds(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"success":true,"data":{"sms_balance":900,"wallet_balance":150.0}}`))
+	}))
+	defer srv.Close()
+
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, ".env"), []byte("MOBILESASA_TOKEN=mbs_tok_12345\n"), 0644)
+
+	p := &mobilesasa.MobileSasaProvider{}
+	res, err := p.CheckWithBaseURL(&providers.CheckContext{
+		Ctx:      context.Background(),
+		Client:   srv.Client(),
+		Resolver: config.NewSecretResolver(dir),
+		Config: config.ProviderConfig{
+			MinUnits:      300,
+			MinBalanceKES: 500,
+		},
+	}, srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Status != model.StatusWarn {
+		t.Fatalf("expected StatusWarn when KES wallet 150 < MinBalanceKES 500, got %s", res.Status)
+	}
+}
