@@ -13,7 +13,10 @@ import (
 
 const maxExplainStdinBytes = 2 * 1024 * 1024 // 2 MiB safety cap
 
-var flagExplainList bool
+var (
+	flagExplainList bool
+	flagExplainAll  bool
+)
 
 var explainCmd = &cobra.Command{
 	Use:   "explain [error string]",
@@ -22,15 +25,13 @@ var explainCmd = &cobra.Command{
 Twilio, Wasiliana, OpenAI, Gemini, Resend, and Gmail SMTP. Reads from arguments or piped stdin.`,
 	Example: `  apinot explain "ResultCode: 1037"
   apinot explain "401.002.01"
+  apinot explain "550 5.7.26"
   apinot explain --list
+  apinot explain --list twilio
   cat app.log | apinot explain`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if flagExplainList {
-			fmt.Printf("Supported diagnostic rules (%d total):\n\n", len(translator.GetAllRules()))
-			for _, r := range translator.GetAllRules() {
-				fmt.Printf("  • %-52s [%s]\n", r.Title, r.Provider)
-			}
-			return nil
+			return runExplainList(args)
 		}
 
 		var input string
@@ -50,32 +51,24 @@ Twilio, Wasiliana, OpenAI, Gemini, Resend, and Gmail SMTP. Reads from arguments 
 
 		cleanInput := strings.TrimSpace(input)
 		if cleanInput == "" {
-			rules := translator.GetAllRules()
-			counts := make(map[string]int)
-			var providersOrder []string
-			for _, r := range rules {
-				if _, seen := counts[r.Provider]; !seen {
-					providersOrder = append(providersOrder, r.Provider)
-				}
-				counts[r.Provider]++
-			}
+			summary, total := translator.CatalogSummary()
 			fmt.Println("Usage: apinot explain \"<error code or string>\"")
-			fmt.Printf("\nEmbedded catalog covers %d rules across:\n", len(rules))
-			for _, prov := range providersOrder {
+			fmt.Printf("\nEmbedded catalog covers %d rules across:\n", total)
+			for _, item := range summary {
 				noun := "rules"
-				if counts[prov] == 1 {
+				if item.Count == 1 {
 					noun = "rule"
 				}
-				fmt.Printf("  • %-40s (%d %s)\n", prov, counts[prov], noun)
+				fmt.Printf("  • %-40s (%d %s)\n", item.Provider, item.Count, noun)
 			}
-			fmt.Println("\nRun 'apinot explain --list' to print every rule.")
+			fmt.Println("\nRun 'apinot explain --list [provider]' or 'apinot explain --list --all' to print rules.")
 			return nil
 		}
 
 		matches := translator.ExplainAll(cleanInput)
 		if len(matches) == 0 {
 			fmt.Printf("❓ No matching diagnostic rule found for: %q\n", cleanInput)
-			fmt.Println("Tip: Pass the raw code or JSON snippet, e.g. 'ResultCode: 1037', '401.002.01', or 'insufficient_quota'.")
+			fmt.Println("Tip: Pass the raw code or JSON snippet, e.g. 'ResultCode: 1037', '550 5.7.26', '21211', or 'insufficient_quota'.")
 			return nil
 		}
 
@@ -87,6 +80,48 @@ Twilio, Wasiliana, OpenAI, Gemini, Resend, and Gmail SMTP. Reads from arguments 
 	},
 }
 
+func runExplainList(args []string) error {
+	filter := strings.ToLower(strings.TrimSpace(strings.Join(args, " ")))
+	if filter != "" {
+		var filtered []translator.Rule
+		for _, r := range translator.GetAllRules() {
+			haystack := strings.ToLower(r.Provider + " " + r.ID + " " + r.Title)
+			if strings.Contains(haystack, filter) {
+				filtered = append(filtered, r)
+			}
+		}
+		noun := "rules"
+		if len(filtered) == 1 {
+			noun = "rule"
+		}
+		fmt.Printf("Matching diagnostic %s for %q (%d found):\n\n", noun, filter, len(filtered))
+		for _, r := range filtered {
+			fmt.Printf("  • %-64s [%s]\n", r.Title, r.Provider)
+		}
+		return nil
+	}
+
+	if flagExplainAll {
+		rules := translator.GetAllRules()
+		fmt.Printf("All embedded diagnostic rules (%d total):\n\n", len(rules))
+		for _, r := range rules {
+			fmt.Printf("  • %-64s [%s]\n", r.Title, r.Provider)
+		}
+		return nil
+	}
+
+	core := translator.GetCoreRules()
+	twilioCount := translator.TwilioRuleCount()
+	fmt.Printf("Core curated diagnostic rules (%d shown):\n\n", len(core))
+	for _, r := range core {
+		fmt.Printf("  • %-64s [%s]\n", r.Title, r.Provider)
+	}
+	fmt.Printf("\nPlus %d official Twilio Error & Warning Dictionary codes.\n", twilioCount)
+	fmt.Println("Run 'apinot explain --list twilio' or 'apinot explain --list --all' to view them.")
+	return nil
+}
+
 func init() {
-	explainCmd.Flags().BoolVarP(&flagExplainList, "list", "l", false, "List all built-in diagnostic rules")
+	explainCmd.Flags().BoolVarP(&flagExplainList, "list", "l", false, "List built-in diagnostic rules (optionally filter by provider/keyword)")
+	explainCmd.Flags().BoolVar(&flagExplainAll, "all", false, "With --list, include all 3,000+ official Twilio error codes")
 }

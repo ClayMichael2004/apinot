@@ -327,8 +327,8 @@ templ DocsUserManualPage() {
 										<td class="py-2.5 px-5 text-gray-700">Scans up to 2 MiB of piped logs (e.g. cat app.log | apinot explain).</td>
 									</tr>
 									<tr>
-										<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-l, --list</td>
-										<td class="py-2.5 px-5 text-gray-700">Prints all built-in diagnostic rules across M-Pesa Daraja and all supported providers.</td>
+										<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-l, --list [filter]</td>
+										<td class="py-2.5 px-5 text-gray-700">Lists curated diagnostic rules, or filters the full catalog by provider/keyword (e.g. --list twilio or --list gmail). Add --all to dump all 3,000+ Twilio dictionary codes.</td>
 									</tr>
 								</tbody>
 							</table>
@@ -646,69 +646,44 @@ templ DocsUserManualPage() {
 								<td class="py-2.5 px-4 text-gray-700">Apigee gateway rejections for invalid shortcode/payload, expired tokens, env mismatches, unassigned API products, spike arrests, and duplicate IDs.</td>
 							</tr>
 							<tr>
-								<td class="py-2.5 px-4 font-medium">Africa's Talking</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">UserInBlacklist</td>
-								<td class="py-2.5 px-4 text-gray-700">Recipient opted out of promotional SMS (DND list); switch to a Transactional Sender ID.</td>
+								<td class="py-2.5 px-4 font-medium">Africa's Talking (SMS)</td>
+								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">statusCode 100–502 &amp; DLR failureReason</td>
+								<td class="py-2.5 px-4 text-gray-700">Full SMS status codes (Processed/Sent/Queued, RiskHold 401, InvalidSenderId 402, InvalidPhoneNumber 403, UnsupportedNumberType 404, InsufficientBalance 405, UserInBlacklist 406, CouldNotRoute 407, DoNotDisturbRejection 409, Gateway 500–502) and webhook failureReason strings (InsufficientCredit, InvalidLinkId, NotNetworkSubcriber, DeliveryFailure, etc.).</td>
 							</tr>
 							<tr>
-								<td class="py-2.5 px-4 font-medium">Africa's Talking</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">InsufficientBalance</td>
-								<td class="py-2.5 px-4 text-gray-700">Prepaid Africa's Talking wallet is empty and must be topped up.</td>
-							</tr>
-							<tr>
-								<td class="py-2.5 px-4 font-medium">Africa's Talking</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">InvalidSenderId</td>
-								<td class="py-2.5 px-4 text-gray-700">Alphanumeric Sender ID is unapproved or unassigned to the account.</td>
-							</tr>
-							<tr>
-								<td class="py-2.5 px-4 font-medium">Wasiliana</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">insufficient balance / wallet empty</td>
-								<td class="py-2.5 px-4 text-gray-700">Shared Wasiliana wallet lacks funds for the message batch.</td>
-							</tr>
-							<tr>
-								<td class="py-2.5 px-4 font-medium">Wasiliana</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">sender_id not found / invalid sender</td>
-								<td class="py-2.5 px-4 text-gray-700">Sender ID in payload does not match any approved sender ID on your Wasiliana account.</td>
+								<td class="py-2.5 px-4 font-medium">Wasiliana (SMS)</td>
+								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">deliveryStatus "0"/"1"/"2", failure_reason, HTTP 400–500</td>
+								<td class="py-2.5 px-4 text-gray-700">Webhook delivery states (Sent, Delivered, Failed), telco failure_reason strings (absent subscriber, blacklisted, invalid sender), shared wallet depletion, and invalid ApiKey errors.</td>
 							</tr>
 							<tr>
 								<td class="py-2.5 px-4 font-medium">Paystack</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">insufficient_funds</td>
-								<td class="py-2.5 px-4 text-gray-700">Available Paystack payout balance for the currency is too low for the transfer.</td>
-							</tr>
-							<tr>
-								<td class="py-2.5 px-4 font-medium">Paystack</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">bank_declined / card_declined</td>
-								<td class="py-2.5 px-4 text-gray-700">Issuing bank declined the card charge (3D Secure or card restrictions).</td>
+								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">missing_params, data.status, gateway_response, HTTP 400–504</td>
+								<td class="py-2.5 px-4 text-gray-700">API validation_error / api_error responses, merchant transfer insufficient_funds, issuing bank declines (Do Not Honor, Invalid PIN, Expired Card), and all 8 transaction states (success, failed, abandoned, pending, ongoing, processing, queued, reversed).</td>
 							</tr>
 							<tr>
 								<td class="py-2.5 px-4 font-medium">Twilio</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">21211</td>
-								<td class="py-2.5 px-4 text-gray-700">Destination phone number is not formatted in E.164 format (e.g. +254...).</td>
-							</tr>
-							<tr>
-								<td class="py-2.5 px-4 font-medium">Twilio</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">21608</td>
-								<td class="py-2.5 px-4 text-gray-700">Twilio trial account can only send SMS to pre-verified numbers.</td>
+								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">All 3,047 official Error &amp; Warning Dictionary codes</td>
+								<td class="py-2.5 px-4 text-gray-700">Complete offline Twilio Error &amp; Warning Dictionary (10xxx–90xxx+, including 20xxx Auth, 21xxx REST validation like 21211/21608/21610, 30xxx carrier failures 30001–30008, and 6-digit codes) plus HTTP 400–503 with Twilio context.</td>
 							</tr>
 							<tr>
 								<td class="py-2.5 px-4 font-medium">OpenAI</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">insufficient_quota</td>
-								<td class="py-2.5 px-4 text-gray-700">Prepaid billing balance is $0.00 or monthly spend cap was reached.</td>
+								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">context_length_exceeded, invalid_api_key, insufficient_quota, slow_down</td>
+								<td class="py-2.5 px-4 text-gray-700">Full HTTP 400–503 error types and codes: payload/safety errors, auth/scope errors, unsupported region (403), model_not_found (404), RPM/TPM rate limits vs billing quota/spend caps (429), and overload faults.</td>
 							</tr>
 							<tr>
-								<td class="py-2.5 px-4 font-medium">OpenAI / Gemini</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">rate_limit_exceeded / RESOURCE_EXHAUSTED</td>
-								<td class="py-2.5 px-4 text-gray-700">Per-minute request or token ceiling exceeded; apply backoff or upgrade tier.</td>
+								<td class="py-2.5 px-4 font-medium">Google Gemini</td>
+								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">All 12 gRPC status codes (INVALID_ARGUMENT … DEADLINE_EXCEEDED)</td>
+								<td class="py-2.5 px-4 text-gray-700">Covers INVALID_ARGUMENT, FAILED_PRECONDITION, UNAUTHENTICATED, PERMISSION_DENIED, NOT_FOUND, ABORTED, RESOURCE_EXHAUSTED, CANCELLED, INTERNAL, UNIMPLEMENTED, UNAVAILABLE, and DEADLINE_EXCEEDED.</td>
 							</tr>
 							<tr>
 								<td class="py-2.5 px-4 font-medium">Gmail SMTP</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">535-5.7.8</td>
-								<td class="py-2.5 px-4 text-gray-700">Standard Google password blocked; use a 16-character App Password with 2-Step Verification.</td>
+								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">All 58 official 4xx/5xx + X.Y.Z SMTP codes</td>
+								<td class="py-2.5 px-4 text-gray-700">Complete Google SMTP error reference covering temporary 421/450/451/452/454 rate limits, bulk sender SPF/DKIM/DMARC/TLS enforcement (4.7.26–5.7.40), 535-5.7.8 App Password rules, size caps (552 5.2.3/5.3.4), and Workspace relay policies (550 5.7.0/5.7.1).</td>
 							</tr>
 							<tr>
 								<td class="py-2.5 px-4 font-medium">Resend</td>
-								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">403 testing domain restriction</td>
-								<td class="py-2.5 px-4 text-gray-700">Sandbox sender onboarding@resend.dev only delivers to your own account email; verify a domain.</td>
+								<td class="py-2.5 px-4 font-mono text-xs text-[#0f2d52]">validation_error, restricted_api_key, daily_quota_exceeded, application_error</td>
+								<td class="py-2.5 px-4 text-gray-700">Complete Resend API error set: onboarding@resend.dev &amp; domain verification (403), idempotency conflicts (400/409), attachment/field validation (422), per-second/daily/monthly limits (429), and internal failures (500).</td>
 							</tr>
 						</tbody>
 					</table>
@@ -755,7 +730,7 @@ templ DocsReleaseNotesPage() {
 					<div class="bg-white border border-gray-300 rounded-lg p-6">
 						<h3 class="text-base font-bold text-[#0f2d52] mb-3">Instant Error Diagnostics</h3>
 						<ul class="space-y-2 text-sm text-[#171a21] leading-relaxed">
-							<li>Built-in offline translation covering the full M-Pesa Daraja catalog (Core/B2C/B2B/Pochi, STK Push &amp; Query, Reversals, Ratiba, Lipa na Bonga, Pull, Bill Manager, C2B Validation, and Apigee Gateway codes) plus Africa's Talking, Wasiliana, Paystack, Twilio, OpenAI, Gemini, Resend, and Gmail SMTP.</li>
+							<li>Built-in offline translation covering the full M-Pesa Daraja catalog (Core/B2C/B2B/Pochi, STK Push &amp; Query, Reversals, Ratiba, Lipa na Bonga, Pull, Bill Manager, C2B Validation, and Apigee Gateway codes), all 3,047 official Twilio Error &amp; Warning Dictionary codes, all 58 Gmail SMTP 4xx/5xx codes, all 12 Google Gemini gRPC codes, and full error catalogs for Africa's Talking, Wasiliana, Paystack, OpenAI, and Resend.</li>
 							<li>Supports both single quoted error strings and piped application log files.</li>
 							<li>Clear cause-and-remediation summaries designed for quick incident resolution.</li>
 						</ul>
