@@ -2,12 +2,16 @@ package templates
 
 import (
 	"context"
+	_ "embed"
 	"errors"
 	"net/http"
 	"time"
 
 	"github.com/a-h/templ"
 )
+
+//go:embed assets/styles.css
+var embeddedStylesCSS []byte
 
 // NewWebHandler builds the shared HTTP mux with security headers for both `apinot ui` and `apinot-web`.
 func NewWebHandler() http.Handler {
@@ -17,6 +21,11 @@ func NewWebHandler() http.Handler {
 	mux.Handle("GET /docs/user-manual", templ.Handler(DocsUserManualPage()))
 	mux.Handle("GET /docs/release-notes", templ.Handler(DocsReleaseNotesPage()))
 	mux.Handle("GET /docs/tips", templ.Handler(DocsTipsPage()))
+	mux.HandleFunc("GET /assets/styles.css", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		_, _ = w.Write(embeddedStylesCSS)
+	})
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
@@ -25,7 +34,7 @@ func NewWebHandler() http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Frame-Options", "DENY")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:;")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'self'; form-action 'self'; frame-ancestors 'none';")
 		mux.ServeHTTP(w, r)
 	})
 }

@@ -206,7 +206,12 @@ templ DocsUserManualPage() {
 									<td class="py-2.5 px-5 text-gray-700">Sends a single test notification to verify all configured webhooks and desktop alerts, then exits.</td>
 								</tr>
 								<tr>
-									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-s, --save</td>
+									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-s, --strict</td>
+									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">false</td>
+									<td class="py-2.5 px-5 text-gray-700">With --once, exit non-zero if any provider fails, warns, or returns 0 matches.</td>
+								</tr>
+								<tr>
+									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">--save</td>
 									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">false</td>
 									<td class="py-2.5 px-5 text-gray-700">Saves the URL passed via --webhook globally to ~/.config/apinot/config.yaml.</td>
 								</tr>
@@ -351,7 +356,7 @@ templ DocsUserManualPage() {
 								<tbody class="divide-y divide-gray-200">
 									<tr>
 										<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">ui -p, --port</td>
-										<td class="py-2.5 px-5 text-gray-700">Starts the local documentation UI server on 127.0.0.1 (default port 8080; requires webui build or standalone apinot-web).</td>
+										<td class="py-2.5 px-5 text-gray-700">Starts the offline documentation web UI on 127.0.0.1 (default port 8080; included in official release binaries).</td>
 									</tr>
 									<tr>
 										<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">version / -v</td>

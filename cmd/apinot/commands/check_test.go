@@ -62,4 +62,35 @@ func TestEvaluateCIExitCodeUnknownAndFilterNormalization(t *testing.T) {
 	if !filterMatchesRule("africas", normalizeExplainToken("africas"), r) {
 		t.Fatalf("expected normalized --list filter 'africas' to match Africa's Talking")
 	}
+	if !filterMatchesRule("at", normalizeExplainToken("at"), r) {
+		t.Fatalf("expected alias 'at' to match Africa's Talking")
+	}
+
+	paystackRule := translator.Rule{ID: "paystack_rate_limit", Provider: "Paystack", Title: "HTTP 429 Too Many Requests"}
+	if filterMatchesRule("at", normalizeExplainToken("at"), paystackRule) {
+		t.Fatalf("alias 'at' must not match Paystack rules via 'rate' substring")
+	}
+
+	// Count exact AT rules matched by 'at'
+	atCount := 0
+	for _, coreRule := range translator.GetCoreRules() {
+		if filterMatchesRule("at", normalizeExplainToken("at"), coreRule) {
+			atCount++
+		}
+	}
+	if atCount != 24 {
+		t.Fatalf("expected exact 24 Africa's Talking rules for --list at, got %d", atCount)
+	}
+
+	if !isShortNumericCode("405") || !isShortNumericCode("2") || isShortNumericCode("21211") || isShortNumericCode("abc") {
+		t.Fatalf("isShortNumericCode returned unexpected result")
+	}
+
+	// Ensure -s is bound to --strict on both check and watch (never --save)
+	if f := checkCmd.Flags().ShorthandLookup("s"); f == nil || f.Name != "strict" {
+		t.Fatalf("expected -s on check to map to strict, got %v", f)
+	}
+	if f := watchCmd.Flags().ShorthandLookup("s"); f == nil || f.Name != "strict" {
+		t.Fatalf("expected -s on watch to map to strict, got %v", f)
+	}
 }

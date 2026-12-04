@@ -328,7 +328,7 @@ var resendRules = []Rule{
 		Provider:    "Resend",
 		PatternRaw:  `(?i)\binvalid_idempotency_key\b`,
 		Title:       "HTTP 400 (invalid_idempotency_key): Malformed Idempotency-Key Header",
-		Explanation: "The Idempotency-Key header exceeded length rules (must be 1-256 characters) or used invalid characters.",
+		Explanation: "The duplicate-protection header (Idempotency-Key) exceeded length rules (must be 1-256 characters) or used invalid characters.",
 		Action:      "Generate a clean UUID or deterministic request key <= 256 ASCII characters per logical email send.",
 	},
 	{
@@ -368,15 +368,15 @@ var resendRules = []Rule{
 		Provider:    "Resend",
 		PatternRaw:  `(?i)\binvalid_idempotent_request\b`,
 		Title:       "HTTP 409 (invalid_idempotent_request): Idempotency-Key Reused With Different Payload",
-		Explanation: "You reused the same Idempotency-Key header with a different recipient, subject, or body payload.",
-		Action:      "Use a fresh Idempotency-Key whenever request parameters change; only reuse a key on exact retries.",
+		Explanation: "You reused the same duplicate-protection header (Idempotency-Key) with a different recipient, subject, or body payload.",
+		Action:      "Generate a fresh Idempotency-Key whenever email details change; only reuse a key when retrying the exact same email.",
 	},
 	{
 		ID:          "resend_concurrent_idempotent_requests",
 		Provider:    "Resend",
 		PatternRaw:  `(?i)\bconcurrent_idempotent_requests\b`,
 		Title:       "HTTP 409 (concurrent_idempotent_requests): Duplicate In-Flight Request",
-		Explanation: "Another request with the exact same Idempotency-Key is currently being processed by Resend.",
+		Explanation: "Another request with the exact same duplicate-protection key (Idempotency-Key) is currently being processed by Resend.",
 		Action:      "Wait briefly and retry, or ensure concurrent workers do not fire identical idempotent requests simultaneously.",
 	},
 	{
@@ -433,7 +433,7 @@ var resendRules = []Rule{
 		PatternRaw:  `(?i)(?:\bapplication_error\b|\binternal_server_error\b)`,
 		Title:       "HTTP 500 (application_error / internal_server_error): Resend Internal Failure",
 		Explanation: "An unexpected internal failure occurred on Resend's backend while processing the API call.",
-		Action:      "Safe to retry with backoff using an Idempotency-Key so you do not send duplicate emails.",
+		Action:      "Safe to retry with backoff using a duplicate-protection header (Idempotency-Key) so you do not send duplicate emails.",
 	},
 }
 

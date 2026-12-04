@@ -31,11 +31,11 @@ var (
 	appVersion = "0.1.0-dev"
 	rootCmd    = &cobra.Command{
 		Use:           "apinot",
-		Short:         "⚡ apinot: Unified API Quota Monitor & Plain-English Error Translator",
+		Short:         "⚡ apinot: Check API balances & translate errors into plain English",
 		SilenceErrors: true,
 		SilenceUsage:  true,
-		Long: `apinot is a local-first developer watchdog that checks live API balances,
-health probes, and translates cryptic provider errors across Africa's Talking,
+		Long: `apinot runs on your machine to check live API balances, verify API keys,
+and translate cryptic error responses into plain English — across Africa's Talking,
 Mobile Sasa, Paystack, Flutterwave, Termii, Twilio, Brevo, M-Pesa Daraja,
 Wasiliana, and OpenAI.`,
 	}

@@ -16,6 +16,8 @@ import (
 	"github.com/ClayMichael2004/apinot/internal/engine"
 	"github.com/ClayMichael2004/apinot/internal/model"
 	"github.com/ClayMichael2004/apinot/internal/providers"
+	_ "github.com/ClayMichael2004/apinot/internal/providers/africastalking"
+	_ "github.com/ClayMichael2004/apinot/internal/providers/daraja"
 )
 
 type panicProvider struct{}
@@ -450,5 +452,60 @@ func TestEngineNamedCheckCollisionUnknownCountAndProviderExplain(t *testing.T) {
 	}
 	if res.Total != 2 || len(res.Results) != 2 {
 		t.Fatalf("expected 2 distinct results without map collision, got total=%d results=%+v", res.Total, res.Results)
+	}
+}
+
+func TestEngineProviderValidationAndSharedTransport(t *testing.T) {
+	dir := t.TempDir()
+	cfg := config.DefaultConfig()
+	cfg.Checks = []config.CheckConfig{
+		{
+			Name:     "my-kenya-sms",
+			Provider: "africas_talking",
+		},
+	}
+
+	shared := engine.NewHTTPTransport()
+	defer shared.CloseIdleConnections()
+
+	eng := engine.NewEngineWithTransport(cfg, config.NewSecretResolver(dir), shared)
+	defer eng.CloseIdleConnections()
+
+	// (a) Unknown typo returns an explicit error
+	if _, err := eng.Run(context.Background(), engine.CheckOptions{
+		Timeout:   2 * time.Second,
+		Directory: dir,
+		Providers: []string{"paystak"},
+		DryRun:    true,
+	}); err == nil || !strings.Contains(err.Error(), "unknown provider") {
+		t.Fatalf("expected unknown provider error for typo, got %v", err)
+	}
+
+	// (b) Valid provider aliases succeed
+	aliasRes, err := eng.Run(context.Background(), engine.CheckOptions{
+		Timeout:   2 * time.Second,
+		Directory: dir,
+		Providers: []string{"at", "mpesa"},
+		DryRun:    true,
+	})
+	if err != nil {
+		t.Fatalf("expected valid aliases to succeed, got %v", err)
+	}
+	if aliasRes.Total == 0 {
+		t.Fatalf("expected DryRun results for valid aliases, got 0")
+	}
+
+	// (c) Valid named check ID succeeds
+	namedRes, err := eng.Run(context.Background(), engine.CheckOptions{
+		Timeout:   2 * time.Second,
+		Directory: dir,
+		Providers: []string{"my-kenya-sms"},
+		DryRun:    true,
+	})
+	if err != nil {
+		t.Fatalf("expected named check filter to succeed, got %v", err)
+	}
+	if namedRes.Total != 1 || namedRes.Results[0].ID != "my-kenya-sms" {
+		t.Fatalf("expected 1 named check result for my-kenya-sms, got %+v", namedRes.Results)
 	}
 }

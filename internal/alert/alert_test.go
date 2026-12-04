@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -283,5 +285,83 @@ func TestSuppressedWarningDoesNotEmitSpuriousRecoveryAndUnknownKeepsState(t *tes
 	mgr.Process(context.Background(), []model.ProviderResult{{ID: "p2", Name: "P2", Status: model.StatusOK}})
 	if received != 2 {
 		t.Fatalf("expected recovery after CRITICAL -> UNKNOWN -> OK, got %d", received)
+	}
+}
+
+func TestSharedStatePreservesOtherProvidersAndPreventsDoubleAlertRace(t *testing.T) {
+	// Test A: Two separate Managers sharing state.json for different providers preserve BOTH entries.
+	statePathA := filepath.Join(t.TempDir(), "state.json")
+	mgrAT := alert.NewManager(alert.Options{
+		EnableDesktop: false,
+		Cooldown:      time.Hour,
+		StateFile:     statePathA,
+	})
+	mgrPaystack := alert.NewManager(alert.Options{
+		EnableDesktop: false,
+		Cooldown:      time.Hour,
+		StateFile:     statePathA,
+	})
+
+	if errs := mgrAT.Process(context.Background(), []model.ProviderResult{
+		{ID: "africas_talking", Name: "Africa's Talking", Status: model.StatusWarn, Value: "KES 200.00"},
+	}); len(errs) != 0 {
+		t.Fatalf("mgrAT errors: %v", errs)
+	}
+	if errs := mgrPaystack.Process(context.Background(), []model.ProviderResult{
+		{ID: "paystack", Name: "Paystack", Status: model.StatusCritical, Value: "AUTH ERROR"},
+	}); len(errs) != 0 {
+		t.Fatalf("mgrPaystack errors: %v", errs)
+	}
+
+	st, err := alert.LoadState(statePathA)
+	if err != nil {
+		t.Fatalf("LoadState error: %v", err)
+	}
+	if st.Providers["africas_talking"].LastStatus != model.StatusWarn {
+		t.Fatalf("expected africas_talking preserved with WARN, got %q", st.Providers["africas_talking"].LastStatus)
+	}
+	if st.Providers["paystack"].LastStatus != model.StatusCritical {
+		t.Fatalf("expected paystack preserved with CRITICAL, got %q", st.Providers["paystack"].LastStatus)
+	}
+
+	// Test B: Two goroutines with separate Managers sharing state.json concurrently check the SAME failing provider.
+	var delivered atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		delivered.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	statePathB := filepath.Join(t.TempDir(), "race-state.json")
+	optsB := alert.Options{
+		EnableDesktop: false,
+		WebhookURL:    server.URL,
+		Cooldown:      time.Hour,
+		StateFile:     statePathB,
+	}
+	mgr1 := alert.NewManager(optsB)
+	mgr2 := alert.NewManager(optsB)
+
+	twilioCrit := []model.ProviderResult{
+		{ID: "twilio", Name: "Twilio", Status: model.StatusCritical, Value: "USD 0.00"},
+	}
+
+	startGate := make(chan struct{})
+	var wg sync.WaitGroup
+	for _, mgr := range []*alert.Manager{mgr1, mgr2} {
+		wg.Add(1)
+		go func(m *alert.Manager) {
+			defer wg.Done()
+			<-startGate
+			if errs := m.Process(context.Background(), twilioCrit); len(errs) != 0 {
+				t.Errorf("concurrent Process error: %v", errs)
+			}
+		}(mgr)
+	}
+	close(startGate)
+	wg.Wait()
+
+	if got := delivered.Load(); got != 1 {
+		t.Fatalf("expected exactly 1 webhook across locked concurrent Managers, got %d", got)
 	}
 }

@@ -13,11 +13,11 @@ var flagUIPort int
 var uiCmd = &cobra.Command{
 	Use:   "ui",
 	Short: "Web documentation server (excluded from minimal CLI build)",
-	Long: `The standalone core apinot binary excludes embedded web UI assets to keep
-the secret-handling CLI minimal and auditable.
-Run the dedicated apinot-web binary or rebuild with '-tags webui' to serve the local docs UI.`,
+	Long: `This minimal from-source build omits embedded web UI assets.
+Official release binaries include the offline web UI out of the box, or you can
+build from source with 'go build -tags webui ./cmd/apinot' (or run 'go run ./cmd/web').`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		return fmt.Errorf("web UI is not compiled into the minimal core binary; run 'apinot-web' or build with 'go build -tags webui ./cmd/apinot'")
+		return fmt.Errorf("web UI is not compiled into this minimal source build; run 'go build -tags webui ./cmd/apinot' or 'go run ./cmd/web'")
 	},
 }
 

@@ -68,10 +68,11 @@ func (er *EngineResult) HasFailures() bool {
 
 // Engine orchestrates concurrent provider execution.
 type Engine struct {
-	cfg       *config.Config
-	resolver  *config.SecretResolver
-	client    *http.Client
-	transport *http.Transport
+	cfg           *config.Config
+	resolver      *config.SecretResolver
+	client        *http.Client
+	transport     *http.Transport
+	ownsTransport bool
 }
 
 type retryingTransport struct {
@@ -144,9 +145,9 @@ func (rt *retryingTransport) RoundTrip(req *http.Request) (*http.Response, error
 	return rt.base.RoundTrip(req.Clone(req.Context()))
 }
 
-// NewEngine creates an engine instance.
-func NewEngine(cfg *config.Config, resolver *config.SecretResolver) *Engine {
-	transport := &http.Transport{
+// NewHTTPTransport creates a pooled TLS 1.2+ HTTP transport suitable for reuse across watch cycles.
+func NewHTTPTransport() *http.Transport {
+	return &http.Transport{
 		Proxy: http.ProxyFromEnvironment,
 		DialContext: (&net.Dialer{
 			Timeout:   8 * time.Second,
@@ -157,7 +158,22 @@ func NewEngine(cfg *config.Config, resolver *config.SecretResolver) *Engine {
 		},
 		TLSHandshakeTimeout: 6 * time.Second,
 		MaxIdleConns:        20,
-		IdleConnTimeout:     15 * time.Second,
+		IdleConnTimeout:     30 * time.Second,
+	}
+}
+
+// NewEngine creates an engine instance with its own HTTP transport pool.
+func NewEngine(cfg *config.Config, resolver *config.SecretResolver) *Engine {
+	return NewEngineWithTransport(cfg, resolver, nil)
+}
+
+// NewEngineWithTransport creates an engine instance reusing a caller-owned transport when provided.
+func NewEngineWithTransport(cfg *config.Config, resolver *config.SecretResolver, shared *http.Transport) *Engine {
+	transport := shared
+	ownsTransport := false
+	if transport == nil {
+		transport = NewHTTPTransport()
+		ownsTransport = true
 	}
 
 	client := &http.Client{
@@ -168,16 +184,17 @@ func NewEngine(cfg *config.Config, resolver *config.SecretResolver) *Engine {
 	}
 
 	return &Engine{
-		cfg:       cfg,
-		resolver:  resolver,
-		client:    client,
-		transport: transport,
+		cfg:           cfg,
+		resolver:      resolver,
+		client:        client,
+		transport:     transport,
+		ownsTransport: ownsTransport,
 	}
 }
 
-// CloseIdleConnections releases idle HTTP keep-alive sockets held by the engine.
+// CloseIdleConnections releases idle HTTP keep-alive sockets owned by the engine.
 func (e *Engine) CloseIdleConnections() {
-	if e != nil && e.transport != nil {
+	if e != nil && e.ownsTransport && e.transport != nil {
 		e.transport.CloseIdleConnections()
 	}
 }
@@ -200,14 +217,25 @@ func (e *Engine) Run(parentCtx context.Context, opts CheckOptions) (*EngineResul
 
 	allProviders := providers.GetAll()
 
+	namedChecks := make(map[string]bool, len(e.cfg.Checks))
+	for _, chk := range e.cfg.Checks {
+		if cleanName := strings.ToLower(strings.TrimSpace(chk.Name)); cleanName != "" {
+			namedChecks[cleanName] = true
+		}
+	}
+
 	filterSet := make(map[string]bool)
 	for _, raw := range opts.Providers {
 		clean := strings.ToLower(strings.TrimSpace(raw))
-		if clean != "" {
-			filterSet[clean] = true
-			if norm := config.NormalizeProviderID(clean); norm != "" {
-				filterSet[norm] = true
-			}
+		if clean == "" {
+			continue
+		}
+		if !config.IsValidProviderID(clean) && !namedChecks[clean] {
+			return nil, fmt.Errorf("unknown provider %q (supported: africas_talking [at], mobilesasa [mbs], paystack, flutterwave [flw], termii, twilio, brevo [sib], daraja [mpesa], wasiliana, openai)", raw)
+		}
+		filterSet[clean] = true
+		if norm := config.NormalizeProviderID(clean); norm != "" {
+			filterSet[norm] = true
 		}
 	}
 

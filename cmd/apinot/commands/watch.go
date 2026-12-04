@@ -42,9 +42,9 @@ var (
 
 var watchCmd = &cobra.Command{
 	Use:   "watch",
-	Short: "Run background watchdog with desktop & webhook alerts",
-	Long: `Periodically checks all configured API balances and dispatches instant alerts
-(desktop notifications and Slack/Discord/generic webhooks) when any balance drops below threshold.`,
+	Short: "Watch APIs continuously and send desktop or webhook alerts",
+	Long: `Checks your configured APIs on a schedule and alerts you immediately
+via desktop notifications or Slack/Discord/HTTP webhooks when balances run low or keys break.`,
 	Example: `  apinot watch
   apinot watch --interval 10m
   apinot watch --webhook https://hooks.slack.com/services/...
@@ -213,6 +213,9 @@ var watchCmd = &cobra.Command{
 			fmt.Println()
 		}
 
+		sharedTransport := engine.NewHTTPTransport()
+		defer sharedTransport.CloseIdleConnections()
+
 		runCheck := func(t time.Time) (*engine.EngineResult, error) {
 			// Reload config, webhooks, and .env per cycle so updated keys or thresholds take effect without restarting.
 			cycleCfg, loadErr := config.LoadConfigFromPath(dir, flagWatchConfig)
@@ -234,7 +237,7 @@ var watchCmd = &cobra.Command{
 			cycleWebhooks := config.ResolveWebhooks(flagWatchWebhook, cycleCfg, cycleResolver)
 			alertMgr.UpdateDestinations(toDestinations(cycleWebhooks), cycleCfg.Alerts.Webhook.OnWarning, cycleCfg.Alerts.Webhook.OnCritical)
 
-			eng := engine.NewEngine(cycleCfg, cycleResolver)
+			eng := engine.NewEngineWithTransport(cycleCfg, cycleResolver, sharedTransport)
 			defer eng.CloseIdleConnections()
 
 			opts := engine.CheckOptions{
@@ -304,23 +307,38 @@ var watchCmd = &cobra.Command{
 }
 
 func init() {
-	watchCmd.Flags().StringVarP(&flagWatchInterval, "interval", "i", "15m", "Polling interval (e.g. 15m, 1h, 30s)")
-	watchCmd.Flags().BoolVarP(&flagWatchNotify, "notify", "n", true, "Send native OS desktop notifications")
-	watchCmd.Flags().StringVarP(&flagWatchWebhook, "webhook", "w", "", "Slack, Discord, or generic webhook URL")
-	watchCmd.Flags().StringVar(&flagWatchCooldown, "cooldown", "4h", "Re-alert cooldown duration for unchanged warnings")
-	watchCmd.Flags().BoolVar(&flagWatchOnce, "once", false, "Run check once, dispatch alerts, and exit (for cron)")
-	watchCmd.Flags().BoolVar(&flagWatchTest, "test", false, "Send an immediate test alert to verify webhook/desktop and exit")
-	watchCmd.Flags().BoolVarP(&flagWatchSave, "save", "s", false, "Save webhook URL globally to ~/.config/apinot/config.yaml")
-	watchCmd.Flags().BoolVar(&flagWatchStrict, "strict", false, "With --once, exit non-zero if any provider fails or is low")
-	watchCmd.Flags().BoolVarP(&flagWatchQuiet, "quiet", "q", false, "Suppress banners and healthy tables in cron/background output")
-	watchCmd.Flags().IntVarP(&flagWatchTimeout, "timeout", "t", 6000, "Global timeout in milliseconds per cycle")
-	watchCmd.Flags().StringVarP(&flagWatchDir, "dir", "d", ".", "Target directory containing .env or .apinot.yaml")
-	watchCmd.Flags().StringArrayVar(&flagWatchThresholds, "threshold", nil, "Override provider warning threshold (e.g. --threshold at=2000)")
-	watchCmd.Flags().StringVar(&flagWatchStateFile, "state-file", alert.DefaultStatePath(), "Path to persist alert cooldown/recovery state (empty disables)")
-	watchCmd.Flags().StringVarP(&flagWatchConfig, "config", "c", "", "Explicit path to .apinot.yaml config file")
-	watchCmd.Flags().StringVar(&flagWatchEnvFile, "env-file", "", "Explicit path to .env file")
-	watchCmd.Flags().BoolVar(&flagWatchNoDotenv, "no-dotenv", false, "Ignore .env files and read host environment variables only")
-	watchCmd.Flags().StringSliceVar(&flagWatchProviders, "provider", nil, "Filter to specific provider IDs or aliases (comma-separated)")
-	watchCmd.Flags().StringSliceVar(&flagWatchTags, "tag", nil, "Filter named checks by tag (comma-separated, e.g. --tag prod)")
-	watchCmd.Flags().StringVar(&flagWatchFailOn, "fail-on", "", "With --once, CI exit severity policy: critical or warn")
+	watchCmd.Flags().StringVarP(&flagWatchInterval, "interval", "i", "15m", "How often to check balances (e.g. 15m, 1h, 30s)")
+	watchCmd.Flags().BoolVarP(&flagWatchNotify, "notify", "n", true, "Show native OS desktop notifications")
+	watchCmd.Flags().StringVarP(&flagWatchWebhook, "webhook", "w", "", "Slack, Discord, or custom webhook URL")
+	watchCmd.Flags().StringVar(&flagWatchCooldown, "cooldown", "4h", "Wait time before repeating the same unchanged alert")
+	watchCmd.Flags().BoolVar(&flagWatchOnce, "once", false, "Check once, send any alerts, and exit (ideal for cron jobs)")
+	watchCmd.Flags().BoolVar(&flagWatchTest, "test", false, "Send a test desktop/webhook alert right now and exit")
+	watchCmd.Flags().BoolVar(&flagWatchSave, "save", false, "Save the --webhook URL to ~/.config/apinot/config.yaml for future runs")
+	watchCmd.Flags().BoolVarP(&flagWatchStrict, "strict", "s", false, "With --once, exit non-zero if any provider fails, warns, or matches nothing")
+	watchCmd.Flags().BoolVarP(&flagWatchQuiet, "quiet", "q", false, "Hide banners and tables when everything is healthy")
+	watchCmd.Flags().IntVarP(&flagWatchTimeout, "timeout", "t", 6000, "Max wait time per cycle in milliseconds")
+	watchCmd.Flags().StringVarP(&flagWatchDir, "dir", "d", ".", "Project folder containing .env or .apinot.yaml")
+	watchCmd.Flags().StringArrayVar(&flagWatchThresholds, "threshold", nil, "Override low-balance warning level (e.g. --threshold at=2000)")
+	watchCmd.Flags().StringVar(&flagWatchStateFile, "state-file", alert.DefaultStatePath(), "File storing alert history across --once runs (empty disables)")
+	watchCmd.Flags().StringVarP(&flagWatchConfig, "config", "c", "", "Path to a specific .apinot.yaml file")
+	watchCmd.Flags().StringVar(&flagWatchEnvFile, "env-file", "", "Path to a specific .env file")
+	watchCmd.Flags().BoolVar(&flagWatchNoDotenv, "no-dotenv", false, "Ignore .env files and read system environment variables only")
+	watchCmd.Flags().StringSliceVar(&flagWatchProviders, "provider", nil, "Only check specific providers or aliases (comma-separated, e.g. at,mpesa)")
+	watchCmd.Flags().StringSliceVar(&flagWatchTags, "tag", nil, "Filter configured accounts by tag (comma-separated, e.g. --tag prod)")
+	watchCmd.Flags().StringVar(&flagWatchFailOn, "fail-on", "", "With --once, fail CI on: critical (exit 1) or warn (exit 2)")
+
+	applyGroupedFlagHelp(watchCmd, []flagGroup{
+		{
+			Title: "Everyday Flags",
+			Names: []string{"interval", "webhook", "notify", "save", "test", "provider", "threshold", "dir"},
+		},
+		{
+			Title: "Cron & CI Flags",
+			Names: []string{"once", "cooldown", "state-file", "quiet", "strict", "fail-on", "timeout"},
+		},
+		{
+			Title: "Config & Environment Flags",
+			Names: []string{"tag", "config", "env-file", "no-dotenv"},
+		},
+	})
 }

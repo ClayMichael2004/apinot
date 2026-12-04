@@ -66,9 +66,9 @@ func evaluateCIExitCode(res *engine.EngineResult, strict bool, failOn string) in
 
 var checkCmd = &cobra.Command{
 	Use:   "check",
-	Short: "Check live balances and health of all configured APIs",
-	Long: `Queries all detected or configured third-party APIs concurrently.
-Use --json for automated scripts/extensions, or --strict / --fail-on for CI/CD deploy gates.`,
+	Short: "Check live balances and key health for your APIs",
+	Long: `Checks all detected or configured APIs in parallel and prints their current status.
+Use --json for scripts, or --strict / --fail-on to block broken deploys in CI.`,
 	Example: `  apinot check
   apinot check --threshold at=2000 --threshold twilio=10
   apinot check --strict --no-dotenv --fail-on=critical
@@ -142,18 +142,33 @@ Use --json for automated scripts/extensions, or --strict / --fail-on for CI/CD d
 }
 
 func init() {
-	checkCmd.Flags().BoolVarP(&flagJSON, "json", "j", false, "Output results as JSON")
-	checkCmd.Flags().BoolVarP(&flagStrict, "strict", "s", false, "Exit non-zero if any API fails, warns, or 0 providers match")
-	checkCmd.Flags().BoolVarP(&flagAll, "all", "a", false, "Check all providers even if credentials are not in .env")
-	checkCmd.Flags().BoolVarP(&flagQuiet, "quiet", "q", false, "Suppress table output when all checks pass")
-	checkCmd.Flags().IntVarP(&flagTimeout, "timeout", "t", 6000, "Global timeout in milliseconds")
-	checkCmd.Flags().StringVarP(&flagDir, "dir", "d", ".", "Directory to search for .env or .apinot.yaml")
-	checkCmd.Flags().StringArrayVar(&flagThresholds, "threshold", nil, "Override provider warning threshold (e.g. --threshold at=2000)")
-	checkCmd.Flags().StringVarP(&flagConfigPath, "config", "c", "", "Explicit path to .apinot.yaml config file")
-	checkCmd.Flags().StringVar(&flagEnvFile, "env-file", "", "Explicit path to .env file")
-	checkCmd.Flags().BoolVar(&flagNoDotenv, "no-dotenv", false, "Ignore .env files and read host environment variables only")
-	checkCmd.Flags().StringSliceVar(&flagProviders, "provider", nil, "Filter to specific provider IDs or aliases (comma-separated)")
-	checkCmd.Flags().StringSliceVar(&flagTags, "tag", nil, "Filter named checks by tag (comma-separated, e.g. --tag prod)")
-	checkCmd.Flags().BoolVar(&flagDryRun, "dry-run", false, "Inspect local config and credential detection without sending network requests")
-	checkCmd.Flags().StringVar(&flagFailOn, "fail-on", "", "CI exit severity policy: critical (exit 1 on CRITICAL only) or warn (exit 2 on WARN, 1 on CRITICAL)")
+	checkCmd.Flags().BoolVarP(&flagJSON, "json", "j", false, "Print results as JSON")
+	checkCmd.Flags().BoolVarP(&flagStrict, "strict", "s", false, "Exit non-zero if any API fails, warns, or matches nothing")
+	checkCmd.Flags().BoolVarP(&flagAll, "all", "a", false, "Check all supported APIs even if keys are missing from .env")
+	checkCmd.Flags().BoolVarP(&flagQuiet, "quiet", "q", false, "Hide the table when all checks pass")
+	checkCmd.Flags().IntVarP(&flagTimeout, "timeout", "t", 6000, "Max wait time per check in milliseconds")
+	checkCmd.Flags().StringVarP(&flagDir, "dir", "d", ".", "Project folder containing .env or .apinot.yaml")
+	checkCmd.Flags().StringArrayVar(&flagThresholds, "threshold", nil, "Override low-balance warning level (e.g. --threshold at=2000)")
+	checkCmd.Flags().StringVarP(&flagConfigPath, "config", "c", "", "Path to a specific .apinot.yaml file")
+	checkCmd.Flags().StringVar(&flagEnvFile, "env-file", "", "Path to a specific .env file")
+	checkCmd.Flags().BoolVar(&flagNoDotenv, "no-dotenv", false, "Ignore .env files and read system environment variables only")
+	checkCmd.Flags().StringSliceVar(&flagProviders, "provider", nil, "Only check specific providers or aliases (comma-separated, e.g. at,mpesa)")
+	checkCmd.Flags().StringSliceVar(&flagTags, "tag", nil, "Filter configured accounts by tag (comma-separated, e.g. --tag prod)")
+	checkCmd.Flags().BoolVar(&flagDryRun, "dry-run", false, "Check local config and API keys without calling the network")
+	checkCmd.Flags().StringVar(&flagFailOn, "fail-on", "", "Fail CI/scripts on: critical (exit 1 on errors only) or warn (exit 2 on low balance, 1 on errors)")
+
+	applyGroupedFlagHelp(checkCmd, []flagGroup{
+		{
+			Title: "Everyday Flags",
+			Names: []string{"provider", "dry-run", "threshold", "all", "dir"},
+		},
+		{
+			Title: "CI & Output Flags",
+			Names: []string{"json", "quiet", "strict", "fail-on", "timeout"},
+		},
+		{
+			Title: "Config & Environment Flags",
+			Names: []string{"tag", "config", "env-file", "no-dotenv"},
+		},
+	})
 }

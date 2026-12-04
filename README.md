@@ -79,14 +79,17 @@ Ready-to-use GitHub Actions workflows live in:
 
 ## Local Documentation Web UI
 
-The minimal core `apinot` binary keeps dependencies small and secret-auditable. To launch the local interactive documentation site:
+Official `apinot` releases include the offline documentation web UI out of the box:
 
 ```bash
-# Dedicated standalone web binary
-go run ./cmd/web
+# Launch from an official release binary (or `-tags webui` source build)
+apinot ui -p 8080
 
-# Or build CLI with embedded web UI
+# Or build from source with embedded web UI
 go build -tags webui -o bin/apinot ./cmd/apinot && ./bin/apinot ui -p 8080
+
+# Or run the standalone web server
+go run ./cmd/web
 ```
 
 ---

@@ -49,7 +49,7 @@ var africasTalkingRules = []Rule{
 		PatternRaw:  `(?i)(?:\bInvalidPhoneNumber\b|statusCode["'\s:=]+["']?403\b)`,
 		Title:       "statusCode 403 (InvalidPhoneNumber): Malformed Recipient Number",
 		Explanation: "The recipient phone number format is invalid or missing the international country calling code.",
-		Action:      "Normalize recipient numbers to E.164 international format (e.g., +254712345678) before calling the AT SMS API.",
+		Action:      "Normalize recipient numbers to international phone format like +254712345678 (E.164) before calling the AT SMS API.",
 	},
 	{
 		ID:          "at_unsupported_number_type",
@@ -104,7 +104,7 @@ var africasTalkingRules = []Rule{
 		Provider:    "Africa's Talking (SMS)",
 		PatternRaw:  `(?i)(?:\bGatewayError\b|statusCode["'\s:=]+["']?501\b)`,
 		Title:       "statusCode 501 (GatewayError): Upstream SMSC / Telco Gateway Failure",
-		Explanation: "The downstream telecom operator's SMSC gateway returned an error or failed to acknowledge the submit request.",
+		Explanation: "The downstream mobile carrier SMS center (SMSC) gateway returned an error or failed to acknowledge the submit request.",
 		Action:      "Retry with backoff or check delivery reports; contact AT support if one specific network is failing continuously.",
 	},
 	{
@@ -112,7 +112,7 @@ var africasTalkingRules = []Rule{
 		Provider:    "Africa's Talking (SMS)",
 		PatternRaw:  `(?i)(?:\bRejectedByGateway\b|statusCode["'\s:=]+["']?502\b)`,
 		Title:       "statusCode 502 (RejectedByGateway): Message Rejected by Carrier Gateway",
-		Explanation: "The telco SMSC rejected the message payload (often blocked Sender ID formatting, content filtering, or restricted prefix).",
+		Explanation: "The mobile carrier SMS center (SMSC) rejected the message payload (often blocked Sender ID formatting, content filtering, or restricted prefix).",
 		Action:      "Verify Sender ID approval on that specific operator and check message content for restricted keywords or characters.",
 	},
 

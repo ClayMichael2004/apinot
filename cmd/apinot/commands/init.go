@@ -18,8 +18,8 @@ var (
 
 var initCmd = &cobra.Command{
 	Use:   "init",
-	Short: "Initialize .apinot.yaml by scanning local .env",
-	Long:  `Scans the target directory for .env keys, identifies supported providers, and scaffolds a configuration file.`,
+	Short: "Create .apinot.yaml by scanning your local .env",
+	Long:  `Looks for API keys in your .env file and creates a ready-to-edit .apinot.yaml config file in this folder.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		dir := flagInitDir
 		if dir == "" {

@@ -110,16 +110,43 @@ func (m *Manager) Process(ctx context.Context, results []model.ProviderResult) [
 	}
 
 	var errs []error
+	hadInitialLoadErr := false
 	if m.loadErr != nil {
 		errs = append(errs, m.loadErr)
 		m.loadErr = nil
+		hadInitialLoadErr = true
 	}
 
+	var diskState *PersistedState
+	if m.opts.StateFile != "" {
+		unlock, lockErr := acquireStateLock(m.opts.StateFile)
+		if lockErr != nil {
+			errs = append(errs, lockErr)
+		} else {
+			defer unlock()
+		}
+
+		loaded, loadErr := LoadState(m.opts.StateFile)
+		if loadErr != nil {
+			if !hadInitialLoadErr {
+				errs = append(errs, loadErr)
+			}
+		} else {
+			diskState = loaded
+			for id, ps := range diskState.Providers {
+				m.lastStatus[id] = ps.LastStatus
+				m.lastAlertTime[id] = ps.LastAlertTime
+			}
+		}
+	}
+
+	touchedIDs := make(map[string]bool, len(results))
 	for _, r := range results {
 		// Transient UNKNOWN / UNVERIFIED probe states must not overwrite incident history or suppress recovery.
 		if r.Status == model.StatusUnknown || r.Status == model.StatusUnverified {
 			continue
 		}
+		touchedIDs[r.ID] = true
 
 		prevStatus := m.lastStatus[r.ID]
 		lastSent := m.lastAlertTime[r.ID]
@@ -218,19 +245,26 @@ func (m *Manager) Process(ctx context.Context, results []model.ProviderResult) [
 	}
 
 	if m.opts.StateFile != "" {
-		st := &PersistedState{
-			Version:   1,
-			Providers: make(map[string]ProviderAlertState, len(m.lastStatus)),
-		}
-		now := time.Now().UTC()
-		for id, status := range m.lastStatus {
-			st.Providers[id] = ProviderAlertState{
-				LastStatus:    status,
-				LastAlertTime: m.lastAlertTime[id],
-				UpdatedAt:     now,
+		if diskState == nil {
+			diskState = &PersistedState{
+				Version:   1,
+				Providers: make(map[string]ProviderAlertState, len(m.lastStatus)),
 			}
 		}
-		if err := SaveState(m.opts.StateFile, st); err != nil {
+		if diskState.Providers == nil {
+			diskState.Providers = make(map[string]ProviderAlertState, len(m.lastStatus))
+		}
+		now := time.Now().UTC()
+		for id := range touchedIDs {
+			if status, ok := m.lastStatus[id]; ok {
+				diskState.Providers[id] = ProviderAlertState{
+					LastStatus:    status,
+					LastAlertTime: m.lastAlertTime[id],
+					UpdatedAt:     now,
+				}
+			}
+		}
+		if err := SaveState(m.opts.StateFile, diskState); err != nil {
 			errs = append(errs, err)
 		}
 	}

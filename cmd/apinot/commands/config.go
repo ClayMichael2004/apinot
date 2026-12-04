@@ -19,25 +19,94 @@ var (
 
 var configCmd = &cobra.Command{
 	Use:   "config",
-	Short: "Manage saved webhooks, alert thresholds, and global defaults",
-	Long: `View, set, or reset persistent webhooks and custom balance thresholds.
-Global settings live in ~/.config/apinot/config.yaml and apply across all projects unless overridden locally in .apinot.yaml.`,
+	Short: "Manage saved webhooks, alert thresholds, and defaults",
+	Long: `View, save, or reset webhooks and low-balance warning thresholds.
+Global settings live in ~/.config/apinot/config.yaml and apply across all projects unless overridden in a project's .apinot.yaml.`,
+}
+
+func runConfigSetWebhook(args []string) error {
+	if flagConfigLocal {
+		return fmt.Errorf("--local is only supported for 'threshold'; webhooks are stored globally in %s (or set APINOT_WEBHOOK_URL in local .env)", config.GetGlobalConfigPath())
+	}
+	var name, urlStr string
+	switch len(args) {
+	case 1:
+		urlStr = strings.TrimSpace(args[0])
+	case 2:
+		name = strings.TrimSpace(args[0])
+		urlStr = strings.TrimSpace(args[1])
+	default:
+		return fmt.Errorf("usage: apinot config webhook [name] <url>")
+	}
+
+	if err := config.SaveGlobalWebhook(name, urlStr); err != nil {
+		return fmt.Errorf("failed to save webhook: %w", err)
+	}
+
+	cfg, _ := config.LoadGlobalConfig()
+	fmt.Printf("Webhook saved successfully to %s\n\n", config.GetGlobalConfigPath())
+	fmt.Println("Active Global Webhooks:")
+	if cfg != nil {
+		names := make([]string, 0, len(cfg.Alerts.Webhook.URLs))
+		for k := range cfg.Alerts.Webhook.URLs {
+			names = append(names, k)
+		}
+		sort.Strings(names)
+		for _, k := range names {
+			fmt.Printf("  • %-10s : %s\n", k, config.Redact(cfg.Alerts.Webhook.URLs[k]))
+		}
+	}
+	fmt.Println("\napinot will now notify all configured channels simultaneously.")
+	return nil
+}
+
+func runConfigSetThreshold(args []string) error {
+	if len(args) != 2 {
+		return fmt.Errorf("usage: apinot config threshold <provider> <value> [--local] [--currency usd]")
+	}
+	providerArg := args[0]
+	valStr := strings.TrimSpace(args[1])
+	val, err := strconv.ParseFloat(valStr, 64)
+	if err != nil {
+		return fmt.Errorf("invalid threshold number %q: %w", valStr, err)
+	}
+
+	dir := flagConfigDir
+	if dir == "" {
+		dir = "."
+	}
+
+	if flagConfigLocal {
+		id, err := config.SaveLocalThreshold(dir, providerArg, val, flagConfigCurrency)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("Saved project-local threshold for %s in %s/.apinot.yaml.\n", id, dir)
+		return nil
+	}
+
+	id, err := config.SaveGlobalThreshold(providerArg, val, flagConfigCurrency)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Saved global threshold for %s in %s.\n", id, config.GetGlobalConfigPath())
+	fmt.Println("All other providers continue to use their built-in defaults.")
+	return nil
 }
 
 var configSetCmd = &cobra.Command{
 	Use:   "set <webhook|threshold> ...",
-	Short: "Save a webhook or custom alert threshold",
-	Example: `  # Save a global threshold (falls back to built-in defaults for all other providers):
-  apinot config set threshold africas_talking 2000
+	Short: "Save a webhook or low-balance warning threshold",
+	Example: `  # Save a global threshold (shorthand 'apinot config threshold at 2000' also works):
   apinot config set threshold at 2000
-  apinot config set threshold twilio 15
-  apinot config set threshold mobilesasa 500
+  apinot config threshold twilio 15
+  apinot config threshold mbs 500
 
-  # Save a threshold only for the current project's .apinot.yaml:
-  apinot config set threshold at 3500 --local
+  # Save a threshold only for this project's .apinot.yaml:
+  apinot config threshold at 3500 --local
 
   # Save a Discord or Slack webhook globally:
-  apinot config set webhook discord "https://discord.com/api/webhooks/..."
+  apinot config webhook discord "https://discord.com/api/webhooks/..."
   apinot config set webhook slack "https://hooks.slack.com/services/..."`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if len(args) == 0 {
@@ -47,82 +116,41 @@ var configSetCmd = &cobra.Command{
 		key := strings.ToLower(strings.TrimSpace(args[0]))
 		switch key {
 		case "webhook", "webhooks":
-			if flagConfigLocal {
-				return fmt.Errorf("--local is only supported for 'threshold'; webhooks are stored globally in %s (or set APINOT_WEBHOOK_URL in local .env)", config.GetGlobalConfigPath())
-			}
-			var name, urlStr string
-			switch len(args) {
-			case 2:
-				urlStr = strings.TrimSpace(args[1])
-			case 3:
-				name = strings.TrimSpace(args[1])
-				urlStr = strings.TrimSpace(args[2])
-			default:
-				return fmt.Errorf("usage: apinot config set webhook [name] <url>")
-			}
-
-			if err := config.SaveGlobalWebhook(name, urlStr); err != nil {
-				return fmt.Errorf("failed to save webhook: %w", err)
-			}
-
-			cfg, _ := config.LoadGlobalConfig()
-			fmt.Printf("Webhook saved successfully to %s\n\n", config.GetGlobalConfigPath())
-			fmt.Println("Active Global Webhooks:")
-			if cfg != nil {
-				names := make([]string, 0, len(cfg.Alerts.Webhook.URLs))
-				for k := range cfg.Alerts.Webhook.URLs {
-					names = append(names, k)
-				}
-				sort.Strings(names)
-				for _, k := range names {
-					fmt.Printf("  • %-10s : %s\n", k, config.Redact(cfg.Alerts.Webhook.URLs[k]))
-				}
-			}
-			fmt.Println("\napinot will now notify all configured channels simultaneously.")
-			return nil
-
+			return runConfigSetWebhook(args[1:])
 		case "threshold", "thresholds":
-			if len(args) != 3 {
-				return fmt.Errorf("usage: apinot config set threshold <provider> <value> [--local] [--currency usd]")
-			}
-			providerArg := args[1]
-			valStr := strings.TrimSpace(args[2])
-			val, err := strconv.ParseFloat(valStr, 64)
-			if err != nil {
-				return fmt.Errorf("invalid threshold number %q: %w", valStr, err)
-			}
-
-			dir := flagConfigDir
-			if dir == "" {
-				dir = "."
-			}
-
-			if flagConfigLocal {
-				id, err := config.SaveLocalThreshold(dir, providerArg, val, flagConfigCurrency)
-				if err != nil {
-					return err
-				}
-				fmt.Printf("Saved project-local threshold for %s in %s/.apinot.yaml.\n", id, dir)
-				return nil
-			}
-
-			id, err := config.SaveGlobalThreshold(providerArg, val, flagConfigCurrency)
-			if err != nil {
-				return err
-			}
-			fmt.Printf("Saved global threshold for %s in %s.\n", id, config.GetGlobalConfigPath())
-			fmt.Println("All other providers continue to use their built-in defaults.")
-			return nil
-
+			return runConfigSetThreshold(args[1:])
 		default:
 			return fmt.Errorf("unknown config key %q (supported: webhook, threshold)", key)
 		}
 	},
 }
 
+var configThresholdCmd = &cobra.Command{
+	Use:     "threshold <provider> <value>",
+	Aliases: []string{"limit"},
+	Short:   "Save a custom low-balance threshold (shortcut for 'config set threshold')",
+	Example: `  apinot config threshold at 2000
+  apinot config threshold at 3500 --local
+  apinot config threshold flutterwave 50 --currency usd`,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		return runConfigSetThreshold(args)
+	},
+}
+
+var configWebhookCmd = &cobra.Command{
+	Use:   "webhook [name] <url>",
+	Short: "Save a Discord/Slack/HTTP webhook globally (shortcut for 'config set webhook')",
+	Example: `  apinot config webhook discord "https://discord.com/api/webhooks/..."
+  apinot config webhook "https://hooks.slack.com/services/..."`,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		return runConfigSetWebhook(args)
+	},
+}
+
 var configUnsetCmd = &cobra.Command{
-	Use:   "unset <webhook|threshold> <name>",
-	Short: "Remove a saved webhook or revert a threshold to its default",
+	Use:     "unset <webhook|threshold> <name>",
+	Aliases: []string{"rm", "remove", "delete"},
+	Short:   "Remove a saved webhook or revert a threshold to its default",
 	Args:  cobra.ExactArgs(2),
 	Example: `  apinot config unset webhook slack
   apinot config unset threshold africas_talking
@@ -204,8 +232,9 @@ var configClearCmd = &cobra.Command{
 }
 
 var configGetCmd = &cobra.Command{
-	Use:   "get",
-	Short: "List saved webhooks and active balance thresholds (custom vs default)",
+	Use:     "get",
+	Aliases: []string{"show", "list", "ls"},
+	Short:   "Show saved webhooks and active balance thresholds (custom vs default)",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		path := config.GetGlobalConfigPath()
@@ -279,6 +308,10 @@ func init() {
 	configSetCmd.Flags().StringVarP(&flagConfigDir, "dir", "d", ".", "Project directory when using --local")
 	configSetCmd.Flags().StringVar(&flagConfigCurrency, "currency", "", "Currency override for multi-currency accounts (e.g. usd, ngn)")
 
+	configThresholdCmd.Flags().BoolVarP(&flagConfigLocal, "local", "l", false, "Save threshold in current directory's .apinot.yaml instead of global config")
+	configThresholdCmd.Flags().StringVarP(&flagConfigDir, "dir", "d", ".", "Project directory when using --local")
+	configThresholdCmd.Flags().StringVar(&flagConfigCurrency, "currency", "", "Currency override for multi-currency accounts (e.g. usd, ngn)")
+
 	configUnsetCmd.Flags().BoolVarP(&flagConfigLocal, "local", "l", false, "Remove threshold from local .apinot.yaml instead of global config")
 	configUnsetCmd.Flags().StringVarP(&flagConfigDir, "dir", "d", ".", "Project directory when using --local")
 
@@ -286,6 +319,8 @@ func init() {
 	configClearCmd.Flags().BoolVar(&flagConfigClearAll, "all", false, "Also reset all custom global thresholds to built-in defaults")
 
 	configCmd.AddCommand(configSetCmd)
+	configCmd.AddCommand(configThresholdCmd)
+	configCmd.AddCommand(configWebhookCmd)
 	configCmd.AddCommand(configUnsetCmd)
 	configCmd.AddCommand(configClearCmd)
 	configCmd.AddCommand(configGetCmd)

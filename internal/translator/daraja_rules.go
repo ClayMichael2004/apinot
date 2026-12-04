@@ -296,7 +296,7 @@ var darajaRules = []Rule{
 		Provider:    "M-Pesa Daraja (STK Push)",
 		PatternRaw:  resultOrBarePattern("1037"),
 		Title:       "DS Timeout (User Phone Unreachable) (1037)",
-		Explanation: "The prompt could not reach the phone (switched off, no Safaricom signal, or outdated SIM applet) or timed out without response.",
+		Explanation: "M-Pesa could not reach the customer's phone (DS timeout — phone switched off, no Safaricom signal, or outdated SIM applet) or the prompt timed out without response.",
 		Action:      "Verify the customer's phone is switched on, unlocked, and has Safaricom signal before retrying.",
 	},
 	{
