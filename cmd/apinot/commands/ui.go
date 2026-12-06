@@ -16,42 +16,28 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var (
-	flagUIPort int
-	flagUIHost string
-)
+func serveLocalUI(cmd *cobra.Command, rawHost string, port int) error {
+	if port < 1 || port > 65535 {
+		return fmt.Errorf("--port must be between 1 and 65535 (got %d)", port)
+	}
+	host := strings.TrimSpace(rawHost)
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	addr := net.JoinHostPort(host, strconv.Itoa(port))
+	displayHost := host
+	if host == "127.0.0.1" {
+		displayHost = "localhost"
+	}
 
-var uiCmd = &cobra.Command{
-	Use:   "ui",
-	Short: "Start the local web UI and documentation dashboard",
-	Long:  `Serves the clean apinot website and documentation locally (default 127.0.0.1:8080).`,
-	RunE: func(cmd *cobra.Command, args []string) error {
-		if flagUIPort < 1 || flagUIPort > 65535 {
-			return fmt.Errorf("--port must be between 1 and 65535 (got %d)", flagUIPort)
-		}
-		host := strings.TrimSpace(flagUIHost)
-		if host == "" {
-			host = "127.0.0.1"
-		}
-		addr := net.JoinHostPort(host, strconv.Itoa(flagUIPort))
-		displayHost := host
-		if host == "127.0.0.1" {
-			displayHost = "localhost"
-		}
+	out := cmd.OutOrStdout()
+	fmt.Fprintln(out)
+	fmt.Fprintf(out, "⚡ apinot Local Web UI started at http://%s:%d\n", displayHost, port)
+	fmt.Fprintln(out, "   Press Ctrl+C to stop.")
+	fmt.Fprintln(out)
 
-		fmt.Println()
-		fmt.Printf("⚡ apinot Web UI started at http://%s:%d\n", displayHost, flagUIPort)
-		fmt.Println("   Press Ctrl+C to stop.")
-		fmt.Println()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
-		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-		defer stop()
-
-		return templates.ServeUntilCanceled(ctx, addr)
-	},
-}
-
-func init() {
-	uiCmd.Flags().IntVarP(&flagUIPort, "port", "p", 8080, "Port to run the Web UI on")
-	uiCmd.Flags().StringVar(&flagUIHost, "host", "127.0.0.1", "Host interface to bind the Web UI server to")
+	return templates.ServeUntilCanceled(ctx, addr)
 }

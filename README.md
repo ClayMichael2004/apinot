@@ -77,16 +77,26 @@ Ready-to-use GitHub Actions workflows live in:
 
 ---
 
-## Local Documentation Web UI
+## Web UI & Documentation
 
-Official `apinot` releases include the offline documentation web UI out of the box:
+Open the hosted web UI and documentation in your default browser:
 
 ```bash
-# Launch from an official release binary (or `-tags webui` source build)
-apinot ui -p 8080
+# Open https://apinot-kdpo.onrender.com/ in your default browser
+apinot ui
+
+# Print the URL without launching a browser
+apinot ui --no-open
+```
+
+Official `apinot` releases also include the embedded offline documentation server via `--local`:
+
+```bash
+# Launch offline local server from an official release binary (or `-tags webui` source build)
+apinot ui --local -p 8080
 
 # Or build from source with embedded web UI
-go build -tags webui -o bin/apinot ./cmd/apinot && ./bin/apinot ui -p 8080
+go build -tags webui -o bin/apinot ./cmd/apinot && ./bin/apinot ui --local -p 8080
 
 # Or run the standalone web server
 go run ./cmd/web
