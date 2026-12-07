@@ -26,7 +26,20 @@ func AfricasTalkingLogo() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<span class=\"h-8 w-full max-w-[140px] flex items-center justify-center\"><img src=\"/assets/logos/africas-talking.webp\" alt=\"Africa's Talking\" width=\"141\" height=\"120\" loading=\"lazy\" decoding=\"async\" class=\"max-h-8 max-w-full w-auto h-auto object-contain\"></span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<span class=\"h-8 w-full max-w-[140px] flex items-center justify-center overflow-hidden\" style=\"height:32px;max-width:140px;display:flex;align-items:center;justify-content:center;overflow:hidden;\"><img src=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var2 string
+		templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression(LogoURL("africas-talking.webp")).ResolveURL(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/logos.templ`, Line: 4, Col: 239}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var2)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\" alt=\"Africa's Talking\" width=\"220\" height=\"187\" loading=\"lazy\" decoding=\"async\" class=\"max-h-[30px] max-w-full w-auto h-auto object-contain\" style=\"max-height:30px;max-width:100%;width:auto;height:auto;object-fit:contain;\"></span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -51,7 +64,20 @@ func PaystackLogo() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<span class=\"h-8 w-full max-w-[140px] flex items-center justify-center\"><img src=\"/assets/logos/paystack.webp\" alt=\"Paystack\" width=\"320\" height=\"58\" loading=\"lazy\" decoding=\"async\" class=\"max-h-6 max-w-full w-auto h-auto object-contain\"></span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<span class=\"h-8 w-full max-w-[140px] flex items-center justify-center overflow-hidden\" style=\"height:32px;max-width:140px;display:flex;align-items:center;justify-content:center;overflow:hidden;\"><img src=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var4 string
+		templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression(LogoURL("paystack.webp")).ResolveURL(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/logos.templ`, Line: 8, Col: 232}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "\" alt=\"Paystack\" width=\"320\" height=\"58\" loading=\"lazy\" decoding=\"async\" class=\"max-h-6 max-w-full w-auto h-auto object-contain\" style=\"max-height:24px;max-width:100%;width:auto;height:auto;object-fit:contain;\"></span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -76,7 +102,20 @@ func TwilioLogo() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<span class=\"h-8 w-full max-w-[140px] flex items-center justify-center\"><img src=\"/assets/logos/twilio.webp\" alt=\"Twilio\" width=\"300\" height=\"92\" loading=\"lazy\" decoding=\"async\" class=\"max-h-[26px] max-w-full w-auto h-auto object-contain\"></span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<span class=\"h-8 w-full max-w-[140px] flex items-center justify-center overflow-hidden\" style=\"height:32px;max-width:140px;display:flex;align-items:center;justify-content:center;overflow:hidden;\"><img src=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var6 string
+		templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(LogoURL("twilio.webp")).ResolveURL(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/logos.templ`, Line: 12, Col: 230}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "\" alt=\"Twilio\" width=\"300\" height=\"92\" loading=\"lazy\" decoding=\"async\" class=\"max-h-[26px] max-w-full w-auto h-auto object-contain\" style=\"max-height:26px;max-width:100%;width:auto;height:auto;object-fit:contain;\"></span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -101,7 +140,20 @@ func FlutterwaveLogo() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<span class=\"h-8 w-full max-w-[145px] flex items-center justify-center\"><img src=\"/assets/logos/flutterwave.webp\" alt=\"Flutterwave\" width=\"320\" height=\"52\" loading=\"lazy\" decoding=\"async\" class=\"max-h-6 max-w-full w-auto h-auto object-contain\"></span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<span class=\"h-8 w-full max-w-[145px] flex items-center justify-center overflow-hidden\" style=\"height:32px;max-width:145px;display:flex;align-items:center;justify-content:center;overflow:hidden;\"><img src=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var8 string
+		templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(LogoURL("flutterwave.webp")).ResolveURL(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/logos.templ`, Line: 16, Col: 235}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "\" alt=\"Flutterwave\" width=\"320\" height=\"52\" loading=\"lazy\" decoding=\"async\" class=\"max-h-6 max-w-full w-auto h-auto object-contain\" style=\"max-height:24px;max-width:100%;width:auto;height:auto;object-fit:contain;\"></span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -126,7 +178,20 @@ func MobileSasaLogo() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<span class=\"h-8 w-full max-w-[145px] flex items-center justify-center\"><img src=\"/assets/logos/mobilesasa.webp\" alt=\"Mobile Sasa\" width=\"320\" height=\"72\" loading=\"lazy\" decoding=\"async\" class=\"max-h-7 max-w-full w-auto h-auto object-contain\"></span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<span class=\"h-8 w-full max-w-[145px] flex items-center justify-center overflow-hidden\" style=\"height:32px;max-width:145px;display:flex;align-items:center;justify-content:center;overflow:hidden;\"><img src=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var10 string
+		templ_7745c5c3_Var10, templ_7745c5c3_Err = templruntime.NewAttributeExpression(LogoURL("mobilesasa.webp")).ResolveURL(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/logos.templ`, Line: 20, Col: 234}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var10)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "\" alt=\"Mobile Sasa\" width=\"420\" height=\"95\" loading=\"lazy\" decoding=\"async\" class=\"max-h-7 max-w-full w-auto h-auto object-contain\" style=\"max-height:28px;max-width:100%;width:auto;height:auto;object-fit:contain;\"></span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -151,7 +216,20 @@ func TermiiLogo() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<span class=\"h-8 w-full max-w-[140px] flex items-center justify-center\"><img src=\"/assets/logos/termii.webp\" alt=\"Termii\" width=\"300\" height=\"72\" loading=\"lazy\" decoding=\"async\" class=\"max-h-7 max-w-full w-auto h-auto object-contain\"></span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<span class=\"h-8 w-full max-w-[140px] flex items-center justify-center overflow-hidden\" style=\"height:32px;max-width:140px;display:flex;align-items:center;justify-content:center;overflow:hidden;\"><img src=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var12 string
+		templ_7745c5c3_Var12, templ_7745c5c3_Err = templruntime.NewAttributeExpression(LogoURL("termii.webp")).ResolveURL(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/logos.templ`, Line: 24, Col: 230}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var12)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" alt=\"Termii\" width=\"300\" height=\"72\" loading=\"lazy\" decoding=\"async\" class=\"max-h-7 max-w-full w-auto h-auto object-contain\" style=\"max-height:28px;max-width:100%;width:auto;height:auto;object-fit:contain;\"></span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -176,7 +254,20 @@ func BrevoLogo() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<span class=\"h-8 w-full max-w-[140px] flex items-center justify-center\"><img src=\"/assets/logos/brevo.webp\" alt=\"Brevo\" width=\"300\" height=\"89\" loading=\"lazy\" decoding=\"async\" class=\"max-h-[22px] max-w-full w-auto h-auto object-contain\"></span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<span class=\"h-8 w-full max-w-[140px] flex items-center justify-center overflow-hidden\" style=\"height:32px;max-width:140px;display:flex;align-items:center;justify-content:center;overflow:hidden;\"><img src=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var14 string
+		templ_7745c5c3_Var14, templ_7745c5c3_Err = templruntime.NewAttributeExpression(LogoURL("brevo.webp")).ResolveURL(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/logos.templ`, Line: 28, Col: 229}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var14)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "\" alt=\"Brevo\" width=\"300\" height=\"89\" loading=\"lazy\" decoding=\"async\" class=\"max-h-[22px] max-w-full w-auto h-auto object-contain\" style=\"max-height:22px;max-width:100%;width:auto;height:auto;object-fit:contain;\"></span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -201,7 +292,20 @@ func MPesaLogo() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "<span class=\"h-8 w-full max-w-[140px] flex items-center justify-center\"><img src=\"/assets/logos/daraja.webp\" alt=\"M-Pesa Daraja\" width=\"212\" height=\"140\" loading=\"lazy\" decoding=\"async\" class=\"max-h-8 max-w-full w-auto h-auto object-contain\"></span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<span class=\"h-8 w-full max-w-[140px] flex items-center justify-center overflow-hidden\" style=\"height:32px;max-width:140px;display:flex;align-items:center;justify-content:center;overflow:hidden;\"><img src=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var16 string
+		templ_7745c5c3_Var16, templ_7745c5c3_Err = templruntime.NewAttributeExpression(LogoURL("daraja.webp")).ResolveURL(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/logos.templ`, Line: 32, Col: 230}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var16)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\" alt=\"M-Pesa Daraja\" width=\"266\" height=\"176\" loading=\"lazy\" decoding=\"async\" class=\"max-h-8 max-w-full w-auto h-auto object-contain\" style=\"max-height:32px;max-width:100%;width:auto;height:auto;object-fit:contain;\"></span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -226,7 +330,20 @@ func WasilianaLogo() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<span class=\"h-8 w-full max-w-[140px] flex items-center justify-center\"><img src=\"/assets/logos/wasiliana.webp\" alt=\"Wasiliana\" width=\"214\" height=\"41\" loading=\"lazy\" decoding=\"async\" class=\"max-h-6 max-w-full w-auto h-auto object-contain\"></span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<span class=\"h-8 w-full max-w-[140px] flex items-center justify-center overflow-hidden\" style=\"height:32px;max-width:140px;display:flex;align-items:center;justify-content:center;overflow:hidden;\"><img src=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var18 string
+		templ_7745c5c3_Var18, templ_7745c5c3_Err = templruntime.NewAttributeExpression(LogoURL("wasiliana.webp")).ResolveURL(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/logos.templ`, Line: 36, Col: 233}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var18)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "\" alt=\"Wasiliana\" width=\"214\" height=\"41\" loading=\"lazy\" decoding=\"async\" class=\"max-h-6 max-w-full w-auto h-auto object-contain\" style=\"max-height:24px;max-width:100%;width:auto;height:auto;object-fit:contain;\"></span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -251,7 +368,20 @@ func OpenAILogo() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<span class=\"h-8 w-full max-w-[140px] flex items-center justify-center\"><img src=\"/assets/logos/openai.webp\" alt=\"OpenAI\" width=\"300\" height=\"83\" loading=\"lazy\" decoding=\"async\" class=\"max-h-[26px] max-w-full w-auto h-auto object-contain\"></span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<span class=\"h-8 w-full max-w-[140px] flex items-center justify-center overflow-hidden\" style=\"height:32px;max-width:140px;display:flex;align-items:center;justify-content:center;overflow:hidden;\"><img src=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var20 string
+		templ_7745c5c3_Var20, templ_7745c5c3_Err = templruntime.NewAttributeExpression(LogoURL("openai.webp")).ResolveURL(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/logos.templ`, Line: 40, Col: 230}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var20)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "\" alt=\"OpenAI\" width=\"300\" height=\"83\" loading=\"lazy\" decoding=\"async\" class=\"max-h-[26px] max-w-full w-auto h-auto object-contain\" style=\"max-height:26px;max-width:100%;width:auto;height:auto;object-fit:contain;\"></span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -276,7 +406,20 @@ func GeminiLogo() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<span class=\"h-8 w-full max-w-[140px] flex items-center justify-center\"><img src=\"/assets/logos/gemini.webp\" alt=\"Gemini\" width=\"320\" height=\"73\" loading=\"lazy\" decoding=\"async\" class=\"max-h-6 max-w-full w-auto h-auto object-contain\"></span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<span class=\"h-8 w-full max-w-[140px] flex items-center justify-center overflow-hidden\" style=\"height:32px;max-width:140px;display:flex;align-items:center;justify-content:center;overflow:hidden;\"><img src=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var22 string
+		templ_7745c5c3_Var22, templ_7745c5c3_Err = templruntime.NewAttributeExpression(LogoURL("gemini.webp")).ResolveURL(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/logos.templ`, Line: 44, Col: 230}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var22)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "\" alt=\"Gemini\" width=\"320\" height=\"73\" loading=\"lazy\" decoding=\"async\" class=\"max-h-6 max-w-full w-auto h-auto object-contain\" style=\"max-height:24px;max-width:100%;width:auto;height:auto;object-fit:contain;\"></span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -301,7 +444,20 @@ func ResendLogo() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<span class=\"h-8 w-full max-w-[140px] flex items-center justify-center\"><img src=\"/assets/logos/resend.webp\" alt=\"Resend\" width=\"300\" height=\"62\" loading=\"lazy\" decoding=\"async\" class=\"max-h-[20px] max-w-full w-auto h-auto object-contain\"></span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<span class=\"h-8 w-full max-w-[140px] flex items-center justify-center overflow-hidden\" style=\"height:32px;max-width:140px;display:flex;align-items:center;justify-content:center;overflow:hidden;\"><img src=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var24 string
+		templ_7745c5c3_Var24, templ_7745c5c3_Err = templruntime.NewAttributeExpression(LogoURL("resend.webp")).ResolveURL(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/logos.templ`, Line: 48, Col: 230}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var24)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "\" alt=\"Resend\" width=\"300\" height=\"62\" loading=\"lazy\" decoding=\"async\" class=\"max-h-[20px] max-w-full w-auto h-auto object-contain\" style=\"max-height:20px;max-width:100%;width:auto;height:auto;object-fit:contain;\"></span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -326,7 +482,20 @@ func GmailSMTPLogo() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<span class=\"h-8 w-full max-w-[140px] flex items-center justify-center\"><img src=\"/assets/logos/gmail.webp\" alt=\"Gmail SMTP\" width=\"84\" height=\"74\" loading=\"lazy\" decoding=\"async\" class=\"max-h-[26px] max-w-full w-auto h-auto object-contain\"></span>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 25, "<span class=\"h-8 w-full max-w-[140px] flex items-center justify-center overflow-hidden\" style=\"height:32px;max-width:140px;display:flex;align-items:center;justify-content:center;overflow:hidden;\"><img src=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var26 string
+		templ_7745c5c3_Var26, templ_7745c5c3_Err = templruntime.NewAttributeExpression(LogoURL("gmail.webp")).ResolveURL(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/templates/logos.templ`, Line: 52, Col: 229}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var26)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "\" alt=\"Gmail SMTP\" width=\"84\" height=\"73\" loading=\"lazy\" decoding=\"async\" class=\"max-h-[26px] max-w-full w-auto h-auto object-contain\" style=\"max-height:26px;max-width:100%;width:auto;height:auto;object-fit:contain;\"></span>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

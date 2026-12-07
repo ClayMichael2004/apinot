@@ -51,12 +51,16 @@ func TestWebHandlerSecurityAndOfflineAssets(t *testing.T) {
 		if strings.Contains(body, "cdn.tailwindcss.com") || strings.Contains(body, "fonts.googleapis.com") {
 			t.Fatalf("GET %s rendered HTML still references external CDNs", route)
 		}
-		if !strings.Contains(body, `/assets/styles.css`) {
-			t.Fatalf("GET %s rendered HTML missing local /assets/styles.css link", route)
+		if !strings.Contains(body, `/assets/styles.css?v=`) {
+			t.Fatalf("GET %s rendered HTML missing cache-busted /assets/styles.css?v= link", route)
 		}
 	}
 
-	cssReq := httptest.NewRequest(http.MethodGet, "/assets/styles.css", nil)
+	cssURL := templates.StylesCSSURL()
+	if !strings.HasPrefix(cssURL, "/assets/styles.css?v=") {
+		t.Fatalf("StylesCSSURL() = %q, want /assets/styles.css?v=<hash>", cssURL)
+	}
+	cssReq := httptest.NewRequest(http.MethodGet, cssURL, nil)
 	cssRec := httptest.NewRecorder()
 	h.ServeHTTP(cssRec, cssReq)
 	if cssRec.Code != http.StatusOK {
@@ -94,26 +98,29 @@ func TestWebHandlerSecurityAndOfflineAssets(t *testing.T) {
 	}
 
 	for _, file := range expectedLogos {
-		logoPath := "/assets/logos/" + file
-		if !strings.Contains(homeBody, logoPath) {
-			t.Fatalf("GET / HTML missing official logo reference %s", logoPath)
+		logoURL := templates.LogoURL(file)
+		if !strings.HasPrefix(logoURL, "/assets/logos/"+file+"?v=") {
+			t.Fatalf("LogoURL(%q) = %q, want cache-busted ?v=<hash>", file, logoURL)
+		}
+		if !strings.Contains(homeBody, logoURL) {
+			t.Fatalf("GET / HTML missing cache-busted official logo reference %s", logoURL)
 		}
 
-		req := httptest.NewRequest(http.MethodGet, logoPath, nil)
+		req := httptest.NewRequest(http.MethodGet, logoURL, nil)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
 
 		if rec.Code != http.StatusOK {
-			t.Fatalf("GET %s returned status %d, want 200", logoPath, rec.Code)
+			t.Fatalf("GET %s returned status %d, want 200", logoURL, rec.Code)
 		}
 		if ct := rec.Header().Get("Content-Type"); ct != "image/webp" {
-			t.Fatalf("GET %s Content-Type = %q, want image/webp", logoPath, ct)
+			t.Fatalf("GET %s Content-Type = %q, want image/webp", logoURL, ct)
 		}
 		if cc := rec.Header().Get("Cache-Control"); !strings.Contains(cc, "immutable") {
-			t.Fatalf("GET %s Cache-Control = %q, want immutable", logoPath, cc)
+			t.Fatalf("GET %s Cache-Control = %q, want immutable", logoURL, cc)
 		}
 		if rec.Body.Len() < 100 || !strings.HasPrefix(rec.Body.String(), "RIFF") {
-			t.Fatalf("GET %s did not return valid WebP bytes (len=%d)", logoPath, rec.Body.Len())
+			t.Fatalf("GET %s did not return valid WebP bytes (len=%d)", logoURL, rec.Body.Len())
 		}
 	}
 
