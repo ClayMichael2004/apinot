@@ -2,9 +2,12 @@ package templates
 
 import (
 	"context"
-	_ "embed"
+	"embed"
 	"errors"
+	"io/fs"
 	"net/http"
+	"path"
+	"strings"
 	"time"
 
 	"github.com/a-h/templ"
@@ -12,6 +15,9 @@ import (
 
 //go:embed assets/styles.css
 var embeddedStylesCSS []byte
+
+//go:embed assets/logos/*.webp
+var embeddedLogosFS embed.FS
 
 // NewWebHandler builds the shared HTTP mux with security headers for both `apinot ui` and `apinot-web`.
 func NewWebHandler() http.Handler {
@@ -25,6 +31,22 @@ func NewWebHandler() http.Handler {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
 		w.Header().Set("Cache-Control", "public, max-age=3600")
 		_, _ = w.Write(embeddedStylesCSS)
+	})
+	logosSubFS, _ := fs.Sub(embeddedLogosFS, "assets/logos")
+	mux.HandleFunc("GET /assets/logos/{file}", func(w http.ResponseWriter, r *http.Request) {
+		name := path.Clean(r.PathValue("file"))
+		if !strings.HasSuffix(name, ".webp") || strings.Contains(name, "/") {
+			http.NotFound(w, r)
+			return
+		}
+		data, err := fs.ReadFile(logosSubFS, name)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "image/webp")
+		w.Header().Set("Cache-Control", "public, max-age=86400, immutable")
+		_, _ = w.Write(data)
 	})
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
