@@ -85,13 +85,13 @@ templ LearnPage() {
 					<div class="bg-[#f3f4f6] border border-gray-200 rounded-md p-5">
 						<h3 class="text-sm font-bold text-[#0f2d52] mb-2">Live Balance Monitoring (BALANCE)</h3>
 						<p class="text-sm text-[#171a21] leading-relaxed">
-							For platforms that report exact balances—Africa's Talking, Mobile Sasa, Paystack, Flutterwave, Termii, Twilio, and Brevo—apinot displays your real remaining funds or credit units and warns you before they cross your safety floor.
+							For platforms that report exact balances—Africa's Talking, Mobile Sasa, Paystack, Flutterwave, Termii, Twilio, and Brevo—apinot displays your real remaining funds, multi-currency wallets (such as KES, NGN, and USD), and separate SMS or email credits, warning you before they cross your safety floor.
 						</p>
 					</div>
 					<div class="bg-[#f3f4f6] border border-gray-200 rounded-md p-5">
 						<h3 class="text-sm font-bold text-[#0f2d52] mb-2">Credential &amp; Environment Checks (PROBE)</h3>
 						<p class="text-sm text-[#171a21] leading-relaxed">
-							Platforms such as M-Pesa Daraja, Wasiliana, and OpenAI do not publish prepaid wallet balances over standard APIs. apinot verifies your credentials, environment mode, or gateway reachability instead of guessing numbers—while apinot explain decodes offline errors across those platforms plus Gemini, Resend, and Gmail SMTP.
+							Platforms such as M-Pesa Daraja, Wasiliana, and OpenAI do not publish prepaid wallet balances over standard APIs. apinot verifies your credentials, environment mode, or gateway reachability instead of guessing numbers—while apinot explain decodes over 3,200+ verified error codes offline from a single error string or piped log file across those platforms plus Gemini, Resend, and Gmail SMTP.
 						</p>
 					</div>
 				</div>
@@ -137,7 +137,7 @@ templ LearnPage() {
 					<div class="bg-[#f3f4f6] border border-gray-200 rounded-md p-5">
 						<h3 class="text-sm font-bold text-[#0f2d52] mb-1.5">Local Development</h3>
 						<p class="text-sm text-[#171a21] leading-relaxed">
-							Verify your project keys in seconds and translate unfamiliar gateway errors into plain-English next steps without digging through scattered vendor docs.
+							Check that your project keys are picked up cleanly before dialing out with a dry run, and pipe terminal logs into apinot explain for plain-English fixes without digging through scattered vendor docs.
 						</p>
 					</div>
 					<div class="bg-[#f3f4f6] border border-gray-200 rounded-md p-5">
@@ -149,7 +149,7 @@ templ LearnPage() {
 					<div class="bg-[#f3f4f6] border border-gray-200 rounded-md p-5">
 						<h3 class="text-sm font-bold text-[#0f2d52] mb-1.5">24/7 Cloud Monitoring</h3>
 						<p class="text-sm text-[#171a21] leading-relaxed">
-							Schedule automated checks through GitHub Actions or cloud cron jobs for apps hosted on Render, Vercel, AWS, Supabase, or Firebase—even while your laptop is off.
+							Schedule automated checks across multiple named accounts or tags through GitHub Actions or cloud cron jobs for apps hosted on Render, Vercel, AWS, Supabase, or Firebase—even while your laptop is off.
 						</p>
 					</div>
 				</div>
@@ -175,7 +175,7 @@ templ LearnPage() {
 					<div class="bg-white border border-gray-200 rounded-md p-5">
 						<h3 class="text-sm font-bold text-[#0f2d52] mb-1.5">No Admin Rights Required</h3>
 						<p class="text-sm text-[#171a21] leading-relaxed">
-							Installs cleanly inside your user directory without requiring root or system-wide permissions.
+							Verifies release checksums automatically and installs cleanly inside your user directory without requiring root or system-wide permissions.
 						</p>
 					</div>
 					<div class="bg-white border border-gray-200 rounded-md p-5">
@@ -187,7 +187,45 @@ templ LearnPage() {
 					<div class="bg-white border border-gray-200 rounded-md p-5">
 						<h3 class="text-sm font-bold text-[#0f2d52] mb-1.5">Noise-Free Alerting</h3>
 						<p class="text-sm text-[#171a21] leading-relaxed">
-							Alerts notify your team right when a status drops, avoid repeating warnings needlessly, and confirm once a balance recovers.
+							Alerts notify your team right when a status drops, lock shared alert history safely across concurrent cron runs to avoid duplicate warnings, and confirm once a balance recovers.
+						</p>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<!-- Chunk 7: White -->
+		<section class="bg-white text-[#171a21] py-12 border-t border-gray-200">
+			<div class="w-[92%] mx-auto">
+				<h2 class="text-xl font-bold tracking-tight text-[#0f2d52] mb-3">
+					7. Four Everyday Commands to Get Started
+				</h2>
+				<p class="text-sm text-[#171a21] leading-relaxed max-w-4xl mb-6">
+					You only need four simple commands day to day (plus <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">apinot config</code> to save webhooks or limits, and <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">apinot ui</code> to open docs).
+				</p>
+				<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+					<div class="bg-[#f3f4f6] border border-gray-200 rounded-md p-5">
+						<h3 class="text-sm font-bold text-[#0f2d52] font-mono mb-1.5">apinot init</h3>
+						<p class="text-sm text-[#171a21] leading-relaxed">
+							Scans your local <code class="font-mono text-xs bg-white px-1 py-0.5 rounded">.env</code> file and creates a starter <code class="font-mono text-xs bg-white px-1 py-0.5 rounded">.apinot.yaml</code> config for the providers you already use.
+						</p>
+					</div>
+					<div class="bg-[#f3f4f6] border border-gray-200 rounded-md p-5">
+						<h3 class="text-sm font-bold text-[#0f2d52] font-mono mb-1.5">apinot check</h3>
+						<p class="text-sm text-[#171a21] leading-relaxed">
+							Checks every active balance and API key in parallel, highlighting low funds or broken credentials immediately.
+						</p>
+					</div>
+					<div class="bg-[#f3f4f6] border border-gray-200 rounded-md p-5">
+						<h3 class="text-sm font-bold text-[#0f2d52] font-mono mb-1.5">apinot watch</h3>
+						<p class="text-sm text-[#171a21] leading-relaxed">
+							Runs on a schedule and alerts your desktop, Discord, or Slack before a wallet hits zero—and confirms when it recovers.
+						</p>
+					</div>
+					<div class="bg-[#f3f4f6] border border-gray-200 rounded-md p-5">
+						<h3 class="text-sm font-bold text-[#0f2d52] font-mono mb-1.5">apinot explain</h3>
+						<p class="text-sm text-[#171a21] leading-relaxed">
+							Translates cryptic error codes or piped log files into plain-English causes and fixes completely offline.
 						</p>
 					</div>
 				</div>

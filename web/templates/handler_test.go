@@ -174,4 +174,21 @@ func TestWebHandlerSecurityAndOfflineAssets(t *testing.T) {
 			t.Fatalf("GET / missing Docs dropdown snippet %q", snippet)
 		}
 	}
+
+	learnReq := httptest.NewRequest(http.MethodGet, "/learn", nil)
+	learnRec := httptest.NewRecorder()
+	h.ServeHTTP(learnRec, learnReq)
+	learnBody := learnRec.Body.String()
+	for _, snippet := range []string{
+		`3,200+ verified error codes`,
+		`7. Four Everyday Commands to Get Started`,
+		`apinot init`,
+		`apinot check`,
+		`apinot watch`,
+		`apinot explain`,
+	} {
+		if !strings.Contains(learnBody, snippet) {
+			t.Fatalf("GET /learn missing expected content %q", snippet)
+		}
+	}
 }
