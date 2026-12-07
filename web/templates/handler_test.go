@@ -147,4 +147,31 @@ func TestWebHandlerSecurityAndOfflineAssets(t *testing.T) {
 		}
 		prevIdx = idx
 	}
+
+	if !strings.Contains(homeBody, `href="https://discord.gg/Ex7RMN2pC"`) {
+		t.Fatalf("GET / missing Discord Community link")
+	}
+	if strings.Contains(homeBody, `>Community<`) && strings.Contains(homeBody, `href="https://github.com/ClayMichael2004/apinot"`) {
+		for _, bad := range []string{
+			`href="https://github.com/ClayMichael2004/apinot"`,
+		} {
+			if strings.Contains(homeBody, bad) {
+				// GitHub link may appear elsewhere only if explicitly linked, never as Community nav link
+				if strings.Contains(homeBody, bad+` target="_blank" rel="noopener noreferrer"`) {
+					t.Fatalf("GET / Community nav link still points to GitHub")
+				}
+			}
+		}
+	}
+	for _, snippet := range []string{
+		`bg-[#1f2229]`,
+		`sm:grid-cols-2`,
+		`Complete CLI flags, config, and supported variables`,
+		`Learn what's new in each apinot release`,
+		`Practical patterns for CI gates, cron, and debugging`,
+	} {
+		if !strings.Contains(homeBody, snippet) {
+			t.Fatalf("GET / missing Docs dropdown snippet %q", snippet)
+		}
+	}
 }
