@@ -706,56 +706,126 @@ templ DocsReleaseNotesPage() {
 			"releases",
 		)
 
-		<!-- Band 1: White -->
+		<!-- Band 1: White (v0.1.3 — Latest) -->
 		<section class="bg-white text-[#171a21] py-12 border-b border-gray-200">
 			<div class="w-[92%] mx-auto">
 				<div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-gray-200">
-					<h2 class="text-2xl font-bold text-[#0f2d52] font-mono">v0.1.2</h2>
-					<span class="text-sm font-medium text-gray-600">Full Catalog, Multi-Currency &amp; Hardened V1 Release</span>
+					<div class="flex items-center gap-3">
+						<h2 class="text-2xl font-bold text-[#0f2d52] font-mono">v0.1.3</h2>
+						<span class="bg-[#0f2d52] text-white text-xs font-semibold px-2.5 py-0.5 rounded-full">Latest</span>
+					</div>
+					<span class="text-sm font-medium text-gray-600">Hosted Web UI &amp; Cross-Platform Installer Updates</span>
 				</div>
 				<p class="mt-4 text-sm text-[#171a21] leading-relaxed max-w-4xl">
-					First release of apinot providing unified live balance monitoring, credential verification, offline error diagnostics, and automated desktop and team webhook alerts across African and global developer platforms.
+					Improves how developers access documentation from the terminal and streamlines cross-platform installation across Linux, macOS, and Windows.
 				</p>
+				<ul class="mt-4 space-y-2 text-sm text-[#171a21] leading-relaxed max-w-4xl list-disc pl-5">
+					<li><strong>Hosted docs default for <code class="font-mono text-xs bg-gray-100 px-1.5 py-0.5 rounded">apinot ui</code>:</strong> Opens the hosted documentation site (<code class="font-mono text-xs bg-gray-100 px-1.5 py-0.5 rounded">https://apinot-kdpo.onrender.com/</code>) by default, with <code class="font-mono text-xs bg-gray-100 px-1.5 py-0.5 rounded">--no-open</code> to print the URL without launching a browser and <code class="font-mono text-xs bg-gray-100 px-1.5 py-0.5 rounded">--local</code> (<code class="font-mono text-xs bg-gray-100 px-1.5 py-0.5 rounded">-p</code>, <code class="font-mono text-xs bg-gray-100 px-1.5 py-0.5 rounded">--host</code>) to run the embedded offline server on <code class="font-mono text-xs bg-gray-100 px-1.5 py-0.5 rounded">127.0.0.1</code>.</li>
+					<li><strong>Cross-platform installer polish:</strong> Refined <code class="font-mono text-xs bg-gray-100 px-1.5 py-0.5 rounded">install.sh</code> OS/architecture detection and installation flow across Linux, macOS, and Windows (Git Bash / WSL).</li>
+				</ul>
 			</div>
 		</section>
 
-		<!-- Band 2: Grey -->
-		<section class="bg-[#f3f4f6] text-[#171a21] py-12">
+		<!-- Band 2: Grey (v0.1.2) -->
+		<section class="bg-[#f3f4f6] text-[#171a21] py-12 border-b border-gray-200">
 			<div class="w-[92%] mx-auto">
-				<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+				<div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-gray-300">
+					<h2 class="text-2xl font-bold text-[#0f2d52] font-mono">v0.1.2</h2>
+					<span class="text-sm font-medium text-gray-600">3,272-Rule Error Catalog, 75x Faster Log Scanning &amp; Full QA Hardening</span>
+				</div>
+				<div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
 					<div class="bg-white border border-gray-300 rounded-lg p-6">
-						<h3 class="text-base font-bold text-[#0f2d52] mb-3">Unified Balance &amp; Health Monitoring</h3>
+						<h3 class="text-base font-bold text-[#0f2d52] mb-3">Expanded Offline Error Catalog (3,272 Rules)</h3>
 						<ul class="space-y-2 text-sm text-[#171a21] leading-relaxed">
-							<li>Live monetary and unit balance checks for Africa's Talking, Mobile Sasa, Paystack, Flutterwave, Termii, Twilio, and Brevo—evaluating every active currency wallet with structured balances[] JSON output and named multi-account checks (--tag filtering).</li>
-							<li>Transparent credential and environment validation for M-Pesa Daraja and OpenAI, plus honest UNVERIFIED reachability checks for Wasiliana and jittered transient HTTP retries.</li>
-							<li>Distinct CI/CD deployment exit codes (0/1/2), 0-provider gate protection, --fail-on=critical|warn, --no-dotenv, --dry-run, and auto-attached error remediation hints.</li>
+							<li>Embedded all 3,047 official Twilio Error &amp; Warning Dictionary codes (compressed and lazily loaded only when needed), all 58 Gmail SMTP 4xx/5xx codes, and all 12 Google Gemini gRPC codes.</li>
+							<li>Added verified error catalogs for Africa's Talking, Wasiliana, Paystack, OpenAI, and Resend alongside M-Pesa Daraja.</li>
 						</ul>
 					</div>
 
 					<div class="bg-white border border-gray-300 rounded-lg p-6">
-						<h3 class="text-base font-bold text-[#0f2d52] mb-3">Instant Error Diagnostics</h3>
+						<h3 class="text-base font-bold text-[#0f2d52] mb-3">Performance &amp; Connection Reuse</h3>
 						<ul class="space-y-2 text-sm text-[#171a21] leading-relaxed">
-							<li>Built-in offline translation covering the full M-Pesa Daraja catalog (Core/B2C/B2B/Pochi, STK Push &amp; Query, Reversals, Ratiba, Lipa na Bonga, Pull, Bill Manager, C2B Validation, and Apigee Gateway codes), all 3,047 official Twilio Error &amp; Warning Dictionary codes, all 58 Gmail SMTP 4xx/5xx codes, all 12 Google Gemini gRPC codes, and full error catalogs for Africa's Talking, Wasiliana, Paystack, OpenAI, and Resend.</li>
-							<li>Supports both single quoted error strings and piped application log files.</li>
-							<li>Clear cause-and-remediation summaries designed for quick incident resolution.</li>
+							<li>SIMD-accelerated literal filtering and line-window matching cut 2 MiB piped log scan times 75x (from ~14s down to ~186ms).</li>
+							<li>Reuses a pooled HTTP keep-alive transport across <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">apinot watch</code> cycles instead of opening fresh connections every tick.</li>
+						</ul>
+					</div>
+
+					<div class="bg-white border border-gray-300 rounded-lg p-6">
+						<h3 class="text-base font-bold text-[#0f2d52] mb-3">Security &amp; Reliability Hardening</h3>
+						<ul class="space-y-2 text-sm text-[#171a21] leading-relaxed">
+							<li>Added cross-platform exclusive locking (<code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">flock</code> / <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">LockFileEx</code>) and multi-project merging on <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">state.json</code>.</li>
+							<li>Enforced fail-closed SHA-256 verification in <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">install.sh</code>, SSRF/metadata blocking on webhook URLs, self-hosted offline CSS with strict CSP (<code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">frame-ancestors 'none'</code>), and SHA-pinned GitHub Actions.</li>
+						</ul>
+					</div>
+
+					<div class="bg-white border border-gray-300 rounded-lg p-6">
+						<h3 class="text-base font-bold text-[#0f2d52] mb-3">CLI Usability &amp; Plain-English UX</h3>
+						<ul class="space-y-2 text-sm text-[#171a21] leading-relaxed">
+							<li>Added grouped <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">--help</code> sections, immediate <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">--provider</code> typo validation, consistent <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">-s, --strict</code> across <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">check</code> and <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">watch</code>, and plain-English glosses on dense protocol acronyms.</li>
+							<li>Added provider aliases like <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">apinot explain --list at</code>, targeted short-code hints, and <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">apinot config show</code> / <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">threshold</code> / <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">webhook</code> shortcuts.</li>
+						</ul>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<!-- Band 3: White (v0.1.1) -->
+		<section class="bg-white text-[#171a21] py-12 border-b border-gray-200">
+			<div class="w-[92%] mx-auto">
+				<div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-gray-200">
+					<h2 class="text-2xl font-bold text-[#0f2d52] font-mono">v0.1.1</h2>
+					<span class="text-sm font-medium text-gray-600">Full M-Pesa Daraja Error &amp; Gateway Reference</span>
+				</div>
+				<p class="mt-4 text-sm text-[#171a21] leading-relaxed max-w-4xl">
+					Expanded <code class="font-mono text-xs bg-gray-100 px-1.5 py-0.5 rounded">apinot explain</code> with the complete 5-section M-Pesa Daraja reference catalog (71 verified rules) covering transaction engine result codes and Safaricom gateway errors:
+				</p>
+				<ul class="mt-4 space-y-2 text-sm text-[#171a21] leading-relaxed max-w-4xl list-disc pl-5">
+					<li>Core, B2C, B2B, Pochi, Account Balance, and Transaction Status result codes.</li>
+					<li>M-Pesa Express (STK Push &amp; STK Query), Reversals, Ratiba, Lipa na Bonga, Pull, Bill Manager, C2B Validation, and Safaricom Apigee Gateway codes.</li>
+				</ul>
+			</div>
+		</section>
+
+		<!-- Band 4: Grey (v0.1.0 — Initial Release) -->
+		<section class="bg-[#f3f4f6] text-[#171a21] py-12">
+			<div class="w-[92%] mx-auto">
+				<div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-gray-300">
+					<h2 class="text-2xl font-bold text-[#0f2d52] font-mono">v0.1.0</h2>
+					<span class="text-sm font-medium text-gray-600">Initial Release</span>
+				</div>
+				<p class="mt-4 text-sm text-[#171a21] leading-relaxed max-w-4xl">
+					First release of apinot providing unified live balance monitoring, credential verification, offline error diagnostics, and automated desktop and team webhook alerts across African and global developer platforms.
+				</p>
+				<div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+					<div class="bg-white border border-gray-300 rounded-lg p-6">
+						<h3 class="text-base font-bold text-[#0f2d52] mb-3">Unified Live Balance &amp; Health Checks</h3>
+						<ul class="space-y-2 text-sm text-[#171a21] leading-relaxed">
+							<li>Live monetary and unit balance checks for Africa's Talking, Mobile Sasa, Paystack, Flutterwave, Termii, Twilio, and Brevo with structured <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">balances[]</code> JSON output and named multi-account checks (<code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">--tag</code> filtering).</li>
+							<li>Transparent credential and environment validation for M-Pesa Daraja and OpenAI, plus honest <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">UNVERIFIED</code> reachability checks for Wasiliana and jittered transient HTTP retries.</li>
+						</ul>
+					</div>
+
+					<div class="bg-white border border-gray-300 rounded-lg p-6">
+						<h3 class="text-base font-bold text-[#0f2d52] mb-3">CI/CD Deploy Gates</h3>
+						<ul class="space-y-2 text-sm text-[#171a21] leading-relaxed">
+							<li>Distinct CI/CD exit codes (<code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">0</code>/<code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">1</code>/<code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">2</code>), <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">--strict</code> 0-provider gate protection, and <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">--fail-on=critical|warn</code>.</li>
+							<li>Clean automation flags including <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">--no-dotenv</code>, <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">--config</code>, <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">--env-file</code>, <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">--provider</code>, <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">--dry-run</code>, and <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">--json</code>.</li>
 						</ul>
 					</div>
 
 					<div class="bg-white border border-gray-300 rounded-lg p-6">
 						<h3 class="text-base font-bold text-[#0f2d52] mb-3">Automated Desktop &amp; Team Alerts</h3>
 						<ul class="space-y-2 text-sm text-[#171a21] leading-relaxed">
-							<li>Scheduled background monitoring with automatic .env and .apinot.yaml reloading per cycle, plus persistent state.json deduplication for --once cron jobs and GitHub Actions.</li>
-							<li>Native desktop notifications across Linux, macOS, and Windows (auto-disabled safely in headless CI or containers).</li>
-							<li>Simultaneous Discord, Slack, and custom webhook delivery with automatic transient retries, failure-safe cooldown tracking, recovery notifications, and on_warning/on_critical alert filters.</li>
+							<li>Scheduled background monitoring (<code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">apinot watch</code>) with automatic <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">.env</code> and <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">.apinot.yaml</code> reloading, persistent <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">state.json</code> deduplication for <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">--once</code> cron jobs, and recovery alerts.</li>
+							<li>Native desktop notifications across Linux, macOS, and Windows (auto-disabled in headless CI) plus simultaneous Discord, Slack, and custom webhook delivery with retries and cooldown tracking.</li>
 						</ul>
 					</div>
 
 					<div class="bg-white border border-gray-300 rounded-lg p-6">
-						<h3 class="text-base font-bold text-[#0f2d52] mb-3">Zero-Friction Setup &amp; Security Hardening</h3>
+						<h3 class="text-base font-bold text-[#0f2d52] mb-3">Local-First Security &amp; Zero-Sudo Setup</h3>
 						<ul class="space-y-2 text-sm text-[#171a21] leading-relaxed">
-							<li>Global webhook persistence across all local projects using simple config commands with private 0700/0600 owner-only file permissions.</li>
-							<li>User-defined global, project-local, per-currency, and per-run balance thresholds validated strictly with KnownFields YAML checking.</li>
-							<li>HTTP redirects disabled, TLS 1.2+ enforced, and resolved API keys plus webhook tokens scrubbed automatically from terminal and error output.</li>
+							<li>Global and project-local thresholds with private <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">0700</code>/<code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">0600</code> file permissions and strict <code class="font-mono text-xs bg-gray-100 px-1 py-0.5 rounded">KnownFields</code> YAML validation.</li>
+							<li>HTTP redirects disabled, TLS 1.2+ enforced, and resolved API keys plus webhook tokens scrubbed automatically from terminal and webhook output.</li>
 						</ul>
 					</div>
 				</div>
