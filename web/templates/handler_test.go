@@ -130,4 +130,21 @@ func TestWebHandlerSecurityAndOfflineAssets(t *testing.T) {
 	if missingRec.Code != http.StatusNotFound {
 		t.Fatalf("GET /assets/logos/missing.webp returned %d, want 404", missingRec.Code)
 	}
+
+	rnReq := httptest.NewRequest(http.MethodGet, "/docs/release-notes", nil)
+	rnRec := httptest.NewRecorder()
+	h.ServeHTTP(rnRec, rnReq)
+	rnBody := rnRec.Body.String()
+	versions := []string{"v0.1.3", "v0.1.2", "v0.1.1", "v0.1.0"}
+	prevIdx := -1
+	for _, ver := range versions {
+		idx := strings.Index(rnBody, ver)
+		if idx == -1 {
+			t.Fatalf("GET /docs/release-notes missing release %s", ver)
+		}
+		if idx <= prevIdx {
+			t.Fatalf("GET /docs/release-notes release %s is out of reverse-chronological order", ver)
+		}
+		prevIdx = idx
+	}
 }
