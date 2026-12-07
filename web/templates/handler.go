@@ -2,7 +2,9 @@ package templates
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"errors"
 	"io/fs"
 	"net/http"
@@ -19,6 +21,46 @@ var embeddedStylesCSS []byte
 //go:embed assets/logos/*.webp
 var embeddedLogosFS embed.FS
 
+var (
+	stylesCSSHash string
+	logoFileHashes = make(map[string]string)
+)
+
+func shortSHA256(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])[:8]
+}
+
+func init() {
+	stylesCSSHash = shortSHA256(embeddedStylesCSS)
+	if entries, err := fs.ReadDir(embeddedLogosFS, "assets/logos"); err == nil {
+		for _, entry := range entries {
+			if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".webp") {
+				continue
+			}
+			if data, readErr := fs.ReadFile(embeddedLogosFS, "assets/logos/"+entry.Name()); readErr == nil {
+				logoFileHashes[entry.Name()] = shortSHA256(data)
+			}
+		}
+	}
+}
+
+// StylesCSSURL returns a cache-busted path to the embedded Tailwind stylesheet.
+func StylesCSSURL() string {
+	if stylesCSSHash == "" {
+		return "/assets/styles.css"
+	}
+	return "/assets/styles.css?v=" + stylesCSSHash
+}
+
+// LogoURL returns a cache-busted path to an embedded provider WebP logo.
+func LogoURL(file string) string {
+	if h := logoFileHashes[file]; h != "" {
+		return "/assets/logos/" + file + "?v=" + h
+	}
+	return "/assets/logos/" + file
+}
+
 // NewWebHandler builds the shared HTTP mux with security headers for both `apinot ui` and `apinot-web`.
 func NewWebHandler() http.Handler {
 	mux := http.NewServeMux()
@@ -29,7 +71,7 @@ func NewWebHandler() http.Handler {
 	mux.Handle("GET /docs/tips", templ.Handler(DocsTipsPage()))
 	mux.HandleFunc("GET /assets/styles.css", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
-		w.Header().Set("Cache-Control", "public, max-age=3600")
+		w.Header().Set("Cache-Control", "public, max-age=86400, immutable")
 		_, _ = w.Write(embeddedStylesCSS)
 	})
 	logosSubFS, _ := fs.Sub(embeddedLogosFS, "assets/logos")
