@@ -44,10 +44,10 @@ Twilio, Wasiliana, OpenAI, Gemini, Resend, and Gmail SMTP. Reads from arguments 
 				stdinInput, truncated, err := readExplainStdin(os.Stdin)
 				if err != nil {
 					return fmt.Errorf("failed to read from stdin: %w", err)
-					}
+				}
 				if truncated {
-					fmt.Fprintln(os.Stderr, "apinot: warning: piped input exceeded the 2 MiB limit and was truncated; pipe tail or pass the relevant snippet directly")
-					}
+					fmt.Fprintln(os.Stderr, "apinot: warning: piped input exceeded the 2 MiB limit and was truncated; pipe tail or pass the relevant snippet directly")					}
+			}
 				input = stdinInput
 			}
 		}
@@ -109,10 +109,10 @@ func readExplainStdin(r io.Reader) (string, bool, error) {
 	rawBytes, err := io.ReadAll(io.LimitReader(r, maxExplainStdinBytes+1))
 	if err != nil {
 		return "", false, err
-		}
+	}
 	if len(rawBytes) > maxExplainStdinBytes {
 		return string(rawBytes[:maxExplainStdinBytes]), true, nil
-		}
+	}
 	return string(rawBytes), false, nil
 }
 func normalizeExplainToken(s string) string {
