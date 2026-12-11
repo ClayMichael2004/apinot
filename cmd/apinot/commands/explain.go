@@ -47,7 +47,7 @@ Twilio, Wasiliana, OpenAI, Gemini, Resend, and Gmail SMTP. Reads from arguments 
 				}
 				if truncated {
 					fmt.Fprintln(os.Stderr, "apinot: warning: piped input exceeded the 2 MiB limit and was truncated; pipe tail or pass the relevant snippet directly")
-			}
+				}
 				input = stdinInput
 			}
 		}
