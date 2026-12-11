@@ -41,11 +41,14 @@ Twilio, Wasiliana, OpenAI, Gemini, Resend, and Gmail SMTP. Reads from arguments 
 		} else {
 			// Check if stdin is piped
 			if stat, err := os.Stdin.Stat(); err == nil && (stat.Mode()&os.ModeCharDevice) == 0 {
-				rawBytes, err := io.ReadAll(io.LimitReader(os.Stdin, maxExplainStdinBytes))
+				stdinInput, truncated, err := readExplainStdin(os.Stdin)
 				if err != nil {
 					return fmt.Errorf("failed to read from stdin: %w", err)
 				}
-				input = string(rawBytes)
+				if truncated {
+					fmt.Fprintln(os.Stderr, "apinot: warning: piped input exceeded the 2 MiB limit and was truncated; pipe tail or pass the relevant snippet directly")
+				}
+				input = stdinInput
 			}
 		}
 
@@ -102,6 +105,16 @@ func isShortNumericCode(s string) bool {
 	return true
 }
 
+func readExplainStdin(r io.Reader) (string, bool, error) {
+	rawBytes, err := io.ReadAll(io.LimitReader(r, maxExplainStdinBytes+1))
+	if err != nil {
+		return "", false, err
+	}
+	if len(rawBytes) > maxExplainStdinBytes {
+		return string(rawBytes[:maxExplainStdinBytes]), true, nil
+	}
+	return string(rawBytes), false, nil
+}
 func normalizeExplainToken(s string) string {
 	s = strings.ToLower(strings.TrimSpace(s))
 	replacer := strings.NewReplacer("'", "", "-", "", "_", "", " ", "")
