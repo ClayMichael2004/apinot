@@ -10,11 +10,12 @@ Thank you for helping improve **apinot**. Whether you are fixing a provider adap
 ## 1. Core Project Principles
 
 1. **Local-first & zero telemetry:** Never add analytics, tracking pings, update checks, or background network requests to any non-provider host. See [SECURITY.md](SECURITY.md).
-2. **Honest status reporting:** Never fake or estimate wallet balances.
+2. **V1-only scope (V2 frozen):** Do not introduce parked V2 concepts (`v2.md`, cloud dashboards, org sync, billing, auth, or server-side databases) while V1 is active. Unsolicited V2 PRs will be closed.
+3. **Honest status reporting:** Never fake or estimate wallet balances.
    - Use `ModeBalance` only when the provider returns an official balance/credit count.
    - Use `ModeProbe` (`OK` / `WARN` / `CRITICAL` / `UNVERIFIED` / `UNKNOWN`) when an API only exposes credential or reachability verification.
-3. **Strict lowercase branding:** Always write **`apinot`** in lowercase across code, UI copy, CLI help text, and docs (only POSIX environment variables such as `APINOT_WEBHOOK_URL` or `APINOT_SKIP_CHECKSUM` use uppercase).
-4. **Plain-English UX:** Write CLI help, error messages, and `explain` fixes in clear, everyday language—avoid unexplained acronyms where a short plain gloss helps developers act quickly.
+4. **Strict lowercase branding:** Always write **`apinot`** in lowercase across code, UI copy, CLI help text, and docs (only POSIX environment variables such as `APINOT_WEBHOOK_URL` or `APINOT_SKIP_CHECKSUM` use uppercase).
+5. **Plain-English UX:** Write CLI help, error messages, and `explain` fixes in clear, everyday language—avoid unexplained acronyms where a short plain gloss helps developers act quickly.
 
 ---
 
@@ -77,6 +78,8 @@ If you modify `web/templates/`, also inspect the rendered HTML or headless brows
 2. Keep pull requests focused—do not bundle unrelated cleanups or formatting changes with your feature or fix.
 3. Use clear conventional commit prefixes (`feat:`, `fix:`, `docs:`, `test:`, `chore:`).
 4. Describe *what* changed, *why*, and what tests you ran in the PR description.
+5. **AI-assisted contributions:** Disclose AI usage honestly in the PR template, and verify that **you personally read, understand, and tested every line** before opening a PR. Low-effort or unverified AI spam PRs will be closed without review.
+6. **Code of Conduct:** All contributors must follow [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 ---
 

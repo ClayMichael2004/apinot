@@ -18,9 +18,9 @@ func init() {
 
 type WasilianaProvider struct{}
 
-func (p *WasilianaProvider) ID() string             { return "wasiliana" }
-func (p *WasilianaProvider) Name() string           { return "Wasiliana" }
-func (p *WasilianaProvider) Category() string       { return "SMS Gateway" }
+func (p *WasilianaProvider) ID() string               { return "wasiliana" }
+func (p *WasilianaProvider) Name() string             { return "Wasiliana" }
+func (p *WasilianaProvider) Category() string         { return "SMS Gateway" }
 func (p *WasilianaProvider) Mode() model.ProviderMode { return model.ModeProbe }
 
 func (p *WasilianaProvider) Detect(r *config.SecretResolver) bool {

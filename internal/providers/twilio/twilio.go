@@ -22,9 +22,9 @@ func init() {
 
 type TwilioProvider struct{}
 
-func (p *TwilioProvider) ID() string             { return "twilio" }
-func (p *TwilioProvider) Name() string           { return "Twilio" }
-func (p *TwilioProvider) Category() string       { return "Voice / SMS" }
+func (p *TwilioProvider) ID() string               { return "twilio" }
+func (p *TwilioProvider) Name() string             { return "Twilio" }
+func (p *TwilioProvider) Category() string         { return "Voice / SMS" }
 func (p *TwilioProvider) Mode() model.ProviderMode { return model.ModeBalance }
 
 func (p *TwilioProvider) Detect(r *config.SecretResolver) bool {

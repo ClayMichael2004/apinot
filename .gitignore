@@ -18,6 +18,7 @@ coverage.txt
 !.env.example
 .apinot.yaml
 .apinot-state.json
+v2.md
 
 # IDEs
 .vscode/

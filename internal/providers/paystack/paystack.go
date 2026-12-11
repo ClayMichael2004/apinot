@@ -19,9 +19,9 @@ func init() {
 
 type PaystackProvider struct{}
 
-func (p *PaystackProvider) ID() string             { return "paystack" }
-func (p *PaystackProvider) Name() string           { return "Paystack" }
-func (p *PaystackProvider) Category() string       { return "Payouts / Merchant" }
+func (p *PaystackProvider) ID() string               { return "paystack" }
+func (p *PaystackProvider) Name() string             { return "Paystack" }
+func (p *PaystackProvider) Category() string         { return "Payouts / Merchant" }
 func (p *PaystackProvider) Mode() model.ProviderMode { return model.ModeBalance }
 
 func (p *PaystackProvider) Detect(r *config.SecretResolver) bool {

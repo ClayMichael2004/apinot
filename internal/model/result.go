@@ -35,15 +35,15 @@ type BalanceMetric struct {
 
 // ProviderResult holds the normalized output of any provider check.
 type ProviderResult struct {
-	ID        string          `json:"id"`
-	Name      string          `json:"name"`
-	Mode      ProviderMode    `json:"mode"`
-	Category  string          `json:"category"`
-	Status    StatusLevel     `json:"status"`
-	Value     string          `json:"value"`
-	Balances  []BalanceMetric `json:"balances,omitempty"`
-	Details   string          `json:"details,omitempty"`
-	Latency   time.Duration `json:"-"`
+	ID         string          `json:"id"`
+	Name       string          `json:"name"`
+	Mode       ProviderMode    `json:"mode"`
+	Category   string          `json:"category"`
+	Status     StatusLevel     `json:"status"`
+	Value      string          `json:"value"`
+	Balances   []BalanceMetric `json:"balances,omitempty"`
+	Details    string          `json:"details,omitempty"`
+	Latency    time.Duration   `json:"-"`
 	Timestamp  time.Time       `json:"timestamp"`
 	Error      string          `json:"error,omitempty"`
 	Suggestion string          `json:"suggestion,omitempty"`

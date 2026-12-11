@@ -20,9 +20,9 @@ func init() {
 
 type MobileSasaProvider struct{}
 
-func (p *MobileSasaProvider) ID() string             { return "mobilesasa" }
-func (p *MobileSasaProvider) Name() string           { return "Mobile Sasa" }
-func (p *MobileSasaProvider) Category() string       { return "SMS & Wallet" }
+func (p *MobileSasaProvider) ID() string               { return "mobilesasa" }
+func (p *MobileSasaProvider) Name() string             { return "Mobile Sasa" }
+func (p *MobileSasaProvider) Category() string         { return "SMS & Wallet" }
 func (p *MobileSasaProvider) Mode() model.ProviderMode { return model.ModeBalance }
 
 func (p *MobileSasaProvider) Detect(r *config.SecretResolver) bool {

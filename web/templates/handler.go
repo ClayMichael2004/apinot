@@ -22,7 +22,7 @@ var embeddedStylesCSS []byte
 var embeddedLogosFS embed.FS
 
 var (
-	stylesCSSHash string
+	stylesCSSHash  string
 	logoFileHashes = make(map[string]string)
 )
 

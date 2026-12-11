@@ -151,7 +151,7 @@ var configUnsetCmd = &cobra.Command{
 	Use:     "unset <webhook|threshold> <name>",
 	Aliases: []string{"rm", "remove", "delete"},
 	Short:   "Remove a saved webhook or revert a threshold to its default",
-	Args:  cobra.ExactArgs(2),
+	Args:    cobra.ExactArgs(2),
 	Example: `  apinot config unset webhook slack
   apinot config unset threshold africas_talking
   apinot config unset threshold at --local`,
@@ -235,7 +235,7 @@ var configGetCmd = &cobra.Command{
 	Use:     "get",
 	Aliases: []string{"show", "list", "ls"},
 	Short:   "Show saved webhooks and active balance thresholds (custom vs default)",
-	Args:  cobra.NoArgs,
+	Args:    cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		path := config.GetGlobalConfigPath()
 		globalCfg, err := config.LoadGlobalConfig()

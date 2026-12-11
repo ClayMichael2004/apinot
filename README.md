@@ -107,10 +107,11 @@ go run ./cmd/web
 ## Documentation & Security
 
 - [Security Policy & Threat Model](SECURITY.md)
+- [Contributing Guidelines](CONTRIBUTING.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
 - [Sample Project Configuration](.apinot.example.yaml)
 - [Comprehensive Technical Specification](docs/TECHNICAL_SPECIFICATION.md)
 - [Truth-Seeking Feasibility & Viability Report](docs/FEASIBILITY_AND_VIABILITY_REPORT.md)
-- [Parked V2 Organizations Blueprint](v2.md)
 
 ## License
 

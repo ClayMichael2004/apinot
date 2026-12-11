@@ -22,9 +22,9 @@ func init() {
 
 type AfricaTalkingProvider struct{}
 
-func (p *AfricaTalkingProvider) ID() string             { return "africas_talking" }
-func (p *AfricaTalkingProvider) Name() string           { return "Africa's Talking" }
-func (p *AfricaTalkingProvider) Category() string       { return "SMS / Airtime" }
+func (p *AfricaTalkingProvider) ID() string               { return "africas_talking" }
+func (p *AfricaTalkingProvider) Name() string             { return "Africa's Talking" }
+func (p *AfricaTalkingProvider) Category() string         { return "SMS / Airtime" }
 func (p *AfricaTalkingProvider) Mode() model.ProviderMode { return model.ModeBalance }
 
 func (p *AfricaTalkingProvider) Detect(r *config.SecretResolver) bool {
