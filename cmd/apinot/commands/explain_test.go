@@ -27,6 +27,10 @@ func runExplain(t *testing.T, stdin string, args ...string) (string, error) {
 	os.Stdin = r
 
 	t.Cleanup(func() {
+		flagExplainList = false
+		flagExplainAll = false
+		flagExplainJSON = false
+		r.Close()
 		os.Stdin = oldStdin
 		rootCmd.SetOut(nil)
 		rootCmd.SetErr(nil)
@@ -122,6 +126,54 @@ func TestExplainJSONScrubsSecrets(t *testing.T) {
 	}
 	if !strings.Contains(out, "[REDACTED]") {
 		t.Fatalf("secret was not redacted: %s", out)
+	}
+}
+
+func TestExplainJSONSanitizesInlineQuerySecrets(t *testing.T) {
+	const secret = "inlinesecretvalue9b7d"
+	out, err := runExplain(t, "", "--json", "401 unauthorized https://api.example.com/v1/messages?api_key="+secret)
+	if err != nil {
+		t.Fatalf("explain --json: %v", err)
+	}
+	if strings.Contains(out, secret) {
+		t.Fatalf("inline query secret leaked into JSON output: %s", out)
+	}
+	if !strings.Contains(out, "api_key=***") {
+		t.Fatalf("inline query secret was not masked: %s", out)
+	}
+}
+
+func TestExplainJSONSummary(t *testing.T) {
+	out, err := runExplain(t, "", "--json")
+	if err != nil {
+		t.Fatalf("explain --json: %v", err)
+	}
+	var doc struct {
+		Command    string `json:"command"`
+		TotalRules int    `json:"total_rules"`
+		Providers  []struct {
+			Provider string `json:"provider"`
+			Count    int    `json:"count"`
+		} `json:"providers"`
+	}
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
+	}
+	if doc.Command != "summary" {
+		t.Fatalf("command = %q, want summary", doc.Command)
+	}
+	if doc.TotalRules == 0 || len(doc.Providers) == 0 {
+		t.Fatalf("summary is empty: %+v", doc)
+	}
+	sum := 0
+	for _, p := range doc.Providers {
+		if p.Provider == "" || p.Count == 0 {
+			t.Fatalf("provider entry is incomplete: %+v", p)
+		}
+		sum += p.Count
+	}
+	if sum != doc.TotalRules {
+		t.Fatalf("provider counts sum to %d, total_rules = %d", sum, doc.TotalRules)
 	}
 }
 

@@ -2,6 +2,7 @@ package commands
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -86,6 +87,7 @@ is 0 whether or not a rule matches; read "matched" from the JSON output.`,
 		matches := translator.ExplainAll(cleanInput)
 		if flagExplainJSON {
 			redacted := config.ScrubSecrets(cleanInput, collectExplainSecrets("."))
+			redacted = config.SanitizeError(errors.New(redacted))
 			payload := explainLookupJSON{Input: redacted, Matched: len(matches) > 0, Results: make([]explainResultJSON, 0, len(matches))}
 			for _, rule := range matches {
 				payload.Results = append(payload.Results, explainResultJSON{
@@ -305,7 +307,7 @@ func nonNilRules(rules []translator.Rule) []translator.Rule {
 
 // explainSecretNameRe matches environment variable names that typically hold credentials,
 // so their values can be scrubbed from echoed input before it reaches JSON output.
-var explainSecretNameRe = regexp.MustCompile(`(?i)(^|_)(api_?key|key|token|secret|password)`)
+var explainSecretNameRe = regexp.MustCompile(`(?i)(^|_)(api_?key|key|token|secret|password|webhook_?url)(_|$)`)
 
 func collectExplainSecrets(dir string) []string {
 	resolver := config.NewSecretResolver(dir)
