@@ -32,6 +32,28 @@ docker build -t apinot:v1 .
 docker run --rm --env-file .env apinot:v1 check --no-dotenv
 ```
 
+### Installer options
+
+`install.sh` reads these environment variables; the defaults below match the script:
+
+| Variable | Effect | Default |
+| --- | --- | --- |
+| `APINOT_INSTALL_DIR` | Directory the binary is written to | `$HOME/.local/bin` |
+| `APINOT_VERSION` | Release tag to install; a leading `v` is added when missing | latest release |
+| `APINOT_LOCAL_BIN=1` | Install the binary you built at `./bin/apinot` (`./bin/apinot.exe` on Windows) in the current directory instead of downloading a release | unset (download) |
+| `APINOT_SKIP_CHECKSUM=1` | Skip SHA-256 verification of the release archive | unset (verify) |
+
+```bash
+export APINOT_VERSION=v0.1.3
+curl -fsSL https://raw.githubusercontent.com/ClayMichael2004/apinot/main/install.sh | bash
+
+curl -fsSL https://raw.githubusercontent.com/ClayMichael2004/apinot/main/install.sh | APINOT_INSTALL_DIR="$HOME/bin" bash
+```
+
+**Security:** `APINOT_SKIP_CHECKSUM=1` turns off checksum verification. Use it only when `checksums.txt` cannot be downloaded, never on untrusted networks.
+
+See [docs/INSTALL.md](docs/INSTALL.md) for the full installer reference.
+
 ---
 
 ## Quickstart
