@@ -19,9 +19,9 @@ func init() {
 
 type FlutterwaveProvider struct{}
 
-func (p *FlutterwaveProvider) ID() string             { return "flutterwave" }
-func (p *FlutterwaveProvider) Name() string           { return "Flutterwave" }
-func (p *FlutterwaveProvider) Category() string       { return "Payouts / Merchant" }
+func (p *FlutterwaveProvider) ID() string               { return "flutterwave" }
+func (p *FlutterwaveProvider) Name() string             { return "Flutterwave" }
+func (p *FlutterwaveProvider) Category() string         { return "Payouts / Merchant" }
 func (p *FlutterwaveProvider) Mode() model.ProviderMode { return model.ModeBalance }
 
 func (p *FlutterwaveProvider) Detect(r *config.SecretResolver) bool {

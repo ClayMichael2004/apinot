@@ -20,9 +20,9 @@ func init() {
 
 type TermiiProvider struct{}
 
-func (p *TermiiProvider) ID() string             { return "termii" }
-func (p *TermiiProvider) Name() string           { return "Termii" }
-func (p *TermiiProvider) Category() string       { return "SMS / OTP" }
+func (p *TermiiProvider) ID() string               { return "termii" }
+func (p *TermiiProvider) Name() string             { return "Termii" }
+func (p *TermiiProvider) Category() string         { return "SMS / OTP" }
 func (p *TermiiProvider) Mode() model.ProviderMode { return model.ModeBalance }
 
 func (p *TermiiProvider) Detect(r *config.SecretResolver) bool {

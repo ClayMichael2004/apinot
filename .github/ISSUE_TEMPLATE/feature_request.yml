@@ -1,0 +1,30 @@
+name: Feature Request (V1 Scope)
+description: Suggest a V1 provider, verified explain code, or CLI improvement
+title: "[feat]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **V1 Local-First Scope Only:** `apinot` is currently focused on shipping and hardening V1. Proposals for parked cloud dashboards, org accounts, multi-tenant auth, billing, or remote telemetry will not be accepted during V1.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What real API monitoring or error diagnosis problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed CLI or provider behavior
+      description: Share example commands, official provider docs links, or documented error codes.
+    validations:
+      required: true
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope confirmation
+      options:
+        - label: This stays local-first with zero third-party telemetry or hosted control planes.
+          required: true

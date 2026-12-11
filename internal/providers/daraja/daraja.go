@@ -19,9 +19,9 @@ func init() {
 
 type DarajaProvider struct{}
 
-func (p *DarajaProvider) ID() string             { return "daraja" }
-func (p *DarajaProvider) Name() string           { return "M-Pesa Daraja" }
-func (p *DarajaProvider) Category() string       { return "Auth & Env" }
+func (p *DarajaProvider) ID() string               { return "daraja" }
+func (p *DarajaProvider) Name() string             { return "M-Pesa Daraja" }
+func (p *DarajaProvider) Category() string         { return "Auth & Env" }
 func (p *DarajaProvider) Mode() model.ProviderMode { return model.ModeProbe }
 
 func (p *DarajaProvider) Detect(r *config.SecretResolver) bool {

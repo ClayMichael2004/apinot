@@ -19,9 +19,9 @@ func init() {
 
 type OpenAIProvider struct{}
 
-func (p *OpenAIProvider) ID() string             { return "openai" }
-func (p *OpenAIProvider) Name() string           { return "OpenAI" }
-func (p *OpenAIProvider) Category() string       { return "AI Probe" }
+func (p *OpenAIProvider) ID() string               { return "openai" }
+func (p *OpenAIProvider) Name() string             { return "OpenAI" }
+func (p *OpenAIProvider) Category() string         { return "AI Probe" }
 func (p *OpenAIProvider) Mode() model.ProviderMode { return model.ModeProbe }
 
 func (p *OpenAIProvider) Detect(r *config.SecretResolver) bool {

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Discord Community & Support
+    url: https://discord.gg/Ex7RMN2pC
+    about: Ask usage questions, share error logs, or get setup help on Discord.
+  - name: Report a Security Vulnerability (Private)
+    url: https://github.com/ClayMichael2004/apinot/security/advisories/new
+    about: Never open public issues with credentials or exploit details. Follow SECURITY.md.

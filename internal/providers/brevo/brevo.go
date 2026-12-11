@@ -19,9 +19,9 @@ func init() {
 
 type BrevoProvider struct{}
 
-func (p *BrevoProvider) ID() string             { return "brevo" }
-func (p *BrevoProvider) Name() string           { return "Brevo (Sendinblue)" }
-func (p *BrevoProvider) Category() string       { return "Email Credits" }
+func (p *BrevoProvider) ID() string               { return "brevo" }
+func (p *BrevoProvider) Name() string             { return "Brevo (Sendinblue)" }
+func (p *BrevoProvider) Category() string         { return "Email Credits" }
 func (p *BrevoProvider) Mode() model.ProviderMode { return model.ModeBalance }
 
 func (p *BrevoProvider) Detect(r *config.SecretResolver) bool {

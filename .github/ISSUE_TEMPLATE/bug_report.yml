@@ -1,0 +1,44 @@
+name: Bug Report
+description: Report a CLI bug, wrong error diagnosis, or provider adapter issue
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never paste real API keys, secret tokens, passwords, or private webhook URLs. Mask credentials before submitting.
+  - type: input
+    id: version
+    attributes:
+      label: apinot version
+      description: Output of `apinot version`
+      placeholder: "v0.1.3"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS & shell
+      placeholder: "Ubuntu 24.04 (bash), macOS 15 (zsh), Windows (Git Bash)"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and the exact command you ran.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Sanitized terminal output or JSON
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true

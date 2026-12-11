@@ -22,10 +22,10 @@ import (
 
 type panicProvider struct{}
 
-func (p *panicProvider) ID() string                          { return "test_panic_provider" }
-func (p *panicProvider) Name() string                        { return "Panic Test" }
-func (p *panicProvider) Category() string                    { return "Test" }
-func (p *panicProvider) Mode() model.ProviderMode            { return model.ModeProbe }
+func (p *panicProvider) ID() string                           { return "test_panic_provider" }
+func (p *panicProvider) Name() string                         { return "Panic Test" }
+func (p *panicProvider) Category() string                     { return "Test" }
+func (p *panicProvider) Mode() model.ProviderMode             { return model.ModeProbe }
 func (p *panicProvider) Detect(r *config.SecretResolver) bool { return false }
 func (p *panicProvider) Check(cc *providers.CheckContext) (*model.ProviderResult, error) {
 	panic("simulated unexpected provider crash")
@@ -35,10 +35,10 @@ type slowContextCheckProvider struct {
 	deadlineDiff time.Duration
 }
 
-func (p *slowContextCheckProvider) ID() string                          { return "test_deadline_provider" }
-func (p *slowContextCheckProvider) Name() string                        { return "Deadline Test" }
-func (p *slowContextCheckProvider) Category() string                    { return "Test" }
-func (p *slowContextCheckProvider) Mode() model.ProviderMode            { return model.ModeProbe }
+func (p *slowContextCheckProvider) ID() string                           { return "test_deadline_provider" }
+func (p *slowContextCheckProvider) Name() string                         { return "Deadline Test" }
+func (p *slowContextCheckProvider) Category() string                     { return "Test" }
+func (p *slowContextCheckProvider) Mode() model.ProviderMode             { return model.ModeProbe }
 func (p *slowContextCheckProvider) Detect(r *config.SecretResolver) bool { return false }
 func (p *slowContextCheckProvider) Check(cc *providers.CheckContext) (*model.ProviderResult, error) {
 	if deadline, ok := cc.Ctx.Deadline(); ok {
@@ -114,10 +114,10 @@ type redirectAndSecretTestProvider struct {
 	redirectURL string
 }
 
-func (p *redirectAndSecretTestProvider) ID() string                          { return "test_redirect_secret" }
-func (p *redirectAndSecretTestProvider) Name() string                        { return "Redirect & Secret Test" }
-func (p *redirectAndSecretTestProvider) Category() string                    { return "Test" }
-func (p *redirectAndSecretTestProvider) Mode() model.ProviderMode            { return model.ModeProbe }
+func (p *redirectAndSecretTestProvider) ID() string                           { return "test_redirect_secret" }
+func (p *redirectAndSecretTestProvider) Name() string                         { return "Redirect & Secret Test" }
+func (p *redirectAndSecretTestProvider) Category() string                     { return "Test" }
+func (p *redirectAndSecretTestProvider) Mode() model.ProviderMode             { return model.ModeProbe }
 func (p *redirectAndSecretTestProvider) Detect(r *config.SecretResolver) bool { return false }
 func (p *redirectAndSecretTestProvider) Check(cc *providers.CheckContext) (*model.ProviderResult, error) {
 	sec := cc.Resolver.Get("TEST_SECRET_TOKEN")
@@ -164,19 +164,19 @@ func TestEngineBlocksRedirectsAndScrubsSecrets(t *testing.T) {
 	cfg := &config.Config{
 		Version: 1,
 		Providers: map[string]config.ProviderConfig{
-			"test_redirect_secret": {Enabled: config.BoolPtr(true)},
-			"test_panic_provider":  {Enabled: config.BoolPtr(false)},
+			"test_redirect_secret":   {Enabled: config.BoolPtr(true)},
+			"test_panic_provider":    {Enabled: config.BoolPtr(false)},
 			"test_deadline_provider": {Enabled: config.BoolPtr(false)},
-			"africas_talking":      {Enabled: config.BoolPtr(false)},
-			"mobilesasa":           {Enabled: config.BoolPtr(false)},
-			"paystack":             {Enabled: config.BoolPtr(false)},
-			"twilio":               {Enabled: config.BoolPtr(false)},
-			"brevo":                {Enabled: config.BoolPtr(false)},
-			"flutterwave":          {Enabled: config.BoolPtr(false)},
-			"termii":               {Enabled: config.BoolPtr(false)},
-			"wasiliana":            {Enabled: config.BoolPtr(false)},
-			"daraja":               {Enabled: config.BoolPtr(false)},
-			"openai":               {Enabled: config.BoolPtr(false)},
+			"africas_talking":        {Enabled: config.BoolPtr(false)},
+			"mobilesasa":             {Enabled: config.BoolPtr(false)},
+			"paystack":               {Enabled: config.BoolPtr(false)},
+			"twilio":                 {Enabled: config.BoolPtr(false)},
+			"brevo":                  {Enabled: config.BoolPtr(false)},
+			"flutterwave":            {Enabled: config.BoolPtr(false)},
+			"termii":                 {Enabled: config.BoolPtr(false)},
+			"wasiliana":              {Enabled: config.BoolPtr(false)},
+			"daraja":                 {Enabled: config.BoolPtr(false)},
+			"openai":                 {Enabled: config.BoolPtr(false)},
 		},
 	}
 
@@ -202,10 +202,10 @@ func TestEngineBlocksRedirectsAndScrubsSecrets(t *testing.T) {
 
 type missingKeyTestProvider struct{}
 
-func (p *missingKeyTestProvider) ID() string                          { return "test_explicit_missing" }
-func (p *missingKeyTestProvider) Name() string                        { return "Explicit Missing Test" }
-func (p *missingKeyTestProvider) Category() string                    { return "Test" }
-func (p *missingKeyTestProvider) Mode() model.ProviderMode            { return model.ModeProbe }
+func (p *missingKeyTestProvider) ID() string                           { return "test_explicit_missing" }
+func (p *missingKeyTestProvider) Name() string                         { return "Explicit Missing Test" }
+func (p *missingKeyTestProvider) Category() string                     { return "Test" }
+func (p *missingKeyTestProvider) Mode() model.ProviderMode             { return model.ModeProbe }
 func (p *missingKeyTestProvider) Detect(r *config.SecretResolver) bool { return false }
 func (p *missingKeyTestProvider) Check(cc *providers.CheckContext) (*model.ProviderResult, error) {
 	return &model.ProviderResult{
@@ -258,10 +258,10 @@ type retryAndExplainTestProvider struct {
 	url string
 }
 
-func (p *retryAndExplainTestProvider) ID() string                          { return p.id }
-func (p *retryAndExplainTestProvider) Name() string                        { return p.id }
-func (p *retryAndExplainTestProvider) Category() string                    { return "Test" }
-func (p *retryAndExplainTestProvider) Mode() model.ProviderMode            { return model.ModeProbe }
+func (p *retryAndExplainTestProvider) ID() string                           { return p.id }
+func (p *retryAndExplainTestProvider) Name() string                         { return p.id }
+func (p *retryAndExplainTestProvider) Category() string                     { return "Test" }
+func (p *retryAndExplainTestProvider) Mode() model.ProviderMode             { return model.ModeProbe }
 func (p *retryAndExplainTestProvider) Detect(r *config.SecretResolver) bool { return false }
 func (p *retryAndExplainTestProvider) Check(cc *providers.CheckContext) (*model.ProviderResult, error) {
 	req, _ := http.NewRequestWithContext(cc.Ctx, http.MethodGet, p.url, nil)
@@ -335,10 +335,10 @@ func TestEngineTransientRetryAndAutoExplainSuggestion(t *testing.T) {
 
 type multiAccountTestProvider struct{}
 
-func (p *multiAccountTestProvider) ID() string                          { return "test_multi_acct" }
-func (p *multiAccountTestProvider) Name() string                        { return "MultiAcct" }
-func (p *multiAccountTestProvider) Category() string                    { return "Test" }
-func (p *multiAccountTestProvider) Mode() model.ProviderMode            { return model.ModeBalance }
+func (p *multiAccountTestProvider) ID() string                           { return "test_multi_acct" }
+func (p *multiAccountTestProvider) Name() string                         { return "MultiAcct" }
+func (p *multiAccountTestProvider) Category() string                     { return "Test" }
+func (p *multiAccountTestProvider) Mode() model.ProviderMode             { return model.ModeBalance }
 func (p *multiAccountTestProvider) Detect(r *config.SecretResolver) bool { return false }
 func (p *multiAccountTestProvider) Check(cc *providers.CheckContext) (*model.ProviderResult, error) {
 	key := cc.Resolver.Get(cc.Config.APIKeyEnv)
