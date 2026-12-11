@@ -60,6 +60,7 @@ apinot watch --once --no-dotenv --state-file .apinot-state.json
 # 7. Translate cryptic errors offline (argument or piped log file)
 apinot explain "ResultCode: 1037"
 cat app.log | apinot explain
+apinot explain --json "ResultCode: 1037"   # machine-readable JSON for scripts and CI error handlers
 ```
 
 ---

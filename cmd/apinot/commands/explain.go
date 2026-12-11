@@ -1,13 +1,18 @@
 package commands
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 
+	"github.com/ClayMichael2004/apinot/internal/config"
 	"github.com/ClayMichael2004/apinot/internal/translator"
 	"github.com/ClayMichael2004/apinot/internal/ui"
+	"github.com/joho/godotenv"
 	"github.com/spf13/cobra"
 )
 
@@ -16,22 +21,28 @@ const maxExplainStdinBytes = 2 * 1024 * 1024 // 2 MiB safety cap
 var (
 	flagExplainList bool
 	flagExplainAll  bool
+	flagExplainJSON bool
 )
 
 var explainCmd = &cobra.Command{
 	Use:   "explain [error string]",
 	Short: "Translate cryptic API errors into plain-English fixes",
 	Long: `Diagnoses error codes from M-Pesa Daraja, Africa's Talking, Paystack,
-Twilio, Wasiliana, OpenAI, Gemini, Resend, and Gmail SMTP. Reads from arguments or piped stdin.`,
+Twilio, Wasiliana, OpenAI, Gemini, Resend, and Gmail SMTP. Reads from arguments or piped stdin.
+
+With --json it prints one JSON object instead of terminal text. The exit status
+is 0 whether or not a rule matches; read "matched" from the JSON output.`,
 	Example: `  apinot explain "ResultCode: 1037"
   apinot explain "401.002.01"
   apinot explain "550 5.7.26"
+  apinot explain --json "ResultCode: 1037"
   apinot explain --list
   apinot explain --list twilio
-  cat app.log | apinot explain`,
+  apinot explain --list --json
+  cat app.log | apinot explain --json`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if flagExplainList {
-			return runExplainList(args)
+			return runExplainList(cmd, args)
 		}
 
 		var input string
@@ -52,6 +63,13 @@ Twilio, Wasiliana, OpenAI, Gemini, Resend, and Gmail SMTP. Reads from arguments 
 		cleanInput := strings.TrimSpace(input)
 		if cleanInput == "" {
 			summary, total := translator.CatalogSummary()
+			if flagExplainJSON {
+				payload := explainSummaryJSON{Command: "summary", TotalRules: total, Providers: make([]explainProviderCountJSON, 0, len(summary))}
+				for _, item := range summary {
+					payload.Providers = append(payload.Providers, explainProviderCountJSON{Provider: item.Provider, Count: item.Count})
+				}
+				return writeExplainJSON(cmd, payload)
+			}
 			fmt.Println("Usage: apinot explain \"<error code or string>\"")
 			fmt.Printf("\nEmbedded catalog covers %d rules across:\n", total)
 			for _, item := range summary {
@@ -66,6 +84,21 @@ Twilio, Wasiliana, OpenAI, Gemini, Resend, and Gmail SMTP. Reads from arguments 
 		}
 
 		matches := translator.ExplainAll(cleanInput)
+		if flagExplainJSON {
+			redacted := config.ScrubSecrets(cleanInput, collectExplainSecrets("."))
+			payload := explainLookupJSON{Input: redacted, Matched: len(matches) > 0, Results: make([]explainResultJSON, 0, len(matches))}
+			for _, rule := range matches {
+				payload.Results = append(payload.Results, explainResultJSON{
+					ID:          rule.ID,
+					Provider:    rule.Provider,
+					Pattern:     rule.PatternRaw,
+					Title:       rule.Title,
+					Explanation: rule.Explanation,
+					Action:      rule.Action,
+				})
+			}
+			return writeExplainJSON(cmd, payload)
+		}
 		if len(matches) == 0 {
 			fmt.Printf("❓ No matching diagnostic rule found for: %q\n", cleanInput)
 			if isShortNumericCode(cleanInput) {
@@ -165,7 +198,7 @@ func needsTwilioCatalogForFilter(filterLower, filterNorm string) bool {
 	return false
 }
 
-func runExplainList(args []string) error {
+func runExplainList(cmd *cobra.Command, args []string) error {
 	filter := strings.ToLower(strings.TrimSpace(strings.Join(args, " ")))
 	if filter != "" {
 		filterNorm := normalizeExplainToken(filter)
@@ -182,6 +215,9 @@ func runExplainList(args []string) error {
 					filtered = append(filtered, r)
 				}
 			}
+		}
+		if flagExplainJSON {
+			return writeExplainJSON(cmd, explainListJSON{Command: "list", Filter: filter, Count: len(filtered), Rules: nonNilRules(filtered)})
 		}
 		noun := "rules"
 		if len(filtered) == 1 {
@@ -201,6 +237,9 @@ func runExplainList(args []string) error {
 
 	if flagExplainAll {
 		rules := translator.GetAllRules()
+		if flagExplainJSON {
+			return writeExplainJSON(cmd, explainListJSON{Command: "list", Scope: "all", Count: len(rules), Rules: nonNilRules(rules)})
+		}
 		fmt.Printf("All embedded diagnostic rules (%d total):\n\n", len(rules))
 		for _, r := range rules {
 			fmt.Printf("  • %-64s [%s]\n", r.Title, r.Provider)
@@ -210,6 +249,9 @@ func runExplainList(args []string) error {
 
 	core := translator.GetCoreRules()
 	twilioCount := translator.TwilioRuleCount()
+	if flagExplainJSON {
+		return writeExplainJSON(cmd, explainListJSON{Command: "list", Scope: "core", Count: len(core), TwilioCount: twilioCount, Rules: nonNilRules(core)})
+	}
 	fmt.Printf("Core curated diagnostic rules (%d shown):\n\n", len(core))
 	for _, r := range core {
 		fmt.Printf("  • %-64s [%s]\n", r.Title, r.Provider)
@@ -219,7 +261,86 @@ func runExplainList(args []string) error {
 	return nil
 }
 
+type explainResultJSON struct {
+	ID          string `json:"id"`
+	Provider    string `json:"provider"`
+	Pattern     string `json:"pattern"`
+	Title       string `json:"title"`
+	Explanation string `json:"explanation"`
+	Action      string `json:"action"`
+}
+
+type explainLookupJSON struct {
+	Input   string              `json:"input"`
+	Matched bool                `json:"matched"`
+	Results []explainResultJSON `json:"results"`
+}
+
+type explainListJSON struct {
+	Command     string            `json:"command"`
+	Scope       string            `json:"scope,omitempty"`
+	Filter      string            `json:"filter,omitempty"`
+	Count       int               `json:"count"`
+	TwilioCount int               `json:"twilio_count,omitempty"`
+	Rules       []translator.Rule `json:"rules"`
+}
+
+type explainProviderCountJSON struct {
+	Provider string `json:"provider"`
+	Count    int    `json:"count"`
+}
+
+type explainSummaryJSON struct {
+	Command    string                     `json:"command"`
+	TotalRules int                        `json:"total_rules"`
+	Providers  []explainProviderCountJSON `json:"providers"`
+}
+
+func nonNilRules(rules []translator.Rule) []translator.Rule {
+	if rules == nil {
+		return []translator.Rule{}
+	}
+	return rules
+}
+
+// explainSecretNameRe matches environment variable names that typically hold credentials,
+// so their values can be scrubbed from echoed input before it reaches JSON output.
+var explainSecretNameRe = regexp.MustCompile(`(?i)(^|_)(api_?key|key|token|secret|password)`)
+
+func collectExplainSecrets(dir string) []string {
+	resolver := config.NewSecretResolver(dir)
+	var secrets []string
+	seen := make(map[string]bool)
+	record := func(name string) {
+		if seen[name] || !explainSecretNameRe.MatchString(name) {
+			return
+		}
+		seen[name] = true
+		if v := resolver.Get(name); v != "" {
+			secrets = append(secrets, v)
+		}
+	}
+	for _, kv := range os.Environ() {
+		if i := strings.IndexByte(kv, '='); i > 0 {
+			record(kv[:i])
+		}
+	}
+	if env, err := godotenv.Read(filepath.Join(dir, ".env")); err == nil {
+		for name := range env {
+			record(name)
+		}
+	}
+	return secrets
+}
+
+func writeExplainJSON(cmd *cobra.Command, v any) error {
+	enc := json.NewEncoder(cmd.OutOrStdout())
+	enc.SetIndent("", "  ")
+	return enc.Encode(v)
+}
+
 func init() {
 	explainCmd.Flags().BoolVarP(&flagExplainList, "list", "l", false, "List built-in diagnostic rules (optionally filter by provider/keyword)")
 	explainCmd.Flags().BoolVar(&flagExplainAll, "all", false, "With --list, include all 3,000+ official Twilio error codes")
+	explainCmd.Flags().BoolVarP(&flagExplainJSON, "json", "j", false, "Print machine-readable JSON instead of terminal text (exit status stays 0 for matched and unmatched input)")
 }
