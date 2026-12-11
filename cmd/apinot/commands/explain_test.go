@@ -33,6 +33,6 @@ func TestReadExplainStdinTruncates(t *testing.T) {
 		t.Fatalf("expected %d bytes after truncation, got %d", maxExplainStdinBytes, len(got))
 	}
 	if !bytes.Equal([]byte(got), []byte(input[:maxExplainStdinBytes])) {
-	t.Fatal("truncated input does not match the first 2 MiB")
-		}
+		t.Fatal("truncated input does not match the first 2 MiB")
+	}
 }
