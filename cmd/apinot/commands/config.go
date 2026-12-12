@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"bytes"
 	"fmt"
 	"sort"
 	"strconv"
@@ -11,10 +12,15 @@ import (
 )
 
 var (
-	flagConfigLocal    bool
-	flagConfigDir      string
-	flagConfigCurrency string
-	flagConfigClearAll bool
+	flagConfigLocal        bool
+	flagConfigDir          string
+	flagConfigCurrency     string
+	flagConfigClearAll     bool
+	flagValidateConfigPath string
+	flagValidateDir        string
+	flagValidateEnvFile    string
+	flagValidateNoDotenv   bool
+	flagValidateStrict     bool
 )
 
 var configCmd = &cobra.Command{
@@ -303,6 +309,146 @@ var configGetCmd = &cobra.Command{
 	},
 }
 
+var configValidateCmd = &cobra.Command{
+	Use:     "validate",
+	Aliases: []string{"lint"},
+	Short:   "Validate .apinot.yaml syntax, webhooks, and provider env vars offline",
+	Long: `Lints .apinot.yaml (or --config <path>) and global configuration completely offline.
+Checks YAML syntax and recognized fields, validates webhook URLs, and reports per-provider
+credential readiness and override env vars without printing raw secrets or making HTTP calls.`,
+	Example: `  apinot config validate
+  apinot config validate --config .apinot.yaml
+  apinot config validate --strict --no-dotenv
+  apinot config validate --dir ./service --env-file .env.staging`,
+	Args: cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		report := config.ValidateConfig(config.ValidateOptions{
+			Dir:        flagValidateDir,
+			ConfigPath: flagValidateConfigPath,
+			EnvFile:    flagValidateEnvFile,
+			NoDotenv:   flagValidateNoDotenv,
+		})
+
+		output := report.Scrub(formatValidationReport(report, flagValidateStrict))
+		fmt.Fprint(cmd.OutOrStdout(), output)
+
+		if report.HasErrors() {
+			return &ExitError{Code: 1}
+		}
+		if flagValidateStrict && report.HasWarnings() {
+			return &ExitError{Code: 2}
+		}
+		return nil
+	},
+}
+
+func formatValidationReport(report *config.ValidationReport, strict bool) string {
+	var b bytes.Buffer
+
+	b.WriteString("apinot config validate (offline)\n\n")
+	b.WriteString("Sources:\n")
+	localStatus := "not found"
+	if report.ConfigExists {
+		localStatus = "found"
+	}
+	fmt.Fprintf(&b, "  • local config  : %s (%s)\n", report.ConfigPath, localStatus)
+	if report.GlobalConfigPath != "" {
+		globalStatus := "not found"
+		if report.GlobalExists {
+			globalStatus = "found"
+		}
+		fmt.Fprintf(&b, "  • global config : %s (%s)\n", report.GlobalConfigPath, globalStatus)
+	}
+	fmt.Fprintf(&b, "  • env source    : %s\n", report.EnvSource)
+
+	b.WriteString("\nWebhooks:\n")
+	if len(report.Webhooks) == 0 {
+		b.WriteString("  (none configured)\n")
+	} else {
+		for _, wh := range report.Webhooks {
+			if wh.Valid {
+				fmt.Fprintf(&b, "  ✓ %-12s : %s [%s]\n", wh.Name, wh.RedactedURL, wh.Source)
+			} else {
+				fmt.Fprintf(&b, "  ✗ %-12s : %s [%s] — %s\n", wh.Name, wh.RedactedURL, wh.Source, wh.Error)
+			}
+		}
+	}
+
+	b.WriteString("\nProviders & Checks:\n")
+	if len(report.Providers) == 0 {
+		b.WriteString("  (none enabled or detected)\n")
+	} else {
+		for _, p := range report.Providers {
+			label := p.Target
+			if p.IsNamed {
+				label = fmt.Sprintf("%s (%s)", p.Target, p.ProviderID)
+			}
+			switch p.Status {
+			case "ready":
+				parts := make([]string, 0, len(p.Credentials))
+				for _, c := range p.Credentials {
+					tag := c.EnvVar + "=" + c.RedactedValue
+					if c.IsOverride {
+						tag += " [override]"
+					}
+					parts = append(parts, tag)
+				}
+				fmt.Fprintf(&b, "  ✓ %-24s : ready (%s)\n", label, strings.Join(parts, ", "))
+			case "missing":
+				parts := make([]string, 0, len(p.Credentials))
+				for _, c := range p.Credentials {
+					if c.Present {
+						tag := c.EnvVar + "=" + c.RedactedValue
+						if c.IsOverride {
+							tag += " [override]"
+						}
+						parts = append(parts, "set: "+tag)
+						continue
+					}
+					if c.IsOverride {
+						parts = append(parts, fmt.Sprintf("missing %s (%s [override])", c.Label, c.EnvVar))
+					} else {
+						parts = append(parts, fmt.Sprintf("missing %s (%s)", c.Label, strings.Join(c.Aliases, " / ")))
+					}
+				}
+				fmt.Fprintf(&b, "  ! %-24s : %s\n", label, strings.Join(parts, "; "))
+			case "disabled":
+				fmt.Fprintf(&b, "  - %-24s : disabled\n", label)
+			case "unconfigured":
+				fmt.Fprintf(&b, "  • %-24s : threshold configured (credentials not set)\n", label)
+			}
+		}
+	}
+
+	if len(report.Errors) > 0 {
+		fmt.Fprintf(&b, "\nErrors (%d):\n", len(report.Errors))
+		for _, e := range report.Errors {
+			fmt.Fprintf(&b, "  ✗ [%s] %s\n", e.Scope, e.Message)
+		}
+	}
+
+	if len(report.Warnings) > 0 {
+		fmt.Fprintf(&b, "\nWarnings (%d):\n", len(report.Warnings))
+		for _, w := range report.Warnings {
+			fmt.Fprintf(&b, "  ! [%s] %s\n", w.Scope, w.Message)
+		}
+	}
+
+	b.WriteString("\n")
+	switch {
+	case report.HasErrors():
+		fmt.Fprintf(&b, "Result: invalid configuration (%d error(s), %d warning(s))\n", len(report.Errors), len(report.Warnings))
+	case strict && report.HasWarnings():
+		fmt.Fprintf(&b, "Result: failed strict validation (0 errors, %d warning(s))\n", len(report.Warnings))
+	case report.HasWarnings():
+		fmt.Fprintf(&b, "Result: valid configuration with %d warning(s) (run with --strict to fail on missing credentials)\n", len(report.Warnings))
+	default:
+		b.WriteString("Result: valid configuration (0 errors, 0 warnings)\n")
+	}
+
+	return b.String()
+}
+
 func init() {
 	configSetCmd.Flags().BoolVarP(&flagConfigLocal, "local", "l", false, "Save threshold in current directory's .apinot.yaml instead of global config")
 	configSetCmd.Flags().StringVarP(&flagConfigDir, "dir", "d", ".", "Project directory when using --local")
@@ -318,10 +464,17 @@ func init() {
 	configGetCmd.Flags().StringVarP(&flagConfigDir, "dir", "d", ".", "Project directory to evaluate effective thresholds")
 	configClearCmd.Flags().BoolVar(&flagConfigClearAll, "all", false, "Also reset all custom global thresholds to built-in defaults")
 
+	configValidateCmd.Flags().StringVarP(&flagValidateConfigPath, "config", "c", "", "Path to a specific .apinot.yaml file")
+	configValidateCmd.Flags().StringVarP(&flagValidateDir, "dir", "d", ".", "Project folder containing .env or .apinot.yaml")
+	configValidateCmd.Flags().StringVar(&flagValidateEnvFile, "env-file", "", "Path to a specific .env file")
+	configValidateCmd.Flags().BoolVar(&flagValidateNoDotenv, "no-dotenv", false, "Ignore .env files and read system environment variables only")
+	configValidateCmd.Flags().BoolVarP(&flagValidateStrict, "strict", "s", false, "Exit non-zero if any warnings or missing credentials are detected")
+
 	configCmd.AddCommand(configSetCmd)
 	configCmd.AddCommand(configThresholdCmd)
 	configCmd.AddCommand(configWebhookCmd)
 	configCmd.AddCommand(configUnsetCmd)
 	configCmd.AddCommand(configClearCmd)
 	configCmd.AddCommand(configGetCmd)
+	configCmd.AddCommand(configValidateCmd)
 }
