@@ -357,6 +357,7 @@ func ValidateConfig(opts ValidateOptions) *ValidationReport {
 	}
 
 	// 2. Validate global configuration (~/.config/apinot/config.yaml) if present.
+	globalNormalizedProviders := make(map[string]ProviderConfig)
 	globalPath := GetGlobalConfigPath()
 	report.GlobalConfigPath = globalPath
 	if globalPath != "" {
@@ -373,7 +374,7 @@ func ValidateConfig(opts ValidateOptions) *ValidationReport {
 					if globalCfg.Version != 0 && globalCfg.Version != 1 {
 						addError("global.version", fmt.Sprintf("%s: unsupported config version %d (expected 1)", globalPath, globalCfg.Version))
 					}
-					validateProvidersSection("global.providers", &globalCfg, secrets, addError)
+					globalNormalizedProviders = validateProvidersSection("global.providers", &globalCfg, secrets, addError)
 					if strings.TrimSpace(globalCfg.Alerts.Webhook.URL) != "" {
 						validateWebhook("global", "global config", globalCfg.Alerts.Webhook.URL)
 					}
@@ -526,9 +527,17 @@ func ValidateConfig(opts ValidateOptions) *ValidationReport {
 			}
 		}
 
+		mergedProviders := make(map[string]ProviderConfig, len(globalNormalizedProviders)+len(localNormalizedProviders))
+		for id, gp := range globalNormalizedProviders {
+			mergedProviders[id] = mergeProviderConfig(ProviderConfig{}, gp)
+		}
+		for id, lp := range localNormalizedProviders {
+			mergedProviders[id] = mergeProviderConfig(mergedProviders[id], lp)
+		}
+
 		for _, id := range AllProviderOrder {
-			pCfg, inLocal := localNormalizedProviders[id]
-			if inLocal && !pCfg.IsEnabled() {
+			pCfg, inConfig := mergedProviders[id]
+			if inConfig && !pCfg.IsEnabled() {
 				report.Providers = append(report.Providers, TargetReadiness{
 					Target:     id,
 					ProviderID: id,
@@ -547,8 +556,8 @@ func ValidateConfig(opts ValidateOptions) *ValidationReport {
 				}
 			}
 
-			explicitlyEnabled := inLocal && pCfg.Enabled != nil && *pCfg.Enabled
-			hasOverride := inLocal && hasAnySupportedOverride(id, pCfg)
+			explicitlyEnabled := inConfig && pCfg.Enabled != nil && *pCfg.Enabled
+			hasOverride := inConfig && hasAnySupportedOverride(id, pCfg)
 
 			switch {
 			case readiness.Status == "ready":
@@ -559,7 +568,7 @@ func ValidateConfig(opts ValidateOptions) *ValidationReport {
 				if len(missingDesc) > 0 {
 					addWarning("provider."+id, fmt.Sprintf("%s: missing credentials (%s)", id, strings.Join(missingDesc, "; ")))
 				}
-			case inLocal:
+			case inConfig:
 				readiness.Status = "unconfigured"
 				report.Providers = append(report.Providers, readiness)
 			}

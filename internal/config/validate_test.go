@@ -299,3 +299,92 @@ checks:
 		}
 	}
 }
+
+func TestValidateConfigMergesGlobalAndLocalProviders(t *testing.T) {
+	isolateValidationEnv(t)
+	projDir := t.TempDir()
+
+	globalPath := config.GetGlobalConfigPath()
+	if err := os.MkdirAll(filepath.Dir(globalPath), 0700); err != nil {
+		t.Fatal(err)
+	}
+
+	globalYAML := `version: 1
+providers:
+  twilio:
+    enabled: false
+  paystack:
+    secret_key_env: GLOBAL_PAYSTACK_KEY
+  termii:
+    api_key_env: GLOBAL_TERMII_KEY
+  daraja:
+    environment: production
+  openai:
+    enabled: false
+`
+	if err := os.WriteFile(globalPath, []byte(globalYAML), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	localYAML := `version: 1
+providers:
+  paystack:
+    warn_below:
+      KES: 2000
+  openai:
+    enabled: true
+`
+	if err := os.WriteFile(filepath.Join(projDir, ".apinot.yaml"), []byte(localYAML), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	envBody := strings.Join([]string{
+		"TWILIO_ACCOUNT_SID=AC00000000000000000000000000000000",
+		"TWILIO_AUTH_TOKEN=twilio_auth_secret_123456",
+		"GLOBAL_PAYSTACK_KEY=sk_live_global_paystack_123456",
+		"TERMII_API_KEY=termii_default_should_not_be_used_123456",
+		"MPESA_CONSUMER_KEY=mpesa_key_123456",
+		"MPESA_CONSUMER_SECRET=mpesa_secret_123456",
+		"MPESA_ENV=invalid_env",
+		"OPENAI_API_KEY=openai_test_secret_123456",
+	}, "\n") + "\n"
+	if err := os.WriteFile(filepath.Join(projDir, ".env"), []byte(envBody), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	report := config.ValidateConfig(config.ValidateOptions{Dir: projDir})
+	if report.HasErrors() {
+		t.Fatalf("expected merged global+local config to have 0 errors, got: %+v", report.Errors)
+	}
+
+	byTarget := make(map[string]config.TargetReadiness, len(report.Providers))
+	for _, p := range report.Providers {
+		byTarget[p.Target] = p
+	}
+
+	if tw, ok := byTarget["twilio"]; !ok || tw.Status != "disabled" || tw.Enabled {
+		t.Fatalf("expected twilio to be disabled by global config, got: %+v (present=%v)", tw, ok)
+	}
+	if ps, ok := byTarget["paystack"]; !ok || ps.Status != "ready" || len(ps.Credentials) != 1 || !ps.Credentials[0].IsOverride || ps.Credentials[0].EnvVar != "GLOBAL_PAYSTACK_KEY" {
+		t.Fatalf("expected paystack to retain global override GLOBAL_PAYSTACK_KEY, got: %+v (present=%v)", ps, ok)
+	}
+	if tm, ok := byTarget["termii"]; !ok || tm.Status != "missing" || len(tm.Credentials) != 1 || !tm.Credentials[0].IsOverride || tm.Credentials[0].EnvVar != "GLOBAL_TERMII_KEY" {
+		t.Fatalf("expected termii to report missing global override GLOBAL_TERMII_KEY, got: %+v (present=%v)", tm, ok)
+	}
+	if dj, ok := byTarget["daraja"]; !ok || dj.Status != "ready" {
+		t.Fatalf("expected daraja to be ready with global environment=production overriding invalid MPESA_ENV, got: %+v (present=%v)", dj, ok)
+	}
+	if oa, ok := byTarget["openai"]; !ok || oa.Status != "ready" || !oa.Enabled {
+		t.Fatalf("expected local enabled: true to override global disabled openai, got: %+v (present=%v)", oa, ok)
+	}
+
+	foundTermiiWarning := false
+	for _, w := range report.Warnings {
+		if w.Scope == "provider.termii" && strings.Contains(w.Message, "GLOBAL_TERMII_KEY") {
+			foundTermiiWarning = true
+		}
+	}
+	if !foundTermiiWarning {
+		t.Fatalf("expected warning for missing GLOBAL_TERMII_KEY on provider.termii, got: %+v", report.Warnings)
+	}
+}
