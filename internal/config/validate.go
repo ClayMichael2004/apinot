@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -325,7 +326,7 @@ func ValidateConfig(opts ValidateOptions) *ValidationReport {
 
 	resolver, envErr := NewSecretResolverWithOptions(dir, opts.EnvFile, opts.NoDotenv)
 	if envErr != nil {
-		addError("env", envErr.Error())
+		addError("env", SanitizeError(envErr))
 		resolver = &SecretResolver{
 			envMap: make(map[string]string),
 			seen:   make(map[string]struct{}),
@@ -588,13 +589,13 @@ func ValidateConfig(opts ValidateOptions) *ValidationReport {
 	report.secrets = secrets.list
 
 	for i := range report.Errors {
-		report.Errors[i].Message = ScrubSecrets(report.Errors[i].Message, report.secrets)
+		report.Errors[i].Message = ScrubSecrets(SanitizeError(errors.New(report.Errors[i].Message)), report.secrets)
 	}
 	for i := range report.Warnings {
-		report.Warnings[i].Message = ScrubSecrets(report.Warnings[i].Message, report.secrets)
+		report.Warnings[i].Message = ScrubSecrets(SanitizeError(errors.New(report.Warnings[i].Message)), report.secrets)
 	}
 	for i := range report.Webhooks {
-		report.Webhooks[i].Error = ScrubSecrets(report.Webhooks[i].Error, report.secrets)
+		report.Webhooks[i].Error = ScrubSecrets(SanitizeError(errors.New(report.Webhooks[i].Error)), report.secrets)
 	}
 
 	return report

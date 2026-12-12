@@ -388,3 +388,50 @@ providers:
 		t.Fatalf("expected warning for missing GLOBAL_TERMII_KEY on provider.termii, got: %+v", report.Warnings)
 	}
 }
+
+func TestValidateConfigSanitizesInlineParseErrors(t *testing.T) {
+	isolateValidationEnv(t)
+	projDir := t.TempDir()
+
+	const dotenvSecret = "dotenv_inline_secret_12345"
+	const yamlAPISecret = "yaml_inline_secret_98765"
+	const yamlTokenSecret = "yaml_token_secret_54321"
+
+	// Malformed .env containing an inline secret query parameter.
+	badEnv := "FOO=\"https://api.example.com/v1?api_key=" + dotenvSecret + "\n"
+	if err := os.WriteFile(filepath.Join(projDir, ".env"), []byte(badEnv), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Strict YAML error that echoes an unrecognized field containing inline ?api_key=...&token=...
+	badYAML := "version: 1\n\"https://api.example.com/v1?api_key=" + yamlAPISecret + "&token=" + yamlTokenSecret + "\": true\n"
+	if err := os.WriteFile(filepath.Join(projDir, ".apinot.yaml"), []byte(badYAML), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	report := config.ValidateConfig(config.ValidateOptions{Dir: projDir})
+	if !report.HasErrors() {
+		t.Fatalf("expected parse errors from malformed .env and .apinot.yaml")
+	}
+
+	var sawEnvErr, sawYAMLErr bool
+	for _, e := range report.Errors {
+		if e.Scope == "env" {
+			sawEnvErr = true
+		}
+		if e.Scope == "yaml" {
+			sawYAMLErr = true
+			if !strings.Contains(e.Message, "api_key=***") || !strings.Contains(e.Message, "token=***") {
+				t.Fatalf("expected yaml error to mask inline secrets with ***, got: %s", e.Message)
+			}
+		}
+		for _, secret := range []string{dotenvSecret, yamlAPISecret, yamlTokenSecret} {
+			if strings.Contains(e.Message, secret) {
+				t.Fatalf("error message leaked inline secret %q: %s", secret, e.Message)
+			}
+		}
+	}
+	if !sawEnvErr || !sawYAMLErr {
+		t.Fatalf("expected both env and yaml errors, got: %+v", report.Errors)
+	}
+}
