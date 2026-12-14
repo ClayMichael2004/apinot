@@ -40,7 +40,8 @@ func resetValidateFlags() {
 	flagValidateEnvFile = ""
 	flagValidateNoDotenv = false
 	flagValidateStrict = false
-	for _, name := range []string{"config", "dir", "env-file", "no-dotenv", "strict"} {
+	flagValidateJSON = false
+	for _, name := range []string{"config", "dir", "env-file", "no-dotenv", "strict", "json"} {
 		if f := configValidateCmd.Flags().Lookup(name); f != nil {
 			f.Changed = false
 		}
