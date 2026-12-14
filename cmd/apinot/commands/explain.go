@@ -91,8 +91,7 @@ is 0 whether or not a rule matches; read "matched" from the JSON output.`,
 		// explanation.
 		echoInput := scrubExplainInput(cleanInput, ".")
 		if flagExplainJSON {
-			redacted := echoInput
-			payload := explainLookupJSON{Input: redacted, Matched: len(matches) > 0, Results: make([]explainResultJSON, 0, len(matches))}
+			payload := explainLookupJSON{Input: echoInput, Matched: len(matches) > 0, Results: make([]explainResultJSON, 0, len(matches))}
 			for _, rule := range matches {
 				payload.Results = append(payload.Results, explainResultJSON{
 					ID:          rule.ID,
@@ -310,16 +309,27 @@ func nonNilRules(rules []translator.Rule) []translator.Rule {
 }
 
 // explainSecretNameRe matches environment variable names that typically hold credentials,
-// so their values can be scrubbed from echoed input before it reaches JSON output.
+// so their values can be scrubbed from echoed input before it is echoed in CLI or JSON output.
 var explainSecretNameRe = regexp.MustCompile(`(?i)(^|_)(api_?key|key|token|secret|password|webhook_?url|account_?sid|sid)(_|$)`)
+
+// inlineAuthHeaderRe and inlineWebhookURLRe catch credentials carried by the text
+// itself. A developer pipes logs from another environment, where the value is not in
+// their own .env or host environment, so the collected values alone cannot mask it.
+var (
+	inlineAuthHeaderRe = regexp.MustCompile(`(?i)\b((?:authorization\s*:\s*)?bearer\s+|authorization\s*:\s*basic\s+)([^\s"'<>]+)`)
+	inlineWebhookURLRe = regexp.MustCompile(`(?i)(https?://(?:[a-z0-9-]+\.)?(?:discord(?:app)?\.com/api/webhooks|hooks\.slack\.com/services)/)([^\s"'<>]+)`)
+)
 
 // scrubExplainInput returns the form of an explain input that may be echoed. A
 // developer pipes log lines, headers and URLs into explain, so the input can hold
 // a live credential; this removes the values of the credential environment
-// variables around the command and whatever the sanitizer recognises as a secret
-// in the text itself.
+// variables around the command, whatever the sanitizer recognises as a secret in
+// the text, and the credentials an inline auth header or webhook URL carries.
 func scrubExplainInput(raw, dir string) string {
-	return config.SanitizeError(errors.New(config.ScrubSecrets(raw, collectExplainSecrets(dir))))
+	scrubbed := config.ScrubSecrets(raw, collectExplainSecrets(dir))
+	scrubbed = config.SanitizeError(errors.New(scrubbed))
+	scrubbed = inlineAuthHeaderRe.ReplaceAllString(scrubbed, "${1}[REDACTED]")
+	return inlineWebhookURLRe.ReplaceAllString(scrubbed, "${1}[REDACTED]")
 }
 
 func collectExplainSecrets(dir string) []string {
