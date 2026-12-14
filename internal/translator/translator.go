@@ -10,7 +10,7 @@ import (
 var (
 	coreOnce          sync.Once
 	compiledCoreRules []Rule
-	wholeInputHints   = make(map[*regexp.Regexp][]string)
+	digitHints        = make(map[*regexp.Regexp][]string)
 )
 
 func asciiLowerSafe(s string) (string, bool) {
@@ -136,10 +136,10 @@ func ensureCoreLoaded() {
 			if err == nil {
 				r.Pattern = re
 				r.Hints = deriveLiteralHints(r.PatternRaw, false)
-				if len(r.Hints) == 0 {
-					// Keep these separate: rules without line hints may span
-					// newlines or use anchors relative to the entire input.
-					wholeInputHints[re] = deriveLiteralHints(r.PatternRaw, true)
+				// Keep mandatory digits separate from line hints: a rule without
+				// line hints can span lines or be anchored to the entire input.
+				if digits := deriveLiteralHints(r.PatternRaw, true); len(digits) != 0 {
+					digitHints[re] = digits
 				}
 				compiledCoreRules = append(compiledCoreRules, r)
 			}
@@ -211,11 +211,8 @@ func matchRuleWithHints(rule Rule, clean, lower string, cache *hintCache) bool {
 	if rule.Pattern == nil {
 		return false
 	}
-	if len(rule.Hints) == 0 {
-		return hintsMatch(lower, wholeInputHints[rule.Pattern]) && rule.Pattern.MatchString(clean)
-	}
-	if cache == nil {
-		return hintsMatch(lower, rule.Hints) && rule.Pattern.MatchString(clean)
+	if cache == nil || len(rule.Hints) == 0 {
+		return hintsMatch(lower, rule.Hints) && hintsMatch(lower, digitHints[rule.Pattern]) && rule.Pattern.MatchString(clean)
 	}
 	for _, h := range rule.Hints {
 		firstPos := cache.index(lower, h)
