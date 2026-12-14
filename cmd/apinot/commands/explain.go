@@ -85,9 +85,13 @@ is 0 whether or not a rule matches; read "matched" from the JSON output.`,
 		}
 
 		matches := translator.ExplainAll(cleanInput)
+		// The input can be a log line, a header or a webhook URL holding a live
+		// credential, so every path that echoes it prints the scrubbed form: the
+		// JSON document, the unmatched message and its tips, and the rendered
+		// explanation.
+		echoInput := scrubExplainInput(cleanInput, ".")
 		if flagExplainJSON {
-			redacted := config.ScrubSecrets(cleanInput, collectExplainSecrets("."))
-			redacted = config.SanitizeError(errors.New(redacted))
+			redacted := echoInput
 			payload := explainLookupJSON{Input: redacted, Matched: len(matches) > 0, Results: make([]explainResultJSON, 0, len(matches))}
 			for _, rule := range matches {
 				payload.Results = append(payload.Results, explainResultJSON{
@@ -102,14 +106,14 @@ is 0 whether or not a rule matches; read "matched" from the JSON output.`,
 			return writeExplainJSON(cmd, payload)
 		}
 		if len(matches) == 0 {
-			fmt.Printf("❓ No matching diagnostic rule found for: %q\n", cleanInput)
+			fmt.Printf("❓ No matching diagnostic rule found for: %q\n", echoInput)
 			if isShortNumericCode(cleanInput) {
 				fmt.Println("Tip: Short numbers need provider or field context to avoid false matches in logs.")
 				fmt.Println("Try one of:")
-				fmt.Printf("  apinot explain \"statusCode: %s\"      # Africa's Talking\n", cleanInput)
-				fmt.Printf("  apinot explain \"Paystack %s\"        # Paystack HTTP error\n", cleanInput)
-				fmt.Printf("  apinot explain \"deliveryStatus: %s\"  # Wasiliana webhook\n", cleanInput)
-				fmt.Printf("  apinot explain \"ResultCode: %s\"      # M-Pesa Daraja\n", cleanInput)
+				fmt.Printf("  apinot explain \"statusCode: %s\"      # Africa's Talking\n", echoInput)
+				fmt.Printf("  apinot explain \"Paystack %s\"        # Paystack HTTP error\n", echoInput)
+				fmt.Printf("  apinot explain \"deliveryStatus: %s\"  # Wasiliana webhook\n", echoInput)
+				fmt.Printf("  apinot explain \"ResultCode: %s\"      # M-Pesa Daraja\n", echoInput)
 				fmt.Println("Or browse by provider: apinot explain --list at")
 			} else {
 				fmt.Println("Tip: Pass the raw code or JSON snippet, e.g. 'ResultCode: 1037', '550 5.7.26', '21211', or 'insufficient_quota'.")
@@ -118,7 +122,7 @@ is 0 whether or not a rule matches; read "matched" from the JSON output.`,
 		}
 
 		for _, rule := range matches {
-			ui.RenderExplanation(&rule, cleanInput)
+			ui.RenderExplanation(&rule, echoInput)
 		}
 
 		return nil
@@ -307,7 +311,16 @@ func nonNilRules(rules []translator.Rule) []translator.Rule {
 
 // explainSecretNameRe matches environment variable names that typically hold credentials,
 // so their values can be scrubbed from echoed input before it reaches JSON output.
-var explainSecretNameRe = regexp.MustCompile(`(?i)(^|_)(api_?key|key|token|secret|password|webhook_?url)(_|$)`)
+var explainSecretNameRe = regexp.MustCompile(`(?i)(^|_)(api_?key|key|token|secret|password|webhook_?url|account_?sid|sid)(_|$)`)
+
+// scrubExplainInput returns the form of an explain input that may be echoed. A
+// developer pipes log lines, headers and URLs into explain, so the input can hold
+// a live credential; this removes the values of the credential environment
+// variables around the command and whatever the sanitizer recognises as a secret
+// in the text itself.
+func scrubExplainInput(raw, dir string) string {
+	return config.SanitizeError(errors.New(config.ScrubSecrets(raw, collectExplainSecrets(dir))))
+}
 
 func collectExplainSecrets(dir string) []string {
 	resolver := config.NewSecretResolver(dir)
