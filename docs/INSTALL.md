@@ -58,15 +58,15 @@ The repository ships a `Dockerfile` that compiles a static binary (`CGO_ENABLED=
 Build the CLI-only image, which is the default:
 
 ```bash
-docker build -t apinot:0.1.3 .
-docker run --rm --env-file .env apinot:0.1.3 check --no-dotenv
+docker build -t apinot:dev .
+docker run --rm --env-file .env apinot:dev check --no-dotenv
 ```
 
 Build the image with the offline Web UI embedded, for `apinot ui --local` inside the container:
 
 ```bash
-docker build --build-arg BUILD_TAGS=webui -t apinot:0.1.3-webui .
-docker run --rm -p 8080:8080 --env-file .env apinot:0.1.3-webui ui --local --host 0.0.0.0 --port 8080
+docker build --build-arg BUILD_TAGS=webui -t apinot:dev-webui .
+docker run --rm -p 8080:8080 --env-file .env apinot:dev-webui ui --local --host 0.0.0.0 --port 8080
 ```
 
 Two build arguments decide what the image reports and contains:
