@@ -2,6 +2,7 @@ package commands
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strconv"
@@ -21,6 +22,7 @@ var (
 	flagValidateEnvFile    string
 	flagValidateNoDotenv   bool
 	flagValidateStrict     bool
+	flagValidateJSON       bool
 )
 
 var configCmd = &cobra.Command{
@@ -329,7 +331,16 @@ credential readiness and override env vars without printing raw secrets or makin
 			NoDotenv:   flagValidateNoDotenv,
 		})
 
-		output := report.Scrub(formatValidationReport(report, flagValidateStrict))
+		var output string
+		if flagValidateJSON {
+			encoded, err := json.MarshalIndent(validateJSONFromReport(report, flagValidateStrict), "", "  ")
+			if err != nil {
+				return err
+			}
+			output = string(encoded) + "\n"
+		} else {
+			output = report.Scrub(formatValidationReport(report, flagValidateStrict))
+		}
 		fmt.Fprint(cmd.OutOrStdout(), output)
 
 		if report.HasErrors() {
@@ -340,6 +351,118 @@ credential readiness and override env vars without printing raw secrets or makin
 		}
 		return nil
 	},
+}
+
+// The JSON document carries the same findings as the terminal report, with the
+// same scrubbing applied, so a CI script reads one stable shape and the exit code
+// contract (0 valid, 1 errors, 2 --strict with warnings) stays identical.
+type validateJSONIssue struct {
+	Scope   string `json:"scope"`
+	Message string `json:"message"`
+}
+
+type validateJSONSource struct {
+	ConfigPath       string `json:"config_path"`
+	ConfigExists     bool   `json:"config_exists"`
+	GlobalConfigPath string `json:"global_config_path"`
+	GlobalExists     bool   `json:"global_exists"`
+	EnvSource        string `json:"env_source"`
+}
+
+type validateJSONWebhook struct {
+	Name   string `json:"name"`
+	Source string `json:"source"`
+	URL    string `json:"url"`
+	Valid  bool   `json:"valid"`
+	Error  string `json:"error,omitempty"`
+}
+
+type validateJSONCredential struct {
+	Label    string   `json:"label"`
+	EnvVar   string   `json:"env_var"`
+	Aliases  []string `json:"aliases"`
+	Override bool     `json:"override"`
+	Present  bool     `json:"present"`
+	Redacted string   `json:"redacted_value,omitempty"`
+}
+
+type validateJSONProvider struct {
+	Target      string                   `json:"target"`
+	ProviderID  string                   `json:"provider_id"`
+	Named       bool                     `json:"named"`
+	Enabled     bool                     `json:"enabled"`
+	Status      string                   `json:"status"`
+	Credentials []validateJSONCredential `json:"credentials"`
+}
+
+type validateJSONReport struct {
+	Valid     bool                   `json:"valid"`
+	Strict    bool                   `json:"strict"`
+	Sources   validateJSONSource     `json:"sources"`
+	Webhooks  []validateJSONWebhook  `json:"webhooks"`
+	Providers []validateJSONProvider `json:"providers"`
+	Errors    []validateJSONIssue    `json:"errors"`
+	Warnings  []validateJSONIssue    `json:"warnings"`
+}
+
+func validateJSONFromReport(report *config.ValidationReport, strict bool) validateJSONReport {
+	scrub := func(s string) string { return report.Scrub(s) }
+	out := validateJSONReport{
+		Valid:  !report.HasErrors() && !(strict && report.HasWarnings()),
+		Strict: strict,
+		Sources: validateJSONSource{
+			ConfigPath:       scrub(report.ConfigPath),
+			ConfigExists:     report.ConfigExists,
+			GlobalConfigPath: scrub(report.GlobalConfigPath),
+			GlobalExists:     report.GlobalExists,
+			EnvSource:        scrub(report.EnvSource),
+		},
+		Webhooks:  make([]validateJSONWebhook, 0, len(report.Webhooks)),
+		Providers: make([]validateJSONProvider, 0, len(report.Providers)),
+		Errors:    make([]validateJSONIssue, 0, len(report.Errors)),
+		Warnings:  make([]validateJSONIssue, 0, len(report.Warnings)),
+	}
+	for _, w := range report.Webhooks {
+		out.Webhooks = append(out.Webhooks, validateJSONWebhook{
+			Name:   scrub(w.Name),
+			Source: scrub(w.Source),
+			URL:    scrub(w.RedactedURL),
+			Valid:  w.Valid,
+			Error:  scrub(w.Error),
+		})
+	}
+	for _, p := range report.Providers {
+		provider := validateJSONProvider{
+			Target:      scrub(p.Target),
+			ProviderID:  scrub(p.ProviderID),
+			Named:       p.IsNamed,
+			Enabled:     p.Enabled,
+			Status:      scrub(p.Status),
+			Credentials: make([]validateJSONCredential, 0, len(p.Credentials)),
+		}
+		for _, c := range p.Credentials {
+			aliases := make([]string, 0, len(c.Aliases))
+			for _, a := range c.Aliases {
+				aliases = append(aliases, scrub(a))
+			}
+			provider.Credentials = append(provider.Credentials, validateJSONCredential{
+				Label:    scrub(c.Label),
+				EnvVar:   scrub(c.EnvVar),
+				Aliases:  aliases,
+				Override: c.IsOverride,
+				Present:  c.Present,
+				Redacted: scrub(c.RedactedValue),
+			})
+		}
+		out.Providers = append(out.Providers, provider)
+	}
+	for _, e := range report.Errors {
+		out.Errors = append(out.Errors, validateJSONIssue{Scope: scrub(e.Scope), Message: scrub(e.Message)})
+	}
+	for _, w := range report.Warnings {
+		out.Warnings = append(out.Warnings, validateJSONIssue{Scope: scrub(w.Scope), Message: scrub(w.Message)})
+	}
+	return out
 }
 
 func formatValidationReport(report *config.ValidationReport, strict bool) string {
@@ -469,6 +592,7 @@ func init() {
 	configValidateCmd.Flags().StringVar(&flagValidateEnvFile, "env-file", "", "Path to a specific .env file")
 	configValidateCmd.Flags().BoolVar(&flagValidateNoDotenv, "no-dotenv", false, "Ignore .env files and read system environment variables only")
 	configValidateCmd.Flags().BoolVarP(&flagValidateStrict, "strict", "s", false, "Exit non-zero if any warnings or missing credentials are detected")
+	configValidateCmd.Flags().BoolVarP(&flagValidateJSON, "json", "j", false, "Print the validation report as JSON")
 
 	configCmd.AddCommand(configSetCmd)
 	configCmd.AddCommand(configThresholdCmd)
