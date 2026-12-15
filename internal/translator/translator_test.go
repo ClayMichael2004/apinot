@@ -382,3 +382,48 @@ func BenchmarkExplain2MiBLog(b *testing.B) {
 		_ = ExplainAll(largeLog)
 	}
 }
+
+func TestLargeLogMatchScope(t *testing.T) {
+	padding := strings.Repeat("GET /health 200 OK\n", 300)
+	for _, tt := range []struct {
+		name, log, first, all string
+	}{
+		{"bare code is anchored to the whole input", padding + "6007", "", ""},
+		{"field spans lines", padding + "ResultCode:\n6007", "daraja_bonga_6004_6011", "daraja_bonga_6004_6011"},
+		{"numeric prefix alone", padding + "latency=60ms", "", ""},
+		{"length-changing lowercase", "K\n" + padding + "ResultCode: 6011", "daraja_bonga_6004_6011", "daraja_bonga_6004_6011"},
+		{"late hit after unrelated hint", "resultcode unavailable\n" + padding + "RESULTCODE: 1037", "daraja_1037", "daraja_1037"},
+		{"provider order", "Twilio error 30007\n" + padding + "550-5.7.26 Unauthenticated\n" + padding + "ResultCode: 1037", "gmail_smtp_550_5_7_26", "daraja_1037,gmail_smtp_550_5_7_26,twilio_30007"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			rule, ok := Explain(tt.log)
+			if ok != (tt.first != "") || (ok && rule.ID != tt.first) {
+				t.Errorf("Explain = %v, %v; want %q", rule, ok, tt.first)
+			}
+			var ids []string
+			for _, r := range ExplainAll(tt.log) {
+				ids = append(ids, r.ID)
+			}
+			if got := strings.Join(ids, ","); got != tt.all {
+				t.Errorf("ExplainAll = %q; want %q", got, tt.all)
+			}
+		})
+	}
+}
+
+func TestHintCacheIndex(t *testing.T) {
+	ensureCoreLoaded()
+	lower := "ab bc cd " + strings.Repeat("hello\n", 1000) + "resultcode: 1037"
+	cache := newHintCache(lower, lower)
+	// All pairs in "abcd" occur, but never together.
+	if got := cache.index(lower, "abcd"); got != -1 {
+		t.Fatalf("false positive at %d", got)
+	}
+	for _, rule := range compiledCoreRules {
+		for _, hint := range rule.Hints {
+			if got, want := cache.index(lower, hint), strings.Index(lower, hint); got != want {
+				t.Errorf("index(%q) = %d; want %d", hint, got, want)
+			}
+		}
+	}
+}

@@ -32,6 +32,8 @@ docker build -t apinot:v1 .
 docker run --rm --env-file .env apinot:v1 check --no-dotenv
 ```
 
+Add `--build-arg BUILD_TAGS=webui` to that build when you want the offline Web UI in the image. See [docs/INSTALL.md](docs/INSTALL.md#docker) for both flavours and the `VERSION` build argument.
+
 ### Installer options
 
 `install.sh` reads these environment variables; the defaults below match the script:
