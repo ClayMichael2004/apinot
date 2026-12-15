@@ -10,6 +10,7 @@ import (
 var (
 	coreOnce          sync.Once
 	compiledCoreRules []Rule
+	digitHints        = make(map[*regexp.Regexp][]string)
 )
 
 func asciiLowerSafe(s string) (string, bool) {
@@ -29,21 +30,18 @@ func asciiLowerSafe(s string) (string, bool) {
 
 // deriveLiteralHints computes a provably necessary disjunction of lowercase ASCII substrings from a regex AST.
 // If non-empty, at least one hint MUST exist in strings.ToLower(input) for the regex to possibly match.
-func deriveLiteralHints(patternRaw string) []string {
+func deriveLiteralHints(patternRaw string, digitsOnly bool) []string {
 	parsed, err := syntax.Parse(patternRaw, syntax.Perl)
 	if err != nil {
 		return nil
 	}
-	hints := extractASTHints(parsed.Simplify())
+	hints := extractASTHints(parsed.Simplify(), digitsOnly)
 	if len(hints) == 0 {
 		return nil
 	}
 	seen := make(map[string]bool, len(hints))
 	out := make([]string, 0, len(hints))
 	for _, h := range hints {
-		if len(h) < 3 {
-			continue
-		}
 		if !seen[h] {
 			seen[h] = true
 			out = append(out, h)
@@ -52,22 +50,28 @@ func deriveLiteralHints(patternRaw string) []string {
 	return out
 }
 
-func extractASTHints(node *syntax.Regexp) []string {
+func extractASTHints(node *syntax.Regexp, digitsOnly bool) []string {
 	if node == nil {
 		return nil
 	}
 	switch node.Op {
 	case syntax.OpLiteral:
 		s, ok := asciiLowerSafe(string(node.Rune))
-		if !ok || len(s) < 3 {
+		if digitsOnly {
+			// Digits are unaffected by Unicode case folding. Even a two-digit
+			// prefix can rule out a full-buffer regexp search.
+			if len(s) < 2 || strings.Trim(s, "0123456789") != "" {
+				return nil
+			}
+		} else if !ok || len(s) < 3 {
 			return nil
 		}
 		return []string{s}
 	case syntax.OpCapture, syntax.OpPlus:
-		return extractASTHints(node.Sub[0])
+		return extractASTHints(node.Sub[0], digitsOnly)
 	case syntax.OpRepeat:
 		if node.Min >= 1 {
-			return extractASTHints(node.Sub[0])
+			return extractASTHints(node.Sub[0], digitsOnly)
 		}
 		return nil
 	case syntax.OpConcat:
@@ -75,7 +79,7 @@ func extractASTHints(node *syntax.Regexp) []string {
 		var best []string
 		bestScore := 0
 		for _, sub := range node.Sub {
-			subHints := extractASTHints(sub)
+			subHints := extractASTHints(sub, digitsOnly)
 			if len(subHints) == 0 {
 				continue
 			}
@@ -95,7 +99,7 @@ func extractASTHints(node *syntax.Regexp) []string {
 		// Disjunction is only necessary if EVERY branch produces at least one hint.
 		var all []string
 		for _, sub := range node.Sub {
-			subHints := extractASTHints(sub)
+			subHints := extractASTHints(sub, digitsOnly)
 			if len(subHints) == 0 {
 				return nil
 			}
@@ -131,7 +135,12 @@ func ensureCoreLoaded() {
 			re, err := regexp.Compile(r.PatternRaw)
 			if err == nil {
 				r.Pattern = re
-				r.Hints = deriveLiteralHints(r.PatternRaw)
+				r.Hints = deriveLiteralHints(r.PatternRaw, false)
+				// Keep mandatory digits separate from line hints: a rule without
+				// line hints can span lines or be anchored to the entire input.
+				if digits := deriveLiteralHints(r.PatternRaw, true); len(digits) != 0 {
+					digitHints[re] = digits
+				}
 				compiledCoreRules = append(compiledCoreRules, r)
 			}
 		}
@@ -164,30 +173,49 @@ func lineBoundsAt(s string, pos int) (int, int) {
 	return start, end
 }
 
-func matchRuleWithHints(rule Rule, clean, lower string, hintFirstIdx map[string]int) bool {
+// A missing adjacent byte pair rules out a hint anywhere in the log.
+// Present pairs are only a prefilter: still locate the exact substring.
+type hintCache struct {
+	pairs [256][4]uint64
+	first map[string]int
+}
+
+func newHintCache(clean, lower string) *hintCache {
+	if len(clean) <= 4096 || len(clean) != len(lower) {
+		return nil
+	}
+	c := &hintCache{first: make(map[string]int, 64)}
+	for i := 1; i < len(lower); i++ {
+		b := lower[i]
+		c.pairs[lower[i-1]][b/64] |= 1 << (b % 64)
+	}
+	return c
+}
+
+func (c *hintCache) index(lower, hint string) int {
+	for i := 1; i < len(hint); i++ {
+		b := hint[i]
+		if c.pairs[hint[i-1]][b/64]&(1<<(b%64)) == 0 {
+			return -1
+		}
+	}
+	if pos, ok := c.first[hint]; ok {
+		return pos
+	}
+	pos := strings.Index(lower, hint)
+	c.first[hint] = pos
+	return pos
+}
+
+func matchRuleWithHints(rule Rule, clean, lower string, cache *hintCache) bool {
 	if rule.Pattern == nil {
 		return false
 	}
-	if len(rule.Hints) == 0 {
-		return rule.Pattern.MatchString(clean)
+	if cache == nil || len(rule.Hints) == 0 {
+		return hintsMatch(lower, rule.Hints) && hintsMatch(lower, digitHints[rule.Pattern]) && rule.Pattern.MatchString(clean)
 	}
-	if len(clean) <= 4096 || len(lower) != len(clean) {
-		return hintsMatch(lower, rule.Hints) && rule.Pattern.MatchString(clean)
-	}
-	// On large inputs (>4 KiB), cache the first SIMD index of each unique hint across rules so
-	// shared hints like "resultcode" or "statuscode" scan the 2 MiB buffer only once per call.
 	for _, h := range rule.Hints {
-		firstPos := -1
-		if hintFirstIdx != nil {
-			var cached bool
-			firstPos, cached = hintFirstIdx[h]
-			if !cached {
-				firstPos = strings.Index(lower, h)
-				hintFirstIdx[h] = firstPos
-			}
-		} else {
-			firstPos = strings.Index(lower, h)
-		}
+		firstPos := cache.index(lower, h)
 		if firstPos < 0 {
 			continue
 		}
@@ -238,16 +266,13 @@ func Explain(raw string) (*Rule, bool) {
 	// 2. Core provider rules (with SIMD lowercase hint pre-filtering)
 	ensureCoreLoaded()
 	lower := strings.ToLower(clean)
-	var hintCache map[string]int
-	if len(clean) > 4096 {
-		hintCache = make(map[string]int, 64)
-	}
+	cache := newHintCache(clean, lower)
 	resendJSON := isResendJSONError(lower)
 	for _, rule := range compiledCoreRules {
 		if resendJSON && rule.Provider == "Africa's Talking (SMS)" && strings.Contains(rule.PatternRaw, "statusCode") {
 			continue
 		}
-		if matchRuleWithHints(rule, clean, lower, hintCache) {
+		if matchRuleWithHints(rule, clean, lower, cache) {
 			match := rule
 			return &match, true
 		}
@@ -276,10 +301,7 @@ func ExplainAll(raw string) []Rule {
 
 	ensureCoreLoaded()
 	lower := strings.ToLower(clean)
-	var hintCache map[string]int
-	if len(clean) > 4096 {
-		hintCache = make(map[string]int, 64)
-	}
+	cache := newHintCache(clean, lower)
 	resendJSON := isResendJSONError(lower)
 
 	var matches []Rule
@@ -319,7 +341,7 @@ func ExplainAll(raw string) []Rule {
 		if (hasResendMatch || resendJSON) && rule.Provider == "Africa's Talking (SMS)" && strings.Contains(rule.PatternRaw, "statusCode") {
 			continue
 		}
-		if matchRuleWithHints(rule, clean, lower, hintCache) {
+		if matchRuleWithHints(rule, clean, lower, cache) {
 			appendMatch(rule)
 		}
 	}
