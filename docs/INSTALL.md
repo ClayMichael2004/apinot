@@ -50,3 +50,35 @@ APINOT_LOCAL_BIN=1 ./install.sh
 By default the installer downloads `checksums.txt` from the same release and compares the SHA-256 of the archive before installing. If no SHA-256 tool is available (`sha256sum`, `shasum`, `openssl`, or PowerShell `Get-FileHash` on Windows), the installer exits with an error instead of installing an unverified binary.
 
 `APINOT_SKIP_CHECKSUM=1` bypasses that verification and prints `Warning: skipping SHA-256 verification because APINOT_SKIP_CHECKSUM=1`. Use it only when the checksum file cannot be downloaded, for example in an offline sandbox where you already verified the archive another way. Do not use it on untrusted networks or in production runners.
+
+## Docker
+
+The repository ships a `Dockerfile` that compiles a static binary (`CGO_ENABLED=0`, `-trimpath`) into a distroless `nonroot` image, so the container needs no shell and runs unprivileged.
+
+Build the CLI-only image, which is the default:
+
+```bash
+docker build -t apinot:dev .
+docker run --rm --env-file .env apinot:dev check --no-dotenv
+```
+
+Build the image with the offline Web UI embedded, for `apinot ui --local` inside the container:
+
+```bash
+docker build --build-arg BUILD_TAGS=webui -t apinot:dev-webui .
+docker run --rm -p 8080:8080 --env-file .env apinot:dev-webui ui --local --host 0.0.0.0 --port 8080
+```
+
+Two build arguments decide what the image reports and contains:
+
+| Build argument | Effect | Default |
+| --- | --- | --- |
+| `VERSION` | Value `apinot version` prints, without the leading `v`. | `0.1.3-dev` |
+| `BUILD_TAGS` | Empty builds the CLI only; `webui` embeds the offline Web UI. | empty (CLI only) |
+
+The default `VERSION` is a `-dev` string on purpose: an image built from `main` is not a release, so it should not report a release tag. For a release image, pass the tag yourself:
+
+```bash
+TAG=v0.1.3
+docker build --build-arg VERSION="${TAG#v}" -t "apinot:${TAG#v}" .
+```
