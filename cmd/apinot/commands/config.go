@@ -331,13 +331,15 @@ credential readiness and override env vars without printing raw secrets or makin
 			NoDotenv:   flagValidateNoDotenv,
 		})
 
-		output := report.Scrub(formatValidationReport(report, flagValidateStrict))
+		var output string
 		if flagValidateJSON {
 			encoded, err := json.MarshalIndent(validateJSONFromReport(report, flagValidateStrict), "", "  ")
 			if err != nil {
 				return err
 			}
 			output = string(encoded) + "\n"
+		} else {
+			output = report.Scrub(formatValidationReport(report, flagValidateStrict))
 		}
 		fmt.Fprint(cmd.OutOrStdout(), output)
 
