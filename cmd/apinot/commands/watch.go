@@ -186,34 +186,10 @@ via desktop notifications or Slack/Discord/HTTP webhooks when balances run low o
 			StateFile:     flagWatchStateFile,
 		})
 
-		if !flagWatchQuiet {
-			bannerStyle := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#10B981"))
-			metaStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("#6B7280"))
 
-			fmt.Println()
-			fmt.Println(bannerStyle.Render("⚡ apinot Background Watchdog Started"))
-			fmt.Printf("   Interval: %s | Cooldown: %s\n", interval, cooldown)
-			if headlessSkipped {
-				fmt.Println("   Desktop Notifications: auto-disabled (headless environment)")
-			} else {
-				fmt.Printf("   Desktop Notifications: %v\n", desktopEnabled)
-			}
-			if strings.TrimSpace(flagWatchStateFile) != "" {
-				fmt.Printf("   State File: %s\n", flagWatchStateFile)
-			}
-			if len(resolvedWebhooks) > 0 {
-				fmt.Println("   Active Webhooks:")
-				for _, rw := range resolvedWebhooks {
-					fmt.Printf("     • %-10s : %s (%s)\n", rw.Name, config.Redact(rw.URL), rw.Source)
-				}
-			} else {
-				fmt.Println(metaStyle.Render("   Webhook Alerts: (disabled - set --webhook or `apinot config set webhook <url>`)"))
-			}
-			fmt.Println(metaStyle.Render("   Press Ctrl+C to stop."))
-			fmt.Println()
-		}
+		fmt.Print(renderWatchBanner(lipgloss.DefaultRenderer(), flagWatchQuiet, ui.ShouldUseColor(), interval, cooldown, desktopEnabled, headlessSkipped, flagWatchStateFile, resolvedWebhooks))
 
-		sharedTransport := engine.NewHTTPTransport()
+	sharedTransport := engine.NewHTTPTransport()
 		defer sharedTransport.CloseIdleConnections()
 
 		runCheck := func(t time.Time) (*engine.EngineResult, error) {
@@ -304,6 +280,49 @@ via desktop notifications or Slack/Discord/HTTP webhooks when balances run low o
 			}
 		}
 	},
+}
+
+// renderWatchBanner renders the watch startup banner. When useColor is
+// false (NO_COLOR set or stdout is not a TTY, matching ui.ShouldUseColor)
+// the banner is plain text with no ANSI escape sequences; otherwise the
+// Lipgloss styling is unchanged. A quiet watch renders no banner at all.
+func renderWatchBanner(renderer *lipgloss.Renderer, quiet, useColor bool, interval, cooldown time.Duration, desktopEnabled, headlessSkipped bool, stateFile string, webhooks []config.ResolvedWebhook) string {
+	if quiet {
+		return ""
+	}
+
+	bannerStyle := renderer.NewStyle().Bold(true).Foreground(lipgloss.Color("#10B981"))
+	metaStyle := renderer.NewStyle().Foreground(lipgloss.Color("#6B7280"))
+	styled := func(style lipgloss.Style, text string) string {
+		if !useColor {
+			return text
+		}
+		return style.Render(text)
+	}
+
+	var b strings.Builder
+	b.WriteString("\n")
+	b.WriteString(styled(bannerStyle, "⚡ apinot Background Watchdog Started") + "\n")
+	fmt.Fprintf(&b, "   Interval: %s | Cooldown: %s\n", interval, cooldown)
+	if headlessSkipped {
+		b.WriteString("   Desktop Notifications: auto-disabled (headless environment)\n")
+	} else {
+		fmt.Fprintf(&b, "   Desktop Notifications: %v\n", desktopEnabled)
+	}
+	if strings.TrimSpace(stateFile) != "" {
+		fmt.Fprintf(&b, "   State File: %s\n", stateFile)
+	}
+	if len(webhooks) > 0 {
+		b.WriteString("   Active Webhooks:\n")
+		for _, rw := range webhooks {
+			fmt.Fprintf(&b, "     • %-10s : %s (%s)\n", rw.Name, config.Redact(rw.URL), rw.Source)
+		}
+	} else {
+		b.WriteString(styled(metaStyle, "   Webhook Alerts: (disabled - set --webhook or `apinot config set webhook <url>`)") + "\n")
+	}
+	b.WriteString(styled(metaStyle, "   Press Ctrl+C to stop.") + "\n")
+	b.WriteString("\n")
+	return b.String()
 }
 
 func init() {
