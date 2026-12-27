@@ -186,10 +186,9 @@ via desktop notifications or Slack/Discord/HTTP webhooks when balances run low o
 			StateFile:     flagWatchStateFile,
 		})
 
-
 		fmt.Print(renderWatchBanner(lipgloss.DefaultRenderer(), flagWatchQuiet, ui.ShouldUseColor(), interval, cooldown, desktopEnabled, headlessSkipped, flagWatchStateFile, resolvedWebhooks))
 
-	sharedTransport := engine.NewHTTPTransport()
+		sharedTransport := engine.NewHTTPTransport()
 		defer sharedTransport.CloseIdleConnections()
 
 		runCheck := func(t time.Time) (*engine.EngineResult, error) {
