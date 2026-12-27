@@ -31,7 +31,10 @@ var (
 	metaStyle  = lipgloss.NewStyle().Foreground(gray)
 )
 
-func shouldUseColor() bool {
+// ShouldUseColor reports whether styled output should be used: false when
+// NO_COLOR is set (to any value, including empty) or when stdout is not a
+// terminal. Table rendering and CLI banners share this single check.
+func ShouldUseColor() bool {
 	if _, noColor := os.LookupEnv("NO_COLOR"); noColor {
 		return false
 	}
@@ -46,7 +49,7 @@ func RenderTable(res *engine.EngineResult) {
 		return
 	}
 
-	if !shouldUseColor() {
+	if !ShouldUseColor() {
 		renderPlain(res)
 		return
 	}
@@ -152,7 +155,7 @@ func RenderJSON(res *engine.EngineResult) error {
 
 // RenderExplanation renders a clean diagnostic card for `apinot explain`.
 func RenderExplanation(rule *translator.Rule, rawInput string) {
-	if !shouldUseColor() {
+	if !ShouldUseColor() {
 		fmt.Printf("[%s] %s\n", rule.Provider, rule.Title)
 		fmt.Printf("  What Happened: %s\n", rule.Explanation)
 		fmt.Printf("  How to Fix: %s\n\n", rule.Action)
