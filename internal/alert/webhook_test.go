@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ClayMichael2004/apinot/internal/buildinfo"
 	"github.com/ClayMichael2004/apinot/internal/model"
 )
 
@@ -148,5 +149,31 @@ func TestDiscordDescriptionTruncatedUnder4096AndRecoveryPayload(t *testing.T) {
 	genericRaw, _ := formatGenericPayloadEvent(res, true)
 	if !strings.Contains(string(genericRaw), `"event":"apinot.recovery"`) {
 		t.Fatalf("expected apinot.recovery event in generic payload, got %s", string(genericRaw))
+	}
+}
+
+func TestSendWebhookUsesBuildVersionUserAgent(t *testing.T) {
+	t.Cleanup(func() { buildinfo.SetVersion(buildinfo.DefaultVersion) })
+	buildinfo.SetVersion("v0.1.4")
+
+	var gotUA string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotUA = r.Header.Get("User-Agent")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	res := model.ProviderResult{
+		ID:       "paystack",
+		Name:     "Paystack",
+		Category: "Payouts",
+		Status:   model.StatusCritical,
+		Value:    "KES 0.00",
+	}
+	if err := SendWebhook(context.Background(), srv.Client(), srv.URL, res); err != nil {
+		t.Fatalf("SendWebhook error: %v", err)
+	}
+	if gotUA != "apinot-AlertEngine/0.1.4" {
+		t.Fatalf("User-Agent = %q, want %q", gotUA, "apinot-AlertEngine/0.1.4")
 	}
 }
