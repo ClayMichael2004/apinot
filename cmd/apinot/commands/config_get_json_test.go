@@ -45,7 +45,7 @@ func TestConfigGetJSONSchemaOrderingAndRedaction(t *testing.T) {
 	isolateCommandValidationEnv(t)
 	dir := t.TempDir()
 
-	globalSecret := "https://hooks.slack.com/services/T00000000/B00000000/globalSecretToken99999"
+	globalSecret := "https://hooks.slack.com/services/T11/B11/globalSecretToken99999"
 	alphaSecret := "https://discord.com/api/webhooks/123456789/alphaSecretToken88888"
 	projectSecret := "https://hooks.example.com/webhook/projectSecretToken77777"
 
@@ -54,6 +54,9 @@ func TestConfigGetJSONSchemaOrderingAndRedaction(t *testing.T) {
 	}
 	if err := config.SaveGlobalWebhook("alpha", alphaSecret); err != nil {
 		t.Fatalf("SaveGlobalWebhook alpha: %v", err)
+	}
+	if _, err := config.SaveGlobalThreshold("africas_talking", 2500, ""); err != nil {
+		t.Fatalf("SaveGlobalThreshold: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("APINOT_WEBHOOK_URL="+projectSecret+"\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -114,8 +117,15 @@ func TestConfigGetJSONSchemaOrderingAndRedaction(t *testing.T) {
 		if doc.Thresholds[i].Provider != wantID {
 			t.Fatalf("thresholds[%d].provider = %q, want %q", i, doc.Thresholds[i].Provider, wantID)
 		}
-		if doc.Thresholds[i].Display == "" || doc.Thresholds[i].Source == "" {
-			t.Fatalf("thresholds[%d] missing display or source: %+v", i, doc.Thresholds[i])
+		if doc.Thresholds[i].Display == "" {
+			t.Fatalf("thresholds[%d] missing display: %+v", i, doc.Thresholds[i])
+		}
+		wantSource := "default"
+		if wantID == "africas_talking" {
+			wantSource = "custom (global)"
+		}
+		if doc.Thresholds[i].Source != wantSource {
+			t.Fatalf("thresholds[%d].source = %q, want %q", i, doc.Thresholds[i].Source, wantSource)
 		}
 	}
 }
