@@ -18,6 +18,8 @@ import (
 	"github.com/ClayMichael2004/apinot/internal/providers"
 	_ "github.com/ClayMichael2004/apinot/internal/providers/africastalking"
 	_ "github.com/ClayMichael2004/apinot/internal/providers/daraja"
+	_ "github.com/ClayMichael2004/apinot/internal/providers/paystack"
+	_ "github.com/ClayMichael2004/apinot/internal/providers/twilio"
 )
 
 type panicProvider struct{}
@@ -507,5 +509,340 @@ func TestEngineProviderValidationAndSharedTransport(t *testing.T) {
 	}
 	if namedRes.Total != 1 || namedRes.Results[0].ID != "my-kenya-sms" {
 		t.Fatalf("expected 1 named check result for my-kenya-sms, got %+v", namedRes.Results)
+	}
+}
+
+func TestEngineDryRunMultiCredentialReadiness(t *testing.T) {
+	// Clear relevant host env vars so tests rely solely on each subtest's temp .env file.
+	for _, k := range []string{
+		"MPESA_CONSUMER_KEY", "DARAJA_CONSUMER_KEY", "MPESA_KEY",
+		"MPESA_CONSUMER_SECRET", "DARAJA_CONSUMER_SECRET", "MPESA_SECRET",
+		"TWILIO_ACCOUNT_SID", "TWILIO_SID",
+		"TWILIO_AUTH_TOKEN", "TWILIO_TOKEN",
+		"AT_API_KEY", "AFRICASTALKING_API_KEY", "AFRICA_TALKING_KEY", "AFRICAS_TALKING_API_KEY",
+		"AT_USERNAME", "AFRICASTALKING_USERNAME", "AFRICA_TALKING_USERNAME", "AFRICAS_TALKING_USERNAME",
+		"PAYSTACK_SECRET_KEY", "PAYSTACK_SECRET", "PAYSTACK_KEY",
+		"CUSTOM_DARAJA_KEY", "CUSTOM_DARAJA_SECRET",
+		"CUSTOM_TWILIO_SID", "CUSTOM_TWILIO_TOKEN",
+		"CUSTOM_AT_KEY", "CUSTOM_AT_USER",
+		"CUSTOM_PAYSTACK_KEY",
+	} {
+		t.Setenv(k, "")
+	}
+
+	const (
+		secretKeyVal    = "super_secret_key_val_998877"
+		secretTokenVal  = "super_secret_token_val_665544"
+		secretUserVal   = "live_org_username_332211"
+		secretPaystackV = "sk_live_paystack_secret_112233"
+	)
+
+	tests := []struct {
+		name             string
+		envContent       string
+		cfg              *config.Config
+		providerFilter   []string
+		wantStatus       model.StatusLevel
+		wantDetailSubstr []string
+		forbidSubstr     []string
+	}{
+		{
+			name:       "daraja default env missing secret warns",
+			envContent: "MPESA_CONSUMER_KEY=" + secretKeyVal + "\n",
+			cfg:        config.DefaultConfig(),
+			providerFilter: []string{
+				"daraja",
+			},
+			wantStatus:       model.StatusWarn,
+			wantDetailSubstr: []string{"consumer secret", "MPESA_CONSUMER_SECRET"},
+			forbidSubstr:     []string{secretKeyVal},
+		},
+		{
+			name:       "daraja default env both set is ready",
+			envContent: "MPESA_CONSUMER_KEY=" + secretKeyVal + "\nMPESA_CONSUMER_SECRET=" + secretTokenVal + "\n",
+			cfg:        config.DefaultConfig(),
+			providerFilter: []string{
+				"daraja",
+			},
+			wantStatus:       model.StatusOK,
+			wantDetailSubstr: []string{"ready"},
+			forbidSubstr:     []string{secretKeyVal, secretTokenVal},
+		},
+		{
+			name:       "daraja named overrides with only consumer_key_env set warns",
+			envContent: "CUSTOM_DARAJA_KEY=" + secretKeyVal + "\n",
+			cfg: &config.Config{
+				Version: 1,
+				Checks: []config.CheckConfig{
+					{
+						Name:              "daraja-prod",
+						Provider:          "daraja",
+						ConsumerKeyEnv:    "CUSTOM_DARAJA_KEY",
+						ConsumerSecretEnv: "CUSTOM_DARAJA_SECRET",
+					},
+				},
+			},
+			providerFilter:   []string{"daraja-prod"},
+			wantStatus:       model.StatusWarn,
+			wantDetailSubstr: []string{"consumer secret", "CUSTOM_DARAJA_SECRET"},
+			forbidSubstr:     []string{secretKeyVal},
+		},
+		{
+			name:       "daraja single-slot override missing default companion secret warns",
+			envContent: "CUSTOM_DARAJA_KEY=" + secretKeyVal + "\n",
+			cfg: &config.Config{
+				Version: 1,
+				Checks: []config.CheckConfig{
+					{
+						Name:           "daraja-partial",
+						Provider:       "daraja",
+						ConsumerKeyEnv: "CUSTOM_DARAJA_KEY",
+					},
+				},
+			},
+			providerFilter:   []string{"daraja-partial"},
+			wantStatus:       model.StatusWarn,
+			wantDetailSubstr: []string{"consumer secret", "MPESA_CONSUMER_SECRET"},
+			forbidSubstr:     []string{secretKeyVal},
+		},
+		{
+			name:       "daraja single-slot override with default companion secret present is ready",
+			envContent: "CUSTOM_DARAJA_KEY=" + secretKeyVal + "\nMPESA_CONSUMER_SECRET=" + secretTokenVal + "\n",
+			cfg: &config.Config{
+				Version: 1,
+				Checks: []config.CheckConfig{
+					{
+						Name:           "daraja-mixed",
+						Provider:       "daraja",
+						ConsumerKeyEnv: "CUSTOM_DARAJA_KEY",
+					},
+				},
+			},
+			providerFilter:   []string{"daraja-mixed"},
+			wantStatus:       model.StatusOK,
+			wantDetailSubstr: []string{"ready"},
+			forbidSubstr:     []string{secretKeyVal, secretTokenVal},
+		},
+		{
+			name:       "daraja named override unset does not fall back to default key",
+			envContent: "MPESA_CONSUMER_KEY=" + secretKeyVal + "\nMPESA_CONSUMER_SECRET=" + secretTokenVal + "\n",
+			cfg: &config.Config{
+				Version: 1,
+				Checks: []config.CheckConfig{
+					{
+						Name:           "daraja-strict-override",
+						Provider:       "daraja",
+						ConsumerKeyEnv: "CUSTOM_DARAJA_KEY",
+					},
+				},
+			},
+			providerFilter:   []string{"daraja-strict-override"},
+			wantStatus:       model.StatusWarn,
+			wantDetailSubstr: []string{"consumer key", "CUSTOM_DARAJA_KEY"},
+			forbidSubstr:     []string{secretKeyVal, secretTokenVal},
+		},
+		{
+			name:       "daraja named overrides both present is ready",
+			envContent: "CUSTOM_DARAJA_KEY=" + secretKeyVal + "\nCUSTOM_DARAJA_SECRET=" + secretTokenVal + "\n",
+			cfg: &config.Config{
+				Version: 1,
+				Checks: []config.CheckConfig{
+					{
+						Name:              "daraja-both-overrides",
+						Provider:          "daraja",
+						ConsumerKeyEnv:    "CUSTOM_DARAJA_KEY",
+						ConsumerSecretEnv: "CUSTOM_DARAJA_SECRET",
+					},
+				},
+			},
+			providerFilter:   []string{"daraja-both-overrides"},
+			wantStatus:       model.StatusOK,
+			wantDetailSubstr: []string{"ready"},
+			forbidSubstr:     []string{secretKeyVal, secretTokenVal},
+		},
+		{
+			name:             "twilio default env missing auth token warns",
+			envContent:       "TWILIO_ACCOUNT_SID=" + secretKeyVal + "\n",
+			cfg:              config.DefaultConfig(),
+			providerFilter:   []string{"twilio"},
+			wantStatus:       model.StatusWarn,
+			wantDetailSubstr: []string{"auth token", "TWILIO_AUTH_TOKEN"},
+			forbidSubstr:     []string{secretKeyVal},
+		},
+		{
+			name:             "twilio default env both set is ready",
+			envContent:       "TWILIO_ACCOUNT_SID=" + secretKeyVal + "\nTWILIO_AUTH_TOKEN=" + secretTokenVal + "\n",
+			cfg:              config.DefaultConfig(),
+			providerFilter:   []string{"twilio"},
+			wantStatus:       model.StatusOK,
+			wantDetailSubstr: []string{"ready"},
+			forbidSubstr:     []string{secretKeyVal, secretTokenVal},
+		},
+		{
+			name:       "twilio named overrides missing auth_token_env warns",
+			envContent: "CUSTOM_TWILIO_SID=" + secretKeyVal + "\n",
+			cfg: &config.Config{
+				Version: 1,
+				Checks: []config.CheckConfig{
+					{
+						Name:          "twilio-prod",
+						Provider:      "twilio",
+						AccountSIDEnv: "CUSTOM_TWILIO_SID",
+						AuthTokenEnv:  "CUSTOM_TWILIO_TOKEN",
+					},
+				},
+			},
+			providerFilter:   []string{"twilio-prod"},
+			wantStatus:       model.StatusWarn,
+			wantDetailSubstr: []string{"auth token", "CUSTOM_TWILIO_TOKEN"},
+			forbidSubstr:     []string{secretKeyVal},
+		},
+		{
+			name:       "twilio single-slot override with default auth token is ready",
+			envContent: "CUSTOM_TWILIO_SID=" + secretKeyVal + "\nTWILIO_AUTH_TOKEN=" + secretTokenVal + "\n",
+			cfg: &config.Config{
+				Version: 1,
+				Checks: []config.CheckConfig{
+					{
+						Name:          "twilio-mixed",
+						Provider:      "twilio",
+						AccountSIDEnv: "CUSTOM_TWILIO_SID",
+					},
+				},
+			},
+			providerFilter:   []string{"twilio-mixed"},
+			wantStatus:       model.StatusOK,
+			wantDetailSubstr: []string{"ready"},
+			forbidSubstr:     []string{secretKeyVal, secretTokenVal},
+		},
+		{
+			name:             "africas_talking default env missing username warns",
+			envContent:       "AT_API_KEY=" + secretKeyVal + "\n",
+			cfg:              config.DefaultConfig(),
+			providerFilter:   []string{"africas_talking"},
+			wantStatus:       model.StatusWarn,
+			wantDetailSubstr: []string{"username", "AT_USERNAME"},
+			forbidSubstr:     []string{secretKeyVal},
+		},
+		{
+			name:             "africas_talking default env both set is ready",
+			envContent:       "AT_API_KEY=" + secretKeyVal + "\nAT_USERNAME=" + secretUserVal + "\n",
+			cfg:              config.DefaultConfig(),
+			providerFilter:   []string{"africas_talking"},
+			wantStatus:       model.StatusOK,
+			wantDetailSubstr: []string{"ready"},
+			forbidSubstr:     []string{secretKeyVal, secretUserVal},
+		},
+		{
+			name:       "africas_talking named overrides missing username_env warns",
+			envContent: "CUSTOM_AT_KEY=" + secretKeyVal + "\n",
+			cfg: &config.Config{
+				Version: 1,
+				Checks: []config.CheckConfig{
+					{
+						Name:        "at-prod",
+						Provider:    "africas_talking",
+						APIKeyEnv:   "CUSTOM_AT_KEY",
+						UsernameEnv: "CUSTOM_AT_USER",
+					},
+				},
+			},
+			providerFilter:   []string{"at-prod"},
+			wantStatus:       model.StatusWarn,
+			wantDetailSubstr: []string{"username", "CUSTOM_AT_USER"},
+			forbidSubstr:     []string{secretKeyVal},
+		},
+		{
+			name:       "africas_talking single-slot override with default username is ready",
+			envContent: "CUSTOM_AT_KEY=" + secretKeyVal + "\nAT_USERNAME=" + secretUserVal + "\n",
+			cfg: &config.Config{
+				Version: 1,
+				Checks: []config.CheckConfig{
+					{
+						Name:      "at-mixed",
+						Provider:  "africas_talking",
+						APIKeyEnv: "CUSTOM_AT_KEY",
+					},
+				},
+			},
+			providerFilter:   []string{"at-mixed"},
+			wantStatus:       model.StatusOK,
+			wantDetailSubstr: []string{"ready"},
+			forbidSubstr:     []string{secretKeyVal, secretUserVal},
+		},
+		{
+			name:       "paystack single-credential override present is ready",
+			envContent: "CUSTOM_PAYSTACK_KEY=" + secretPaystackV + "\n",
+			cfg: &config.Config{
+				Version: 1,
+				Checks: []config.CheckConfig{
+					{
+						Name:         "paystack-prod",
+						Provider:     "paystack",
+						SecretKeyEnv: "CUSTOM_PAYSTACK_KEY",
+					},
+				},
+			},
+			providerFilter:   []string{"paystack-prod"},
+			wantStatus:       model.StatusOK,
+			wantDetailSubstr: []string{"ready"},
+			forbidSubstr:     []string{secretPaystackV},
+		},
+		{
+			name:             "paystack default env missing warns",
+			envContent:       "",
+			cfg:              config.DefaultConfig(),
+			providerFilter:   []string{"paystack"},
+			wantStatus:       model.StatusWarn,
+			wantDetailSubstr: []string{"secret key", "PAYSTACK_SECRET_KEY"},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, ".env"), []byte(tc.envContent), 0644); err != nil {
+				t.Fatal(err)
+			}
+
+			eng := engine.NewEngine(tc.cfg, config.NewSecretResolver(dir))
+			defer eng.CloseIdleConnections()
+
+			res, err := eng.Run(context.Background(), engine.CheckOptions{
+				Timeout:   2 * time.Second,
+				Directory: dir,
+				Providers: tc.providerFilter,
+				DryRun:    true,
+			})
+			if err != nil {
+				t.Fatalf("engine.Run DryRun failed: %v", err)
+			}
+			if res.Total != 1 || len(res.Results) != 1 {
+				t.Fatalf("expected 1 dry-run result, got total=%d results=%+v", res.Total, res.Results)
+			}
+			got := res.Results[0]
+			if got.Value != "DRY-RUN (no network call)" {
+				t.Fatalf("expected dry-run value marker, got %q", got.Value)
+			}
+			if got.Status != tc.wantStatus {
+				t.Fatalf("expected status %s, got %s (details=%q)", tc.wantStatus, got.Status, got.Details)
+			}
+			if tc.wantStatus == model.StatusOK && (res.OKCount != 1 || res.WarnCount != 0) {
+				t.Fatalf("expected OKCount=1 WarnCount=0, got OK=%d Warn=%d", res.OKCount, res.WarnCount)
+			}
+			if tc.wantStatus == model.StatusWarn && (res.OKCount != 0 || res.WarnCount != 1) {
+				t.Fatalf("expected OKCount=0 WarnCount=1, got OK=%d Warn=%d", res.OKCount, res.WarnCount)
+			}
+			for _, sub := range tc.wantDetailSubstr {
+				if !strings.Contains(got.Details, sub) {
+					t.Fatalf("expected details %q to contain %q", got.Details, sub)
+				}
+			}
+			for _, forbidden := range tc.forbidSubstr {
+				if strings.Contains(got.Details, forbidden) || strings.Contains(got.Error, forbidden) {
+					t.Fatalf("secret value %q leaked into dry-run output: %+v", forbidden, got)
+				}
+			}
+		})
 	}
 }
