@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ClayMichael2004/apinot/internal/buildinfo"
 	"github.com/ClayMichael2004/apinot/internal/config"
 	"github.com/ClayMichael2004/apinot/internal/model"
 	"github.com/ClayMichael2004/apinot/internal/providers"
@@ -62,7 +61,7 @@ func (p *DarajaProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBa
 	// Explicit YAML environment takes precedence over .env so multi-env named checks stay isolated.
 	envStr := strings.TrimSpace(cc.Config.Environment)
 	if envStr == "" {
-		envStr, _ = cc.Resolver.ResolveFirst("MPESA_ENV", "DARAJA_ENV")
+		envStr, _ = cc.Resolver.ResolveFirstNonSecret("MPESA_ENV", "DARAJA_ENV")
 	}
 	envDefaulted := false
 	cleanEnv := strings.ToLower(strings.TrimSpace(envStr))
@@ -100,7 +99,7 @@ func (p *DarajaProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBa
 
 	req.SetBasicAuth(key, sec)
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", buildinfo.CLIUserAgent())
+	req.Header.Set("User-Agent", "apinot-CLI/0.1.0")
 
 	resp, err := cc.Client.Do(req)
 	res.Latency = time.Since(start)

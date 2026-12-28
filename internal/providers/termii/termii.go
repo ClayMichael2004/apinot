@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ClayMichael2004/apinot/internal/buildinfo"
 	"github.com/ClayMichael2004/apinot/internal/config"
 	"github.com/ClayMichael2004/apinot/internal/model"
 	"github.com/ClayMichael2004/apinot/internal/providers"
@@ -61,7 +60,7 @@ func (p *TermiiProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBa
 	}
 
 	baseURL := "https://api.ng.termii.com/api/get-balance"
-	if customBase, _ := cc.Resolver.ResolveFirst("TERMII_BASE_URL"); strings.HasPrefix(strings.ToLower(customBase), "https://") {
+	if customBase, _ := cc.Resolver.ResolveFirstNonSecret("TERMII_BASE_URL"); strings.HasPrefix(strings.ToLower(customBase), "https://") {
 		cleanBase := strings.TrimRight(customBase, "/")
 		if strings.HasSuffix(cleanBase, "/api/get-balance") {
 			baseURL = cleanBase
@@ -83,7 +82,7 @@ func (p *TermiiProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBa
 	}
 
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", buildinfo.CLIUserAgent())
+	req.Header.Set("User-Agent", "apinot-CLI/0.1.0")
 
 	resp, err := cc.Client.Do(req)
 	res.Latency = time.Since(start)
