@@ -311,15 +311,16 @@ func (e *Engine) Run(parentCtx context.Context, opts CheckOptions) (*EngineResul
 		dryResults := make([]model.ProviderResult, 0, len(targets))
 		okCount, warnCount := 0, 0
 		for _, t := range targets {
-			detected := hasAnyOverrideEnvSet(t.cfg, e.resolver)
-			if !detected && !hasExplicitOverrideFields(t.cfg) {
-				detected = t.provider.Detect(e.resolver)
-			}
+			detected, missingSlots := evaluateDryRunCredentials(t.targetID, t.provider, t.isNamed, t.cfg, e.resolver)
 			st := model.StatusOK
 			statusLabel := "Credentials detected locally (ready)"
 			if !detected {
 				st = model.StatusWarn
-				statusLabel = "Credentials not detected locally (live check would report missing keys)"
+				if len(missingSlots) > 0 {
+					statusLabel = fmt.Sprintf("Missing credentials locally (%s)", strings.Join(missingSlots, "; "))
+				} else {
+					statusLabel = "Credentials not detected locally (live check would report missing keys)"
+				}
 				warnCount++
 			} else {
 				okCount++
@@ -456,6 +457,16 @@ func (e *Engine) Run(parentCtx context.Context, opts CheckOptions) (*EngineResul
 	}, nil
 }
 
+func evaluateDryRunCredentials(targetID string, provider providers.Provider, isNamed bool, cfg config.ProviderConfig, r *config.SecretResolver) (bool, []string) {
+	if readiness, missing, ok := config.EvaluateTargetCredentials(targetID, provider.ID(), isNamed, cfg, r); ok {
+		return readiness.Status == "ready", missing
+	}
+	if hasExplicitOverrideFields(cfg) {
+		return allExplicitOverrideEnvsSet(cfg, r), nil
+	}
+	return provider.Detect(r), nil
+}
+
 func hasExplicitOverrideFields(cfg config.ProviderConfig) bool {
 	for _, key := range []string{
 		cfg.APIKeyEnv,
@@ -474,10 +485,11 @@ func hasExplicitOverrideFields(cfg config.ProviderConfig) bool {
 	return false
 }
 
-func hasAnyOverrideEnvSet(cfg config.ProviderConfig, r *config.SecretResolver) bool {
+func allExplicitOverrideEnvsSet(cfg config.ProviderConfig, r *config.SecretResolver) bool {
 	if r == nil {
 		return false
 	}
+	hasOverride := false
 	for _, key := range []string{
 		cfg.APIKeyEnv,
 		cfg.UsernameEnv,
@@ -488,9 +500,14 @@ func hasAnyOverrideEnvSet(cfg config.ProviderConfig, r *config.SecretResolver) b
 		cfg.ConsumerKeyEnv,
 		cfg.ConsumerSecretEnv,
 	} {
-		if strings.TrimSpace(key) != "" && r.Get(key) != "" {
-			return true
+		clean := strings.TrimSpace(key)
+		if clean == "" {
+			continue
+		}
+		hasOverride = true
+		if r.Get(clean) == "" {
+			return false
 		}
 	}
-	return false
+	return hasOverride
 }
