@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ClayMichael2004/apinot/internal/buildinfo"
 	"github.com/ClayMichael2004/apinot/internal/config"
 	"github.com/ClayMichael2004/apinot/internal/model"
 	"github.com/ClayMichael2004/apinot/internal/providers"
@@ -99,7 +100,7 @@ func (p *DarajaProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBa
 
 	req.SetBasicAuth(key, sec)
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "apinot-CLI/0.1.0")
+	req.Header.Set("User-Agent", buildinfo.CLIUserAgent())
 
 	resp, err := cc.Client.Do(req)
 	res.Latency = time.Since(start)

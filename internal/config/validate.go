@@ -724,6 +724,18 @@ func validateOverrideFields(scope, providerID string, pCfg ProviderConfig, secre
 	}
 }
 
+// EvaluateTargetCredentials checks all required credential slots for a known
+// provider ID using the same slot definitions as ValidateConfig. The final
+// boolean reports whether providerID has a registered credential spec.
+func EvaluateTargetCredentials(targetName, providerID string, isNamed bool, pCfg ProviderConfig, resolver *SecretResolver) (TargetReadiness, []string, bool) {
+	normID := NormalizeProviderID(providerID)
+	if _, ok := providerCredentialSpecs[normID]; !ok {
+		return TargetReadiness{}, nil, false
+	}
+	readiness, missing := evaluateTargetCredentials(targetName, normID, isNamed, pCfg, resolver, nil)
+	return readiness, missing, true
+}
+
 func evaluateTargetCredentials(targetName, providerID string, isNamed bool, pCfg ProviderConfig, resolver *SecretResolver, secrets *secretCollector) (TargetReadiness, []string) {
 	slots := providerCredentialSpecs[providerID]
 	readiness := TargetReadiness{
@@ -753,7 +765,9 @@ func evaluateTargetCredentials(targetName, providerID string, isNamed bool, pCfg
 		}
 
 		if val != "" {
-			secrets.add(val)
+			if secrets != nil {
+				secrets.add(val)
+			}
 			readiness.Credentials = append(readiness.Credentials, CredentialCheck{
 				Label:         slot.Label,
 				EnvVar:        resolvedVar,
