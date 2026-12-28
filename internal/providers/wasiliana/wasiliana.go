@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ClayMichael2004/apinot/internal/buildinfo"
 	"github.com/ClayMichael2004/apinot/internal/config"
 	"github.com/ClayMichael2004/apinot/internal/model"
 	"github.com/ClayMichael2004/apinot/internal/providers"
@@ -72,7 +73,7 @@ func (p *WasilianaProvider) CheckWithBaseURL(cc *providers.CheckContext, overrid
 			res.Error = config.SanitizeError(err)
 			return res, nil
 		}
-		req.Header.Set("User-Agent", "apinot-CLI/0.1.0")
+		req.Header.Set("User-Agent", buildinfo.CLIUserAgent())
 		resp, reqErr := cc.Client.Do(req)
 		res.Latency = time.Since(start)
 		if reqErr != nil {
