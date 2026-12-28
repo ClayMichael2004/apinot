@@ -613,7 +613,9 @@ func isBlockedWebhookHost(host string) bool {
 }
 
 // ValidateWebhookURL ensures webhook URLs use HTTPS (or HTTP only on localhost/loopback)
-// and rejects cloud metadata / link-local endpoints.
+// and rejects cloud metadata / link-local endpoints. Errors never echo the
+// raw URL: webhook providers embed secret tokens in the path/query, and
+// callers print these errors next to a redacted URL.
 func ValidateWebhookURL(raw string) error {
 	clean := strings.TrimSpace(raw)
 	if clean == "" {
@@ -621,7 +623,8 @@ func ValidateWebhookURL(raw string) error {
 	}
 	u, err := url.ParseRequestURI(clean)
 	if err != nil {
-		return fmt.Errorf("invalid webhook URL: %w", err)
+		// The parse error embeds the full URL, so sanitize it instead of wrapping.
+		return fmt.Errorf("invalid webhook URL: %s", SanitizeWebhookError(err))
 	}
 	host := u.Hostname()
 	if host == "" {
@@ -635,7 +638,8 @@ func ValidateWebhookURL(raw string) error {
 		return nil
 	case "http":
 		if !isLoopbackHost(host) {
-			return fmt.Errorf("non-localhost webhook URL must use https:// (got %q)", clean)
+			// Scheme + host only: the path/query/userinfo may carry the secret token.
+			return fmt.Errorf("non-localhost webhook URL must use https:// (got %q)", u.Scheme+"://"+u.Host)
 		}
 		return nil
 	default:
