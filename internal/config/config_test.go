@@ -289,6 +289,36 @@ func TestStrictYAMLKnownFieldsAndExampleValid(t *testing.T) {
 	}
 }
 
+func TestStrictYAMLRejectsSecondDocument(t *testing.T) {
+	fakeHome := t.TempDir()
+	t.Setenv("HOME", fakeHome)
+	projDir := t.TempDir()
+
+	// A second YAML document must not be silently ignored: everything after
+	// the "---" separator (here a threshold override) would otherwise never
+	// take effect, and a later threshold save would drop it from the file.
+	multiDoc := "version: 1\nproviders:\n  twilio:\n    min_balance_usd: 5\n---\nproviders:\n  twilio:\n    min_balance_usd: 99\n"
+	if err := os.WriteFile(filepath.Join(projDir, ".apinot.yaml"), []byte(multiDoc), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := config.LoadConfig(projDir); err == nil {
+		t.Fatalf("expected strict YAML parser to reject a second document instead of silently ignoring it")
+	}
+
+	// A single document with an explicit document marker still parses.
+	singleDoc := "---\nversion: 1\nproviders:\n  twilio:\n    min_balance_usd: 7\n"
+	if err := os.WriteFile(filepath.Join(projDir, ".apinot.yaml"), []byte(singleDoc), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.LoadConfig(projDir)
+	if err != nil {
+		t.Fatalf("expected single-document config to parse, got: %v", err)
+	}
+	if got := cfg.Providers["twilio"].MinBalanceUSD; got != 7 {
+		t.Fatalf("expected twilio min_balance_usd 7, got %v", got)
+	}
+}
+
 func TestScrubSecrets(t *testing.T) {
 	dir := t.TempDir()
 	secretVal := "sk_live_SUPER_SECRET_VALUE_98765"
@@ -307,6 +337,35 @@ func TestScrubSecrets(t *testing.T) {
 	}
 	if !strings.Contains(scrubbed, "[REDACTED]") {
 		t.Fatalf("expected [REDACTED] placeholder, got: %s", scrubbed)
+	}
+}
+
+// Plain configuration values (MPESA_ENV, TERMII_BASE_URL) are quoted back in
+// diagnostics, so resolving them must not record them as secrets; otherwise
+// ScrubSecrets redacts the very value the error asks the user to fix, e.g.
+// `unsupported daraja environment "[REDACTED]"`.
+func TestResolveFirstNonSecretNotScrubbed(t *testing.T) {
+	t.Setenv("MPESA_ENV", "staging")
+	t.Setenv("PAYSTACK_SECRET_KEY", "sk_live_SUPER_SECRET_VALUE_98765")
+	resolver := config.NewSecretResolver(t.TempDir())
+
+	envVal, _ := resolver.ResolveFirstNonSecret("MPESA_ENV", "DARAJA_ENV")
+	if envVal != "staging" {
+		t.Fatalf("expected resolved env value, got %q", envVal)
+	}
+	if _, alias := resolver.ResolveFirst("PAYSTACK_SECRET_KEY"); alias != "PAYSTACK_SECRET_KEY" {
+		t.Fatalf("expected secret alias to resolve, got %q", alias)
+	}
+
+	msg := config.ScrubSecrets(
+		`unsupported daraja environment "staging" (key sk_live_SUPER_SECRET_VALUE_98765)`,
+		resolver.ResolvedSecrets(),
+	)
+	if !strings.Contains(msg, `"staging"`) {
+		t.Fatalf("non-secret env value was scrubbed from diagnostic: %s", msg)
+	}
+	if strings.Contains(msg, "sk_live_SUPER_SECRET_VALUE_98765") {
+		t.Fatalf("secret value was not scrubbed: %s", msg)
 	}
 }
 
@@ -484,5 +543,76 @@ func TestQAConfigAndSecurityRegressions(t *testing.T) {
 	pCfg := config.ProviderConfig{MinBalanceKES: 5000}
 	if w, _, _ := pCfg.ResolveCurrencyThresholds("GBP", 5.0); w != 5.0 {
 		t.Fatalf("expected GBP default warn 5.0 (not KES 5000), got %v", w)
+	}
+}
+
+func TestLoadConfigRejectsDuplicateProviderAliases(t *testing.T) {
+	fakeHome := t.TempDir()
+	t.Setenv("HOME", fakeHome)
+	projDir := t.TempDir()
+	dupYAML := "version: 1\nproviders:\n  at:\n    min_balance_kes: 111\n  africas_talking:\n    min_balance_kes: 222\n"
+	if err := os.WriteFile(filepath.Join(projDir, ".apinot.yaml"), []byte(dupYAML), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := config.LoadConfig(projDir); err == nil {
+		t.Fatalf("expected duplicate provider aliases in local config to fail")
+	} else if !strings.Contains(err.Error(), "duplicate provider entry") {
+		t.Fatalf("expected duplicate provider entry error, got: %v", err)
+	}
+	globalDir := filepath.Join(fakeHome, ".config", "apinot")
+	if err := os.MkdirAll(globalDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(globalDir, "config.yaml"), []byte(dupYAML), 0644); err != nil {
+		t.Fatal(err)
+	}
+	emptyProj := t.TempDir()
+	if _, err := config.LoadConfig(emptyProj); err == nil {
+		t.Fatalf("expected duplicate provider aliases in global config to fail")
+	} else if !strings.Contains(err.Error(), "duplicate provider entry") {
+		t.Fatalf("expected duplicate provider entry error, got: %v", err)
+	}
+}
+
+func TestThresholdCommandsCanonicalizeProviderAlias(t *testing.T) {
+	fakeHome := t.TempDir()
+	t.Setenv("HOME", fakeHome)
+	projDir := t.TempDir()
+	aliasYAML := "version: 1\nproviders:\n  at:\n    min_balance_kes: 111\n    api_key_env: CUSTOM_AT_KEY\n"
+	if err := os.WriteFile(filepath.Join(projDir, ".apinot.yaml"), []byte(aliasYAML), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := config.SaveLocalThreshold(projDir, "at", 333, ""); err != nil {
+		t.Fatalf("SaveLocalThreshold failed: %v", err)
+	}
+	cfg, err := config.LoadConfig(projDir)
+	if err != nil {
+		t.Fatalf("LoadConfig after SaveLocalThreshold failed: %v", err)
+	}
+	if got := cfg.Providers["africas_talking"].MinBalanceKES; got != 333 {
+		t.Fatalf("expected saved threshold 333, got %v", got)
+	}
+	if got := cfg.Providers["africas_talking"].APIKeyEnv; got != "CUSTOM_AT_KEY" {
+		t.Fatalf("expected alias entry fields to be preserved, api_key_env=%q", got)
+	}
+	if err := os.WriteFile(filepath.Join(projDir, ".apinot.yaml"), []byte(aliasYAML), 0644); err != nil {
+		t.Fatal(err)
+	}
+	_, deleted, err := config.DeleteLocalThreshold(projDir, "at")
+	if err != nil {
+		t.Fatalf("DeleteLocalThreshold failed: %v", err)
+	}
+	if !deleted {
+		t.Fatalf("expected DeleteLocalThreshold to remove alias-key threshold")
+	}
+	cfg, err = config.LoadConfig(projDir)
+	if err != nil {
+		t.Fatalf("LoadConfig after DeleteLocalThreshold failed: %v", err)
+	}
+	if got := cfg.Providers["africas_talking"].MinBalanceKES; got != 500 {
+		t.Fatalf("expected threshold to revert to default 500, got %v", got)
+	}
+	if got := cfg.Providers["africas_talking"].APIKeyEnv; got != "CUSTOM_AT_KEY" {
+		t.Fatalf("expected non-threshold fields to survive delete, api_key_env=%q", got)
 	}
 }
