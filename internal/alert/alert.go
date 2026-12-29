@@ -2,7 +2,6 @@ package alert
 
 import (
 	"context"
-	"crypto/tls"
 	"fmt"
 	"net/http"
 	"sync"
@@ -63,18 +62,7 @@ func NewManager(opts Options) *Manager {
 
 	return &Manager{
 		opts: opts,
-		client: &http.Client{
-			Timeout: 5 * time.Second,
-			Transport: &http.Transport{
-				Proxy: http.ProxyFromEnvironment,
-				TLSClientConfig: &tls.Config{
-					MinVersion: tls.VersionTLS12,
-				},
-			},
-			CheckRedirect: func(*http.Request, []*http.Request) error {
-				return http.ErrUseLastResponse
-			},
-		},
+		client:        newWebhookClient(),
 		lastStatus:    lastStatus,
 		lastAlertTime: lastAlertTime,
 		loadErr:       loadErr,
