@@ -395,11 +395,17 @@ func LoadConfigFromPath(dir, configPath string) (*Config, error) {
 		return nil, fmt.Errorf("failed to load global config %s: %w", GetGlobalConfigPath(), err)
 	}
 	if globalCfg != nil {
-		for rawID, gp := range globalCfg.Providers {
+		seenGlobal := make(map[string]string, len(globalCfg.Providers))
+		for _, rawID := range sortedProviderKeys(globalCfg.Providers) {
+			gp := globalCfg.Providers[rawID]
 			id := NormalizeProviderID(rawID)
 			if !IsValidProviderID(id) {
 				return nil, fmt.Errorf("global config providers.%s: unknown provider", rawID)
 			}
+			if prevRaw, dup := seenGlobal[id]; dup {
+				return nil, fmt.Errorf("global config providers.%s: duplicate provider entry %q (conflicts with %q, both normalize to %q)", rawID, rawID, prevRaw, id)
+			}
+			seenGlobal[id] = rawID
 			merged.Providers[id] = mergeProviderConfig(merged.Providers[id], gp)
 		}
 		mergeWebhookConfig(&merged.Alerts.Webhook, globalCfg.Alerts.Webhook)
@@ -432,11 +438,17 @@ func LoadConfigFromPath(dir, configPath string) (*Config, error) {
 		merged.Version = localCfg.Version
 	}
 
-	for rawID, lp := range localCfg.Providers {
+	seenLocal := make(map[string]string, len(localCfg.Providers))
+	for _, rawID := range sortedProviderKeys(localCfg.Providers) {
+		lp := localCfg.Providers[rawID]
 		id := NormalizeProviderID(rawID)
 		if !IsValidProviderID(id) {
 			return nil, fmt.Errorf("providers.%s: unknown provider", rawID)
 		}
+		if prevRaw, dup := seenLocal[id]; dup {
+			return nil, fmt.Errorf("providers.%s: duplicate provider entry %q (conflicts with %q, both normalize to %q)", rawID, rawID, prevRaw, id)
+		}
+		seenLocal[id] = rawID
 		base := merged.Providers[id]
 		merged.Providers[id] = mergeProviderConfig(base, lp)
 		if lp.Enabled != nil && *lp.Enabled {
@@ -909,6 +921,43 @@ func IsValidProviderID(id string) bool {
 	}
 }
 
+func sortedProviderKeys(m map[string]ProviderConfig) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// canonicalizeProviderKey folds any alias keys for id (e.g. "at") into the
+// canonical key, so threshold writes never leave two entries for one provider.
+// The canonical entry wins on conflicting fields.
+func canonicalizeProviderKey(cfg *Config, id string) {
+	if cfg == nil || len(cfg.Providers) == 0 {
+		return
+	}
+	var aliasKeys []string
+	for rawID := range cfg.Providers {
+		if rawID != id && NormalizeProviderID(rawID) == id {
+			aliasKeys = append(aliasKeys, rawID)
+		}
+	}
+	if len(aliasKeys) == 0 {
+		return
+	}
+	sort.Strings(aliasKeys)
+	merged := ProviderConfig{}
+	for _, rawID := range aliasKeys {
+		merged = mergeProviderConfig(merged, cfg.Providers[rawID])
+		delete(cfg.Providers, rawID)
+	}
+	if canonical, ok := cfg.Providers[id]; ok {
+		merged = mergeProviderConfig(merged, canonical)
+	}
+	cfg.Providers[id] = merged
+}
+
 // ApplyThreshold validates and sets a custom threshold for a provider on cfg.
 func ApplyThreshold(cfg *Config, providerName string, value float64, currency string) (string, error) {
 	if cfg == nil {
@@ -923,6 +972,10 @@ func ApplyThreshold(cfg *Config, providerName string, value float64, currency st
 
 	if cfg.Providers == nil {
 		cfg.Providers = make(map[string]ProviderConfig)
+	}
+	switch id {
+	case "africas_talking", "paystack", "flutterwave", "termii", "twilio", "mobilesasa", "brevo":
+		canonicalizeProviderKey(cfg, id)
 	}
 	pCfg := cfg.Providers[id]
 
@@ -1061,6 +1114,7 @@ func DeleteGlobalThreshold(providerName string) (string, bool, error) {
 	}
 
 	id := NormalizeProviderID(providerName)
+	canonicalizeProviderKey(cfg, id)
 	pCfg, exists := cfg.Providers[id]
 	if !exists || (pCfg.MinBalanceKES == 0 && pCfg.MinBalanceUSD == 0 && pCfg.MinUnits == 0 && pCfg.MinCredits == 0 && len(pCfg.WarnBelow) == 0 && len(pCfg.CriticalBelow) == 0) {
 		return id, false, nil
@@ -1135,6 +1189,7 @@ func DeleteLocalThreshold(dir, providerName string) (string, bool, error) {
 	}
 
 	id := NormalizeProviderID(providerName)
+	canonicalizeProviderKey(&cfg, id)
 	pCfg, exists := cfg.Providers[id]
 	if !exists || (pCfg.MinBalanceKES == 0 && pCfg.MinBalanceUSD == 0 && pCfg.MinUnits == 0 && pCfg.MinCredits == 0 && len(pCfg.WarnBelow) == 0 && len(pCfg.CriticalBelow) == 0) {
 		return id, false, nil
