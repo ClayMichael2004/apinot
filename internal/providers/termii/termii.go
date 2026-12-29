@@ -61,7 +61,7 @@ func (p *TermiiProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBa
 	}
 
 	baseURL := "https://api.ng.termii.com/api/get-balance"
-	if customBase, _ := cc.Resolver.ResolveFirst("TERMII_BASE_URL"); strings.HasPrefix(strings.ToLower(customBase), "https://") {
+	if customBase, _ := cc.Resolver.ResolveFirstNonSecret("TERMII_BASE_URL"); strings.HasPrefix(strings.ToLower(customBase), "https://") {
 		cleanBase := strings.TrimRight(customBase, "/")
 		if strings.HasSuffix(cleanBase, "/api/get-balance") {
 			baseURL = cleanBase
