@@ -238,17 +238,33 @@ func (r *SecretResolver) ResolvedSecrets() []string {
 }
 
 // Get resolves a key by checking host env first, then loaded .env map.
+// The resolved value is recorded as a secret so ScrubSecrets can mask it
+// wherever it might be echoed back in output.
 func (r *SecretResolver) Get(key string) string {
+	return r.get(key, true)
+}
+
+// GetNonSecret resolves a key like Get but does not record the value as a
+// secret. Use it for plain configuration values (an environment name, a
+// base URL) that diagnostics deliberately quote: recording them would make
+// ScrubSecrets redact the very value an error message asks the user to fix.
+func (r *SecretResolver) GetNonSecret(key string) string {
+	return r.get(key, false)
+}
+
+func (r *SecretResolver) get(key string, record bool) string {
 	if r == nil || strings.TrimSpace(key) == "" {
 		return ""
 	}
 	if val := os.Getenv(key); strings.TrimSpace(val) != "" {
 		clean := strings.TrimSpace(val)
-		r.recordSecret(clean)
+		if record {
+			r.recordSecret(clean)
+		}
 		return clean
 	}
 	clean := r.envMap[key]
-	if clean != "" {
+	if clean != "" && record {
 		r.recordSecret(clean)
 	}
 	return clean
@@ -286,6 +302,17 @@ func decodeStrictYAML(data []byte, out interface{}) error {
 func (r *SecretResolver) ResolveFirst(aliases ...string) (string, string) {
 	for _, alias := range aliases {
 		if val := r.Get(alias); val != "" {
+			return val, alias
+		}
+	}
+	return "", ""
+}
+
+// ResolveFirstNonSecret is ResolveFirst for plain configuration values that
+// must not be recorded as secrets (see GetNonSecret).
+func (r *SecretResolver) ResolveFirstNonSecret(aliases ...string) (string, string) {
+	for _, alias := range aliases {
+		if val := r.GetNonSecret(alias); val != "" {
 			return val, alias
 		}
 	}

@@ -62,7 +62,7 @@ func (p *DarajaProvider) CheckWithBaseURL(cc *providers.CheckContext, overrideBa
 	// Explicit YAML environment takes precedence over .env so multi-env named checks stay isolated.
 	envStr := strings.TrimSpace(cc.Config.Environment)
 	if envStr == "" {
-		envStr, _ = cc.Resolver.ResolveFirst("MPESA_ENV", "DARAJA_ENV")
+		envStr, _ = cc.Resolver.ResolveFirstNonSecret("MPESA_ENV", "DARAJA_ENV")
 	}
 	envDefaulted := false
 	cleanEnv := strings.ToLower(strings.TrimSpace(envStr))

@@ -316,6 +316,35 @@ func TestScrubSecrets(t *testing.T) {
 	}
 }
 
+// Plain configuration values (MPESA_ENV, TERMII_BASE_URL) are quoted back in
+// diagnostics, so resolving them must not record them as secrets; otherwise
+// ScrubSecrets redacts the very value the error asks the user to fix, e.g.
+// `unsupported daraja environment "[REDACTED]"`.
+func TestResolveFirstNonSecretNotScrubbed(t *testing.T) {
+	t.Setenv("MPESA_ENV", "staging")
+	t.Setenv("PAYSTACK_SECRET_KEY", "sk_live_SUPER_SECRET_VALUE_98765")
+	resolver := config.NewSecretResolver(t.TempDir())
+
+	envVal, _ := resolver.ResolveFirstNonSecret("MPESA_ENV", "DARAJA_ENV")
+	if envVal != "staging" {
+		t.Fatalf("expected resolved env value, got %q", envVal)
+	}
+	if _, alias := resolver.ResolveFirst("PAYSTACK_SECRET_KEY"); alias != "PAYSTACK_SECRET_KEY" {
+		t.Fatalf("expected secret alias to resolve, got %q", alias)
+	}
+
+	msg := config.ScrubSecrets(
+		`unsupported daraja environment "staging" (key sk_live_SUPER_SECRET_VALUE_98765)`,
+		resolver.ResolvedSecrets(),
+	)
+	if !strings.Contains(msg, `"staging"`) {
+		t.Fatalf("non-secret env value was scrubbed from diagnostic: %s", msg)
+	}
+	if strings.Contains(msg, "sk_live_SUPER_SECRET_VALUE_98765") {
+		t.Fatalf("secret value was not scrubbed: %s", msg)
+	}
+}
+
 func TestConfigAndEnvOptionsAndCurrencyThresholds(t *testing.T) {
 	fakeHome := t.TempDir()
 	t.Setenv("HOME", fakeHome)
