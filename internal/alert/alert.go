@@ -61,7 +61,7 @@ func NewManager(opts Options) *Manager {
 	}
 
 	return &Manager{
-		opts: opts,
+		opts:          opts,
 		client:        newWebhookClient(),
 		lastStatus:    lastStatus,
 		lastAlertTime: lastAlertTime,
