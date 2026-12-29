@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"strings"
 	"time"
 )
 
@@ -65,6 +66,7 @@ func dialValidatedWebhook(ctx context.Context, resolver webhookResolver, dial we
 		return dial(ctx, network, net.JoinHostPort(ip.String(), port))
 	}
 
+	explicitLocalhost := strings.EqualFold(strings.TrimSuffix(host, "."), "localhost")
 	addrs, err := resolver.LookupIPAddr(ctx, host)
 	if err != nil {
 		return nil, err
@@ -80,7 +82,7 @@ func dialValidatedWebhook(ctx context.Context, resolver webhookResolver, dial we
 			return nil, fmt.Errorf("webhook dial to %s blocked: DNS returned an invalid address", host)
 		}
 		ip = ip.Unmap()
-		if blockedWebhookIP(ip, true) {
+		if blockedWebhookIP(ip, !explicitLocalhost) || (explicitLocalhost && !ip.IsLoopback()) {
 			return nil, fmt.Errorf("webhook dial to %s blocked: DNS resolved to %s", host, ip)
 		}
 		ips = append(ips, ip)
