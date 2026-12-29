@@ -3,7 +3,6 @@ package alert
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -31,18 +30,7 @@ var webhookBackoff = []time.Duration{
 	750 * time.Millisecond,
 }
 
-var defaultWebhookClient = &http.Client{
-	Timeout: 5 * time.Second,
-	Transport: &http.Transport{
-		Proxy: http.ProxyFromEnvironment,
-		TLSClientConfig: &tls.Config{
-			MinVersion: tls.VersionTLS12,
-		},
-	},
-	CheckRedirect: func(*http.Request, []*http.Request) error {
-		return http.ErrUseLastResponse
-	},
-}
+var defaultWebhookClient = newWebhookClient()
 
 func detectWebhookPlatform(cleanURL string) string {
 	u, err := url.Parse(cleanURL)

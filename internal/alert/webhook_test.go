@@ -2,7 +2,10 @@ package alert
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
+	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -175,6 +178,173 @@ func TestSendWebhookUsesBuildVersionUserAgent(t *testing.T) {
 	}
 	if gotUA != "apinot-AlertEngine/0.1.4" {
 		t.Fatalf("User-Agent = %q, want %q", gotUA, "apinot-AlertEngine/0.1.4")
+	}
+}
+
+type fakeWebhookResolver struct {
+	answers []string
+	err     error
+	calls   int
+}
+
+func (r *fakeWebhookResolver) LookupIPAddr(_ context.Context, _ string) ([]net.IPAddr, error) {
+	r.calls++
+	if r.err != nil {
+		return nil, r.err
+	}
+	addrs := make([]net.IPAddr, 0, len(r.answers))
+	for _, answer := range r.answers {
+		addrs = append(addrs, net.IPAddr{IP: net.ParseIP(answer)})
+	}
+	return addrs, nil
+}
+
+type recordingWebhookDialer struct {
+	addresses []string
+}
+
+func (d *recordingWebhookDialer) dial(_ context.Context, _ string, address string) (net.Conn, error) {
+	d.addresses = append(d.addresses, address)
+	client, server := net.Pipe()
+	_ = server.Close()
+	return client, nil
+}
+
+func dialWebhookWithFakes(resolver *fakeWebhookResolver, dialer *recordingWebhookDialer, address string) (net.Conn, error) {
+	client := newWebhookClientWith(resolver, dialer.dial)
+	transport := client.Transport.(*http.Transport)
+	return transport.DialContext(context.Background(), "tcp", address)
+}
+
+func TestWebhookDialBlocksReboundAddresses(t *testing.T) {
+	tests := []struct {
+		name     string
+		resolved string
+	}{
+		{name: "cloud metadata IPv4", resolved: "169.254.169.254"},
+		{name: "link-local IPv4", resolved: "169.254.10.20"},
+		{name: "link-local IPv6", resolved: "fe80::1"},
+		{name: "cloud metadata IPv6", resolved: "fd00:ec2::254"},
+		{name: "Alibaba metadata IPv4", resolved: "100.100.100.200"},
+		{name: "unspecified IPv4", resolved: "0.0.0.0"},
+		{name: "unspecified IPv6", resolved: "::"},
+		{name: "multicast IPv4", resolved: "224.0.0.1"},
+		{name: "multicast IPv6", resolved: "ff02::1"},
+		{name: "loopback rebind IPv4", resolved: "127.0.0.1"},
+		{name: "loopback rebind IPv6", resolved: "::1"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			resolver := &fakeWebhookResolver{answers: []string{tc.resolved}}
+			dialer := &recordingWebhookDialer{}
+			conn, err := dialWebhookWithFakes(resolver, dialer, "hooks.example.com:443")
+			if err == nil {
+				_ = conn.Close()
+				t.Fatalf("expected dial to %s to be blocked", tc.resolved)
+			}
+			if len(dialer.addresses) != 0 {
+				t.Fatalf("dialer called for blocked address: %v", dialer.addresses)
+			}
+		})
+	}
+}
+
+func TestWebhookDialAllowsValidatedAddresses(t *testing.T) {
+	tests := []struct {
+		name     string
+		address  string
+		resolved []string
+		wantDial string
+	}{
+		{name: "public IPv4", address: "hooks.example.com:443", resolved: []string{"93.184.216.34"}, wantDial: "93.184.216.34:443"},
+		{name: "public IPv6", address: "hooks.example.com:443", resolved: []string{"2606:2800:220:1:248:1893:25c8:1946"}, wantDial: "[2606:2800:220:1:248:1893:25c8:1946]:443"},
+		{name: "RFC1918 10", address: "hooks.example.com:8443", resolved: []string{"10.0.0.5"}, wantDial: "10.0.0.5:8443"},
+		{name: "RFC1918 192.168", address: "hooks.example.com:8443", resolved: []string{"192.168.1.10"}, wantDial: "192.168.1.10:8443"},
+		{name: "explicit loopback", address: "127.0.0.1:8080", wantDial: "127.0.0.1:8080"},
+		{name: "explicit localhost", address: "localhost:8080", resolved: []string{"::1"}, wantDial: "[::1]:8080"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			resolver := &fakeWebhookResolver{answers: tc.resolved}
+			dialer := &recordingWebhookDialer{}
+			conn, err := dialWebhookWithFakes(resolver, dialer, tc.address)
+			if err != nil {
+				t.Fatalf("dial error: %v", err)
+			}
+			_ = conn.Close()
+			if len(dialer.addresses) != 1 || dialer.addresses[0] != tc.wantDial {
+				t.Fatalf("dialed %v, want [%s]", dialer.addresses, tc.wantDial)
+			}
+			if tc.resolved == nil && resolver.calls != 0 {
+				t.Fatalf("explicit IP should not use DNS, resolver calls = %d", resolver.calls)
+			}
+		})
+	}
+}
+
+func TestWebhookDialFailsClosed(t *testing.T) {
+	tests := []struct {
+		name     string
+		resolver *fakeWebhookResolver
+	}{
+		{name: "mixed public and metadata answers", resolver: &fakeWebhookResolver{answers: []string{"93.184.216.34", "169.254.169.254"}}},
+		{name: "resolver error", resolver: &fakeWebhookResolver{err: errors.New("DNS unavailable")}},
+		{name: "no answers", resolver: &fakeWebhookResolver{}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dialer := &recordingWebhookDialer{}
+			conn, err := dialWebhookWithFakes(tc.resolver, dialer, "hooks.example.com:443")
+			if err == nil {
+				_ = conn.Close()
+				t.Fatal("expected dial to fail closed")
+			}
+			if len(dialer.addresses) != 0 {
+				t.Fatalf("dialer called despite failed validation: %v", dialer.addresses)
+			}
+		})
+	}
+}
+
+func TestWebhookClientsShareDialProtection(t *testing.T) {
+	manager := NewManager(Options{})
+	clients := map[string]*http.Client{
+		"default": defaultWebhookClient,
+		"manager": manager.client,
+	}
+	for name, client := range clients {
+		if client.Timeout != 5*time.Second {
+			t.Fatalf("%s client timeout = %v, want 5s", name, client.Timeout)
+		}
+		transport, ok := client.Transport.(*http.Transport)
+		if !ok {
+			t.Fatalf("%s client transport = %T, want *http.Transport", name, client.Transport)
+		}
+		if transport.DialContext == nil {
+			t.Fatalf("%s client has no validating DialContext", name)
+		}
+		if transport.TLSClientConfig == nil || transport.TLSClientConfig.MinVersion != tls.VersionTLS12 {
+			t.Fatalf("%s client does not require TLS 1.2", name)
+		}
+		if client.CheckRedirect == nil || client.CheckRedirect(nil, nil) != http.ErrUseLastResponse {
+			t.Fatalf("%s client follows redirects", name)
+		}
+	}
+}
+
+func TestWebhookBlockedDialDoesNotLeakSecret(t *testing.T) {
+	orig := webhookBackoff
+	webhookBackoff = []time.Duration{time.Millisecond, time.Millisecond}
+	defer func() { webhookBackoff = orig }()
+
+	client := newWebhookClient()
+	client.Transport.(*http.Transport).Proxy = nil
+	err := SendWebhook(context.Background(), client, "http://169.254.169.254/super-secret-value?token=super-secret-value", model.ProviderResult{ID: "x", Name: "X", Status: model.StatusCritical})
+	if err == nil {
+		t.Fatal("expected metadata webhook dial to be blocked")
+	}
+	if strings.Contains(err.Error(), "super-secret-value") {
+		t.Fatalf("blocked webhook error leaked secret: %v", err)
 	}
 }
 
