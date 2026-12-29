@@ -112,6 +112,30 @@ func TestValidateWebhookURL(t *testing.T) {
 	}
 }
 
+// Webhook URLs embed secret tokens in their path/query, so a validation
+// error must never echo the raw URL back to the terminal or logs.
+func TestValidateWebhookURLErrorDoesNotEchoSecret(t *testing.T) {
+	cases := []string{
+		// Plain http to a remote host: rejected, but the token must not leak.
+		"http://hooks.slack.com/services/T000/B000/synthetic-secret-token?api_key=synthetic-query-secret",
+		// Unparseable URL (bad port): the wrapped parse error must not leak it either.
+		"https://hooks.slack.com:badport/services/T000/B000/synthetic-secret-token",
+		// Credentials in userinfo must not leak.
+		"http://user:synthetic-password@hooks.slack.com/services/T000/B000/synthetic-secret-token",
+	}
+	for _, raw := range cases {
+		err := config.ValidateWebhookURL(raw)
+		if err == nil {
+			t.Fatalf("expected ValidateWebhookURL to reject %q", raw)
+		}
+		for _, secret := range []string{"synthetic-secret-token", "synthetic-query-secret", "synthetic-password"} {
+			if strings.Contains(err.Error(), secret) {
+				t.Errorf("ValidateWebhookURL error leaked %q: %v", secret, err)
+			}
+		}
+	}
+}
+
 func TestDeleteWebhookDoesNotResurrectAndPermissions(t *testing.T) {
 	fakeHome := t.TempDir()
 	t.Setenv("HOME", fakeHome)
