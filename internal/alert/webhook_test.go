@@ -261,6 +261,7 @@ func TestWebhookDialAllowsValidatedAddresses(t *testing.T) {
 		{name: "RFC1918 10", address: "hooks.example.com:8443", resolved: []string{"10.0.0.5"}, wantDial: "10.0.0.5:8443"},
 		{name: "RFC1918 192.168", address: "hooks.example.com:8443", resolved: []string{"192.168.1.10"}, wantDial: "192.168.1.10:8443"},
 		{name: "explicit loopback", address: "127.0.0.1:8080", wantDial: "127.0.0.1:8080"},
+		{name: "explicit localhost", address: "localhost:8080", resolved: []string{"::1"}, wantDial: "[::1]:8080"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
