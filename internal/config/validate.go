@@ -521,7 +521,7 @@ func ValidateConfig(opts ValidateOptions) *ValidationReport {
 					addWarning("check."+targetName, fmt.Sprintf("%s (%s): missing credentials (%s)", targetName, normProv, strings.Join(missingDesc, "; ")))
 				}
 				if normProv == "daraja" && strings.TrimSpace(chk.Environment) == "" {
-					if envVal, _ := resolver.ResolveFirst("MPESA_ENV", "DARAJA_ENV"); envVal != "" {
+					if envVal, _ := resolver.ResolveFirstNonSecret("MPESA_ENV", "DARAJA_ENV"); envVal != "" {
 						validateProviderEnvironment("check."+targetName, normProv, envVal, addError)
 					}
 				}
@@ -575,7 +575,7 @@ func ValidateConfig(opts ValidateOptions) *ValidationReport {
 			}
 
 			if (readiness.Status == "ready" || readiness.Status == "missing") && id == "daraja" && strings.TrimSpace(pCfg.Environment) == "" {
-				if envVal, _ := resolver.ResolveFirst("MPESA_ENV", "DARAJA_ENV"); envVal != "" {
+				if envVal, _ := resolver.ResolveFirstNonSecret("MPESA_ENV", "DARAJA_ENV"); envVal != "" {
 					validateProviderEnvironment("provider."+id, id, envVal, addError)
 				}
 			}
