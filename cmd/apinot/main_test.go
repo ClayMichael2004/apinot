@@ -5,13 +5,18 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
 
 func buildTestBinary(t *testing.T) string {
 	t.Helper()
-	binPath := filepath.Join(t.TempDir(), "apinot")
+	binName := "apinot"
+	if runtime.GOOS == "windows" {
+		binName += ".exe"
+	}
+	binPath := filepath.Join(t.TempDir(), binName)
 	buildCmd := exec.Command("go", "build", "-o", binPath, ".")
 	if out, err := buildCmd.CombinedOutput(); err != nil {
 		t.Fatalf("failed to compile CLI binary: %v\n%s", err, string(out))
@@ -26,6 +31,12 @@ func runCLI(t *testing.T, binPath, workDir string, args ...string) (string, int)
 	cmd.Env = []string{
 		"PATH=" + os.Getenv("PATH"),
 		"HOME=" + workDir,
+		"USERPROFILE=" + workDir,
+	}
+	for _, key := range []string{"SYSTEMROOT", "TEMP", "TMP", "COMSPEC"} {
+		if val := os.Getenv(key); val != "" {
+			cmd.Env = append(cmd.Env, key+"="+val)
+		}
 	}
 	out, err := cmd.CombinedOutput()
 	if err == nil {

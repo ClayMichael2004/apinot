@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -183,8 +184,10 @@ func TestPersistentStateAcrossManagers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected state file %s to exist: %v", statePath, err)
 	}
-	if perm := info.Mode().Perm(); perm != 0600 {
-		t.Fatalf("expected state file permissions 0600, got %o", perm)
+	if runtime.GOOS != "windows" {
+		if perm := info.Mode().Perm(); perm != 0600 {
+			t.Fatalf("expected state file permissions 0600, got %o", perm)
+		}
 	}
 
 	// Run 2: fresh Manager instance (simulates next cron invocation 15m later) must suppress duplicate WARN
