@@ -25,8 +25,11 @@ type PersistedState struct {
 }
 
 // DefaultStatePath returns $XDG_STATE_HOME/apinot/state.json or ~/.local/state/apinot/state.json.
+// A relative XDG_STATE_HOME is ignored, as the XDG base directory
+// specification requires: it would otherwise put the state file under
+// whatever directory apinot happens to be run from.
 func DefaultStatePath() string {
-	if xdg := strings.TrimSpace(os.Getenv("XDG_STATE_HOME")); xdg != "" {
+	if xdg := strings.TrimSpace(os.Getenv("XDG_STATE_HOME")); filepath.IsAbs(xdg) {
 		return filepath.Join(xdg, "apinot", "state.json")
 	}
 	home, err := os.UserHomeDir()
