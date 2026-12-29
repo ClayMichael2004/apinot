@@ -53,7 +53,7 @@ is 0 whether or not a rule matches; read "matched" from the JSON output.`,
 		} else {
 			// Check if stdin is piped
 			if stat, err := os.Stdin.Stat(); err == nil && (stat.Mode()&os.ModeCharDevice) == 0 {
-				rawBytes, err := io.ReadAll(io.LimitReader(os.Stdin, maxExplainStdinBytes))
+				rawBytes, err := readExplainStdin(os.Stdin, cmd.ErrOrStderr())
 				if err != nil {
 					return fmt.Errorf("failed to read from stdin: %w", err)
 				}
@@ -126,6 +126,23 @@ is 0 whether or not a rule matches; read "matched" from the JSON output.`,
 
 		return nil
 	},
+}
+
+// readExplainStdin reads piped stdin up to the maxExplainStdinBytes safety
+// cap. It reads one byte past the cap so overflow is detected instead of
+// silently truncated: over-cap input is cut back to the cap and a warning is
+// written to warn (stderr in the CLI, never stdout, so piped output stays
+// clean). The warning names no input content, so it cannot echo secrets.
+func readExplainStdin(r io.Reader, warn io.Writer) ([]byte, error) {
+	rawBytes, err := io.ReadAll(io.LimitReader(r, maxExplainStdinBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(rawBytes) > maxExplainStdinBytes {
+		rawBytes = rawBytes[:maxExplainStdinBytes]
+		fmt.Fprintf(warn, "warning: apinot explain: stdin exceeded the 2 MiB limit and was truncated; only the first 2 MiB was searched — pipe the relevant snippet instead (e.g. tail -c 1048576 app.log | apinot explain)\n")
+	}
+	return rawBytes, nil
 }
 
 func isShortNumericCode(s string) bool {
@@ -318,6 +335,12 @@ var explainSecretNameRe = regexp.MustCompile(`(?i)(^|_)(api_?key|key|token|secre
 var (
 	inlineAuthHeaderRe = regexp.MustCompile(`(?i)\b((?:authorization\s*:\s*)?bearer\s+|authorization\s*:\s*basic\s+)([^\s"'<>]+)`)
 	inlineWebhookURLRe = regexp.MustCompile(`(?i)(https?://(?:[a-z0-9-]+\.)?(?:discord(?:app)?\.com/api/webhooks|hooks\.slack\.com/services)/)([^\s"'<>]+)`)
+	// inlineSecretAssignmentRe catches credential assignments in the forms
+	// logs actually carry them: provider headers ("apiKey: ...",
+	// "x-api-key: ...", "api-key: ...") and JSON snippets
+	// (`"api_key": "..."`). SanitizeError only recognises the query-string
+	// form ("api_key=..."), so without this the value was echoed back.
+	inlineSecretAssignmentRe = regexp.MustCompile(`(?i)\b((?:x-)?api[-_]?key|access[-_]?token|auth[-_]?token|token|secret|password|authorization)(\s*"?\s*[:=]\s*"?)([^\s"'<>&]+)`)
 )
 
 // scrubExplainInput returns the form of an explain input that may be echoed. A
@@ -329,6 +352,13 @@ func scrubExplainInput(raw, dir string) string {
 	scrubbed := config.ScrubSecrets(raw, collectExplainSecrets(dir))
 	scrubbed = config.SanitizeError(errors.New(scrubbed))
 	scrubbed = inlineAuthHeaderRe.ReplaceAllString(scrubbed, "${1}[REDACTED]")
+	scrubbed = inlineSecretAssignmentRe.ReplaceAllStringFunc(scrubbed, func(match string) string {
+		parts := inlineSecretAssignmentRe.FindStringSubmatch(match)
+		if parts[3] == "***" || parts[3] == "[REDACTED]" || strings.EqualFold(parts[3], "bearer") || strings.EqualFold(parts[3], "basic") {
+			return match // already masked by an earlier pass
+		}
+		return parts[1] + parts[2] + "[REDACTED]"
+	})
 	return inlineWebhookURLRe.ReplaceAllString(scrubbed, "${1}[REDACTED]")
 }
 

@@ -238,17 +238,33 @@ func (r *SecretResolver) ResolvedSecrets() []string {
 }
 
 // Get resolves a key by checking host env first, then loaded .env map.
+// The resolved value is recorded as a secret so ScrubSecrets can mask it
+// wherever it might be echoed back in output.
 func (r *SecretResolver) Get(key string) string {
+	return r.get(key, true)
+}
+
+// GetNonSecret resolves a key like Get but does not record the value as a
+// secret. Use it for plain configuration values (an environment name, a
+// base URL) that diagnostics deliberately quote: recording them would make
+// ScrubSecrets redact the very value an error message asks the user to fix.
+func (r *SecretResolver) GetNonSecret(key string) string {
+	return r.get(key, false)
+}
+
+func (r *SecretResolver) get(key string, record bool) string {
 	if r == nil || strings.TrimSpace(key) == "" {
 		return ""
 	}
 	if val := os.Getenv(key); strings.TrimSpace(val) != "" {
 		clean := strings.TrimSpace(val)
-		r.recordSecret(clean)
+		if record {
+			r.recordSecret(clean)
+		}
 		return clean
 	}
 	clean := r.envMap[key]
-	if clean != "" {
+	if clean != "" && record {
 		r.recordSecret(clean)
 	}
 	return clean
@@ -263,13 +279,40 @@ func decodeStrictYAML(data []byte, out interface{}) error {
 	if err := dec.Decode(out); err != nil && !errors.Is(err, io.EOF) {
 		return err
 	}
-	return nil
+	// Reject any further document instead of silently ignoring it: config
+	// after a "---" separator would otherwise never take effect, and a
+	// later save that rewrites the file would drop it entirely. Empty
+	// trailing documents (comments only) are harmless and allowed.
+	for {
+		var extra interface{}
+		err := dec.Decode(&extra)
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if extra != nil {
+			return fmt.Errorf("config must contain a single YAML document (found an extra document after '---')")
+		}
+	}
 }
 
 // ResolveFirst returns the first non-empty value among a list of candidate aliases.
 func (r *SecretResolver) ResolveFirst(aliases ...string) (string, string) {
 	for _, alias := range aliases {
 		if val := r.Get(alias); val != "" {
+			return val, alias
+		}
+	}
+	return "", ""
+}
+
+// ResolveFirstNonSecret is ResolveFirst for plain configuration values that
+// must not be recorded as secrets (see GetNonSecret).
+func (r *SecretResolver) ResolveFirstNonSecret(aliases ...string) (string, string) {
+	for _, alias := range aliases {
+		if val := r.GetNonSecret(alias); val != "" {
 			return val, alias
 		}
 	}
@@ -395,11 +438,17 @@ func LoadConfigFromPath(dir, configPath string) (*Config, error) {
 		return nil, fmt.Errorf("failed to load global config %s: %w", GetGlobalConfigPath(), err)
 	}
 	if globalCfg != nil {
-		for rawID, gp := range globalCfg.Providers {
+		seenGlobal := make(map[string]string, len(globalCfg.Providers))
+		for _, rawID := range sortedProviderKeys(globalCfg.Providers) {
+			gp := globalCfg.Providers[rawID]
 			id := NormalizeProviderID(rawID)
 			if !IsValidProviderID(id) {
 				return nil, fmt.Errorf("global config providers.%s: unknown provider", rawID)
 			}
+			if prevRaw, dup := seenGlobal[id]; dup {
+				return nil, fmt.Errorf("global config providers.%s: duplicate provider entry %q (conflicts with %q, both normalize to %q)", rawID, rawID, prevRaw, id)
+			}
+			seenGlobal[id] = rawID
 			merged.Providers[id] = mergeProviderConfig(merged.Providers[id], gp)
 		}
 		mergeWebhookConfig(&merged.Alerts.Webhook, globalCfg.Alerts.Webhook)
@@ -432,11 +481,17 @@ func LoadConfigFromPath(dir, configPath string) (*Config, error) {
 		merged.Version = localCfg.Version
 	}
 
-	for rawID, lp := range localCfg.Providers {
+	seenLocal := make(map[string]string, len(localCfg.Providers))
+	for _, rawID := range sortedProviderKeys(localCfg.Providers) {
+		lp := localCfg.Providers[rawID]
 		id := NormalizeProviderID(rawID)
 		if !IsValidProviderID(id) {
 			return nil, fmt.Errorf("providers.%s: unknown provider", rawID)
 		}
+		if prevRaw, dup := seenLocal[id]; dup {
+			return nil, fmt.Errorf("providers.%s: duplicate provider entry %q (conflicts with %q, both normalize to %q)", rawID, rawID, prevRaw, id)
+		}
+		seenLocal[id] = rawID
 		base := merged.Providers[id]
 		merged.Providers[id] = mergeProviderConfig(base, lp)
 		if lp.Enabled != nil && *lp.Enabled {
@@ -613,7 +668,9 @@ func isBlockedWebhookHost(host string) bool {
 }
 
 // ValidateWebhookURL ensures webhook URLs use HTTPS (or HTTP only on localhost/loopback)
-// and rejects cloud metadata / link-local endpoints.
+// and rejects cloud metadata / link-local endpoints. Errors never echo the
+// raw URL: webhook providers embed secret tokens in the path/query, and
+// callers print these errors next to a redacted URL.
 func ValidateWebhookURL(raw string) error {
 	clean := strings.TrimSpace(raw)
 	if clean == "" {
@@ -621,7 +678,8 @@ func ValidateWebhookURL(raw string) error {
 	}
 	u, err := url.ParseRequestURI(clean)
 	if err != nil {
-		return fmt.Errorf("invalid webhook URL: %w", err)
+		// The parse error embeds the full URL, so sanitize it instead of wrapping.
+		return fmt.Errorf("invalid webhook URL: %s", SanitizeWebhookError(err))
 	}
 	host := u.Hostname()
 	if host == "" {
@@ -635,7 +693,8 @@ func ValidateWebhookURL(raw string) error {
 		return nil
 	case "http":
 		if !isLoopbackHost(host) {
-			return fmt.Errorf("non-localhost webhook URL must use https:// (got %q)", clean)
+			// Scheme + host only: the path/query/userinfo may carry the secret token.
+			return fmt.Errorf("non-localhost webhook URL must use https:// (got %q)", u.Scheme+"://"+u.Host)
 		}
 		return nil
 	default:
@@ -909,6 +968,43 @@ func IsValidProviderID(id string) bool {
 	}
 }
 
+func sortedProviderKeys(m map[string]ProviderConfig) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// canonicalizeProviderKey folds any alias keys for id (e.g. "at") into the
+// canonical key, so threshold writes never leave two entries for one provider.
+// The canonical entry wins on conflicting fields.
+func canonicalizeProviderKey(cfg *Config, id string) {
+	if cfg == nil || len(cfg.Providers) == 0 {
+		return
+	}
+	var aliasKeys []string
+	for rawID := range cfg.Providers {
+		if rawID != id && NormalizeProviderID(rawID) == id {
+			aliasKeys = append(aliasKeys, rawID)
+		}
+	}
+	if len(aliasKeys) == 0 {
+		return
+	}
+	sort.Strings(aliasKeys)
+	merged := ProviderConfig{}
+	for _, rawID := range aliasKeys {
+		merged = mergeProviderConfig(merged, cfg.Providers[rawID])
+		delete(cfg.Providers, rawID)
+	}
+	if canonical, ok := cfg.Providers[id]; ok {
+		merged = mergeProviderConfig(merged, canonical)
+	}
+	cfg.Providers[id] = merged
+}
+
 // ApplyThreshold validates and sets a custom threshold for a provider on cfg.
 func ApplyThreshold(cfg *Config, providerName string, value float64, currency string) (string, error) {
 	if cfg == nil {
@@ -923,6 +1019,10 @@ func ApplyThreshold(cfg *Config, providerName string, value float64, currency st
 
 	if cfg.Providers == nil {
 		cfg.Providers = make(map[string]ProviderConfig)
+	}
+	switch id {
+	case "africas_talking", "paystack", "flutterwave", "termii", "twilio", "mobilesasa", "brevo":
+		canonicalizeProviderKey(cfg, id)
 	}
 	pCfg := cfg.Providers[id]
 
@@ -1061,6 +1161,7 @@ func DeleteGlobalThreshold(providerName string) (string, bool, error) {
 	}
 
 	id := NormalizeProviderID(providerName)
+	canonicalizeProviderKey(cfg, id)
 	pCfg, exists := cfg.Providers[id]
 	if !exists || (pCfg.MinBalanceKES == 0 && pCfg.MinBalanceUSD == 0 && pCfg.MinUnits == 0 && pCfg.MinCredits == 0 && len(pCfg.WarnBelow) == 0 && len(pCfg.CriticalBelow) == 0) {
 		return id, false, nil
@@ -1135,6 +1236,7 @@ func DeleteLocalThreshold(dir, providerName string) (string, bool, error) {
 	}
 
 	id := NormalizeProviderID(providerName)
+	canonicalizeProviderKey(&cfg, id)
 	pCfg, exists := cfg.Providers[id]
 	if !exists || (pCfg.MinBalanceKES == 0 && pCfg.MinBalanceUSD == 0 && pCfg.MinUnits == 0 && pCfg.MinCredits == 0 && len(pCfg.WarnBelow) == 0 && len(pCfg.CriticalBelow) == 0) {
 		return id, false, nil
