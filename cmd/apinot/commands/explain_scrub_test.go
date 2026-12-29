@@ -59,6 +59,10 @@ func TestExplainNonJSONUnmatchedScrubsInlineCredentials(t *testing.T) {
 		{"basic header", "zzz-no-such-rule Authorization: Basic dXNlcjpzeW50aGV0aWM=", "dXNlcjpzeW50aGV0aWM="},
 		{"discord webhook", "zzz-no-such-rule https://discord.com/api/webhooks/123456/synthetic-webhook-token", "synthetic-webhook-token"},
 		{"slack webhook", "zzz-no-such-rule https://hooks.slack.com/services/T00SYNTH/B00SYNTH/synthetic-token", "synthetic-token"},
+		{"apikey header", "zzz-no-such-rule apiKey: synthetic-at-secret", "synthetic-at-secret"},
+		{"x-api-key header", "zzz-no-such-rule x-api-key: synthetic-openai-secret", "synthetic-openai-secret"},
+		{"api-key header", "zzz-no-such-rule api-key: synthetic-brevo-secret", "synthetic-brevo-secret"},
+		{"json api_key", `zzz-no-such-rule {"api_key": "synthetic-json-secret"}`, "synthetic-json-secret"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out := terminalExplain(t, tc.input)

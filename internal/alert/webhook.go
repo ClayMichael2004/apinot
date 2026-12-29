@@ -75,11 +75,20 @@ func webhookRetryDelay(resp *http.Response, fallback time.Duration) time.Duratio
 	}
 	if ra := strings.TrimSpace(resp.Header.Get("Retry-After")); ra != "" {
 		if secs, err := strconv.Atoi(ra); err == nil && secs > 0 {
-			d := time.Duration(secs) * time.Second
-			if d > 5*time.Second {
-				d = 5 * time.Second
+			if secs > 5 {
+				return 5 * time.Second
 			}
-			return d
+			return time.Duration(secs) * time.Second
+		}
+		// RFC 9110 also allows an HTTP-date; honour it (capped) instead of
+		// retrying after only the short fallback backoff.
+		if when, err := http.ParseTime(ra); err == nil {
+			if d := time.Until(when); d > 0 {
+				if d > 5*time.Second {
+					return 5 * time.Second
+				}
+				return d
+			}
 		}
 	}
 	return fallback
