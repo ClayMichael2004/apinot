@@ -53,7 +53,7 @@ is 0 whether or not a rule matches; read "matched" from the JSON output.`,
 		} else {
 			// Check if stdin is piped
 			if stat, err := os.Stdin.Stat(); err == nil && (stat.Mode()&os.ModeCharDevice) == 0 {
-				rawBytes, err := io.ReadAll(io.LimitReader(os.Stdin, maxExplainStdinBytes))
+				rawBytes, err := readExplainStdin(os.Stdin, cmd.ErrOrStderr())
 				if err != nil {
 					return fmt.Errorf("failed to read from stdin: %w", err)
 				}
@@ -126,6 +126,23 @@ is 0 whether or not a rule matches; read "matched" from the JSON output.`,
 
 		return nil
 	},
+}
+
+// readExplainStdin reads piped stdin up to the maxExplainStdinBytes safety
+// cap. It reads one byte past the cap so overflow is detected instead of
+// silently truncated: over-cap input is cut back to the cap and a warning is
+// written to warn (stderr in the CLI, never stdout, so piped output stays
+// clean). The warning names no input content, so it cannot echo secrets.
+func readExplainStdin(r io.Reader, warn io.Writer) ([]byte, error) {
+	rawBytes, err := io.ReadAll(io.LimitReader(r, maxExplainStdinBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(rawBytes) > maxExplainStdinBytes {
+		rawBytes = rawBytes[:maxExplainStdinBytes]
+		fmt.Fprintf(warn, "warning: apinot explain: stdin exceeded the 2 MiB limit and was truncated; only the first 2 MiB was searched — pipe the relevant snippet instead (e.g. tail -c 1048576 app.log | apinot explain)\n")
+	}
+	return rawBytes, nil
 }
 
 func isShortNumericCode(s string) bool {
