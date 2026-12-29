@@ -265,6 +265,36 @@ func TestStrictYAMLKnownFieldsAndExampleValid(t *testing.T) {
 	}
 }
 
+func TestStrictYAMLRejectsSecondDocument(t *testing.T) {
+	fakeHome := t.TempDir()
+	t.Setenv("HOME", fakeHome)
+	projDir := t.TempDir()
+
+	// A second YAML document must not be silently ignored: everything after
+	// the "---" separator (here a threshold override) would otherwise never
+	// take effect, and a later threshold save would drop it from the file.
+	multiDoc := "version: 1\nproviders:\n  twilio:\n    min_balance_usd: 5\n---\nproviders:\n  twilio:\n    min_balance_usd: 99\n"
+	if err := os.WriteFile(filepath.Join(projDir, ".apinot.yaml"), []byte(multiDoc), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := config.LoadConfig(projDir); err == nil {
+		t.Fatalf("expected strict YAML parser to reject a second document instead of silently ignoring it")
+	}
+
+	// A single document with an explicit document marker still parses.
+	singleDoc := "---\nversion: 1\nproviders:\n  twilio:\n    min_balance_usd: 7\n"
+	if err := os.WriteFile(filepath.Join(projDir, ".apinot.yaml"), []byte(singleDoc), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.LoadConfig(projDir)
+	if err != nil {
+		t.Fatalf("expected single-document config to parse, got: %v", err)
+	}
+	if got := cfg.Providers["twilio"].MinBalanceUSD; got != 7 {
+		t.Fatalf("expected twilio min_balance_usd 7, got %v", got)
+	}
+}
+
 func TestScrubSecrets(t *testing.T) {
 	dir := t.TempDir()
 	secretVal := "sk_live_SUPER_SECRET_VALUE_98765"

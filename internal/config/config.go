@@ -263,7 +263,23 @@ func decodeStrictYAML(data []byte, out interface{}) error {
 	if err := dec.Decode(out); err != nil && !errors.Is(err, io.EOF) {
 		return err
 	}
-	return nil
+	// Reject any further document instead of silently ignoring it: config
+	// after a "---" separator would otherwise never take effect, and a
+	// later save that rewrites the file would drop it entirely. Empty
+	// trailing documents (comments only) are harmless and allowed.
+	for {
+		var extra interface{}
+		err := dec.Decode(&extra)
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if extra != nil {
+			return fmt.Errorf("config must contain a single YAML document (found an extra document after '---')")
+		}
+	}
 }
 
 // ResolveFirst returns the first non-empty value among a list of candidate aliases.
