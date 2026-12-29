@@ -318,6 +318,12 @@ var explainSecretNameRe = regexp.MustCompile(`(?i)(^|_)(api_?key|key|token|secre
 var (
 	inlineAuthHeaderRe = regexp.MustCompile(`(?i)\b((?:authorization\s*:\s*)?bearer\s+|authorization\s*:\s*basic\s+)([^\s"'<>]+)`)
 	inlineWebhookURLRe = regexp.MustCompile(`(?i)(https?://(?:[a-z0-9-]+\.)?(?:discord(?:app)?\.com/api/webhooks|hooks\.slack\.com/services)/)([^\s"'<>]+)`)
+	// inlineSecretAssignmentRe catches credential assignments in the forms
+	// logs actually carry them: provider headers ("apiKey: ...",
+	// "x-api-key: ...", "api-key: ...") and JSON snippets
+	// (`"api_key": "..."`). SanitizeError only recognises the query-string
+	// form ("api_key=..."), so without this the value was echoed back.
+	inlineSecretAssignmentRe = regexp.MustCompile(`(?i)\b((?:x-)?api[-_]?key|access[-_]?token|auth[-_]?token|token|secret|password|authorization)(\s*"?\s*[:=]\s*"?)([^\s"'<>&]+)`)
 )
 
 // scrubExplainInput returns the form of an explain input that may be echoed. A
@@ -329,6 +335,13 @@ func scrubExplainInput(raw, dir string) string {
 	scrubbed := config.ScrubSecrets(raw, collectExplainSecrets(dir))
 	scrubbed = config.SanitizeError(errors.New(scrubbed))
 	scrubbed = inlineAuthHeaderRe.ReplaceAllString(scrubbed, "${1}[REDACTED]")
+	scrubbed = inlineSecretAssignmentRe.ReplaceAllStringFunc(scrubbed, func(match string) string {
+		parts := inlineSecretAssignmentRe.FindStringSubmatch(match)
+		if parts[3] == "***" || parts[3] == "[REDACTED]" || strings.EqualFold(parts[3], "bearer") || strings.EqualFold(parts[3], "basic") {
+			return match // already masked by an earlier pass
+		}
+		return parts[1] + parts[2] + "[REDACTED]"
+	})
 	return inlineWebhookURLRe.ReplaceAllString(scrubbed, "${1}[REDACTED]")
 }
 

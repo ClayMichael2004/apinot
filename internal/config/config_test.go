@@ -492,3 +492,74 @@ func TestQAConfigAndSecurityRegressions(t *testing.T) {
 		t.Fatalf("expected GBP default warn 5.0 (not KES 5000), got %v", w)
 	}
 }
+
+func TestLoadConfigRejectsDuplicateProviderAliases(t *testing.T) {
+	fakeHome := t.TempDir()
+	t.Setenv("HOME", fakeHome)
+	projDir := t.TempDir()
+	dupYAML := "version: 1\nproviders:\n  at:\n    min_balance_kes: 111\n  africas_talking:\n    min_balance_kes: 222\n"
+	if err := os.WriteFile(filepath.Join(projDir, ".apinot.yaml"), []byte(dupYAML), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := config.LoadConfig(projDir); err == nil {
+		t.Fatalf("expected duplicate provider aliases in local config to fail")
+	} else if !strings.Contains(err.Error(), "duplicate provider entry") {
+		t.Fatalf("expected duplicate provider entry error, got: %v", err)
+	}
+	globalDir := filepath.Join(fakeHome, ".config", "apinot")
+	if err := os.MkdirAll(globalDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(globalDir, "config.yaml"), []byte(dupYAML), 0644); err != nil {
+		t.Fatal(err)
+	}
+	emptyProj := t.TempDir()
+	if _, err := config.LoadConfig(emptyProj); err == nil {
+		t.Fatalf("expected duplicate provider aliases in global config to fail")
+	} else if !strings.Contains(err.Error(), "duplicate provider entry") {
+		t.Fatalf("expected duplicate provider entry error, got: %v", err)
+	}
+}
+
+func TestThresholdCommandsCanonicalizeProviderAlias(t *testing.T) {
+	fakeHome := t.TempDir()
+	t.Setenv("HOME", fakeHome)
+	projDir := t.TempDir()
+	aliasYAML := "version: 1\nproviders:\n  at:\n    min_balance_kes: 111\n    api_key_env: CUSTOM_AT_KEY\n"
+	if err := os.WriteFile(filepath.Join(projDir, ".apinot.yaml"), []byte(aliasYAML), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := config.SaveLocalThreshold(projDir, "at", 333, ""); err != nil {
+		t.Fatalf("SaveLocalThreshold failed: %v", err)
+	}
+	cfg, err := config.LoadConfig(projDir)
+	if err != nil {
+		t.Fatalf("LoadConfig after SaveLocalThreshold failed: %v", err)
+	}
+	if got := cfg.Providers["africas_talking"].MinBalanceKES; got != 333 {
+		t.Fatalf("expected saved threshold 333, got %v", got)
+	}
+	if got := cfg.Providers["africas_talking"].APIKeyEnv; got != "CUSTOM_AT_KEY" {
+		t.Fatalf("expected alias entry fields to be preserved, api_key_env=%q", got)
+	}
+	if err := os.WriteFile(filepath.Join(projDir, ".apinot.yaml"), []byte(aliasYAML), 0644); err != nil {
+		t.Fatal(err)
+	}
+	_, deleted, err := config.DeleteLocalThreshold(projDir, "at")
+	if err != nil {
+		t.Fatalf("DeleteLocalThreshold failed: %v", err)
+	}
+	if !deleted {
+		t.Fatalf("expected DeleteLocalThreshold to remove alias-key threshold")
+	}
+	cfg, err = config.LoadConfig(projDir)
+	if err != nil {
+		t.Fatalf("LoadConfig after DeleteLocalThreshold failed: %v", err)
+	}
+	if got := cfg.Providers["africas_talking"].MinBalanceKES; got != 500 {
+		t.Fatalf("expected threshold to revert to default 500, got %v", got)
+	}
+	if got := cfg.Providers["africas_talking"].APIKeyEnv; got != "CUSTOM_AT_KEY" {
+		t.Fatalf("expected non-threshold fields to survive delete, api_key_env=%q", got)
+	}
+}

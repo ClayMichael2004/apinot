@@ -17,6 +17,7 @@ var (
 	flagConfigDir          string
 	flagConfigCurrency     string
 	flagConfigClearAll     bool
+	flagConfigGetJSON      bool
 	flagValidateConfigPath string
 	flagValidateDir        string
 	flagValidateEnvFile    string
@@ -239,6 +240,25 @@ var configClearCmd = &cobra.Command{
 	},
 }
 
+type configGetJSONWebhook struct {
+	Name        string `json:"name"`
+	RedactedURL string `json:"redacted_url"`
+	Source      string `json:"source,omitempty"`
+}
+
+type configGetJSONThreshold struct {
+	Provider string `json:"provider"`
+	Display  string `json:"display"`
+	Source   string `json:"source"`
+}
+
+type configGetJSONOutput struct {
+	GlobalConfigPath string                   `json:"global_config_path"`
+	GlobalWebhooks   []configGetJSONWebhook   `json:"global_webhooks"`
+	ProjectWebhooks  []configGetJSONWebhook   `json:"project_webhooks"`
+	Thresholds       []configGetJSONThreshold `json:"thresholds"`
+}
+
 var configGetCmd = &cobra.Command{
 	Use:     "get",
 	Aliases: []string{"show", "list", "ls"},
@@ -265,11 +285,9 @@ var configGetCmd = &cobra.Command{
 		}
 		resolver, _ := config.NewSecretResolverWithOptions(dir, "", false)
 
-		fmt.Printf("Global Config: %s\n\n", path)
-		if globalCfg == nil || (len(globalCfg.Alerts.Webhook.URLs) == 0 && globalCfg.Alerts.Webhook.URL == "") {
-			fmt.Println("Saved Global Webhooks: (none)")
-		} else {
-			fmt.Println("Configured Global Webhooks (all receive alerts simultaneously):")
+		globalHooks := make([]configGetJSONWebhook, 0)
+		var rawSecrets []string
+		if globalCfg != nil {
 			if len(globalCfg.Alerts.Webhook.URLs) > 0 {
 				names := make([]string, 0, len(globalCfg.Alerts.Webhook.URLs))
 				for name := range globalCfg.Alerts.Webhook.URLs {
@@ -277,34 +295,90 @@ var configGetCmd = &cobra.Command{
 				}
 				sort.Strings(names)
 				for _, name := range names {
-					fmt.Printf("  • %-12s : %s\n", name, config.Redact(globalCfg.Alerts.Webhook.URLs[name]))
+					raw := globalCfg.Alerts.Webhook.URLs[name]
+					rawSecrets = append(rawSecrets, raw)
+					globalHooks = append(globalHooks, configGetJSONWebhook{
+						Name:        name,
+						RedactedURL: config.Redact(raw),
+					})
 				}
 			} else if globalCfg.Alerts.Webhook.URL != "" {
-				fmt.Printf("  • %-12s : %s\n", "default", config.Redact(globalCfg.Alerts.Webhook.URL))
+				raw := globalCfg.Alerts.Webhook.URL
+				rawSecrets = append(rawSecrets, raw)
+				globalHooks = append(globalHooks, configGetJSONWebhook{
+					Name:        "default",
+					RedactedURL: config.Redact(raw),
+				})
 			}
 		}
 
-		// Show any active local .apinot.yaml or .env webhooks too
+		projectHooks := make([]configGetJSONWebhook, 0)
 		if localHooks := config.ResolveWebhooks("", localCfg, resolver); len(localHooks) > 0 {
-			var extraHooks []config.ResolvedWebhook
 			for _, h := range localHooks {
 				if h.Source != "global config" {
-					extraHooks = append(extraHooks, h)
+					rawSecrets = append(rawSecrets, h.URL)
+					projectHooks = append(projectHooks, configGetJSONWebhook{
+						Name:        h.Name,
+						RedactedURL: config.Redact(h.URL),
+						Source:      h.Source,
+					})
 				}
 			}
-			if len(extraHooks) > 0 {
-				fmt.Println("\nActive Project / Env Webhooks:")
-				for _, h := range extraHooks {
-					fmt.Printf("  • %-12s : %s [%s]\n", h.Name, config.Redact(h.URL), h.Source)
+			sort.Slice(projectHooks, func(i, j int) bool {
+				if projectHooks[i].Name != projectHooks[j].Name {
+					return projectHooks[i].Name < projectHooks[j].Name
 				}
-			}
+				return projectHooks[i].Source < projectHooks[j].Source
+			})
 		}
 
-		fmt.Println("\nBalance Thresholds (active in current directory):")
+		thresholds := make([]configGetJSONThreshold, 0, len(config.BalanceProviderOrder))
 		for _, id := range config.BalanceProviderOrder {
 			pCfg := effectiveCfg.Providers[id]
 			formatted, sourceTag := config.FormatThresholdWithSource(id, pCfg, globalCfg, localCfg)
-			fmt.Printf("  • %-16s : %-28s [%s]\n", id, formatted, sourceTag)
+			thresholds = append(thresholds, configGetJSONThreshold{
+				Provider: id,
+				Display:  formatted,
+				Source:   sourceTag,
+			})
+		}
+
+		out := cmd.OutOrStdout()
+		if flagConfigGetJSON {
+			payload := configGetJSONOutput{
+				GlobalConfigPath: path,
+				GlobalWebhooks:   globalHooks,
+				ProjectWebhooks:  projectHooks,
+				Thresholds:       thresholds,
+			}
+			encoded, err := json.MarshalIndent(payload, "", "  ")
+			if err != nil {
+				return err
+			}
+			_, err = fmt.Fprintln(out, config.ScrubSecrets(string(encoded), rawSecrets))
+			return err
+		}
+
+		fmt.Fprintf(out, "Global Config: %s\n\n", path)
+		if len(globalHooks) == 0 {
+			fmt.Fprintln(out, "Saved Global Webhooks: (none)")
+		} else {
+			fmt.Fprintln(out, "Configured Global Webhooks (all receive alerts simultaneously):")
+			for _, h := range globalHooks {
+				fmt.Fprintf(out, "  • %-12s : %s\n", h.Name, h.RedactedURL)
+			}
+		}
+
+		if len(projectHooks) > 0 {
+			fmt.Fprintln(out, "\nActive Project / Env Webhooks:")
+			for _, h := range projectHooks {
+				fmt.Fprintf(out, "  • %-12s : %s [%s]\n", h.Name, h.RedactedURL, h.Source)
+			}
+		}
+
+		fmt.Fprintln(out, "\nBalance Thresholds (active in current directory):")
+		for _, th := range thresholds {
+			fmt.Fprintf(out, "  • %-16s : %-28s [%s]\n", th.Provider, th.Display, th.Source)
 		}
 
 		return nil
@@ -585,6 +659,7 @@ func init() {
 	configUnsetCmd.Flags().StringVarP(&flagConfigDir, "dir", "d", ".", "Project directory when using --local")
 
 	configGetCmd.Flags().StringVarP(&flagConfigDir, "dir", "d", ".", "Project directory to evaluate effective thresholds")
+	configGetCmd.Flags().BoolVarP(&flagConfigGetJSON, "json", "j", false, "Print the configuration summary as JSON")
 	configClearCmd.Flags().BoolVar(&flagConfigClearAll, "all", false, "Also reset all custom global thresholds to built-in defaults")
 
 	configValidateCmd.Flags().StringVarP(&flagValidateConfigPath, "config", "c", "", "Path to a specific .apinot.yaml file")
