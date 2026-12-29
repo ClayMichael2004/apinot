@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ClayMichael2004/apinot/internal/buildinfo"
 	"github.com/ClayMichael2004/apinot/internal/config"
 	"github.com/ClayMichael2004/apinot/internal/model"
 )
@@ -143,7 +144,7 @@ func SendWebhookEvent(ctx context.Context, client *http.Client, webhookURL strin
 		}
 
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("User-Agent", "apinot-AlertEngine/0.1.0")
+		req.Header.Set("User-Agent", buildinfo.AlertUserAgent())
 
 		resp, doErr := client.Do(req)
 		if doErr != nil {

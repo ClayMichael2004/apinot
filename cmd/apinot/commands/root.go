@@ -4,6 +4,8 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
+
+	"github.com/ClayMichael2004/apinot/internal/buildinfo"
 )
 
 // ExitError carries an explicit process exit code while allowing deferred cleanups to run.
@@ -43,6 +45,7 @@ Wasiliana, and OpenAI.`,
 
 // Execute runs the Cobra CLI.
 func Execute(version string) error {
+	buildinfo.SetVersion(version)
 	appVersion = version
 	rootCmd.Version = version
 	return rootCmd.Execute()
