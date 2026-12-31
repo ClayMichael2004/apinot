@@ -22,6 +22,7 @@ When `apinot check` or `apinot watch` runs, outbound HTTP/TLS requests are sent 
 | M-Pesa Daraja | `https://api.safaricom.co.ke` / `https://sandbox.safaricom.co.ke` |
 | Wasiliana | `https://api.wasiliana.com` |
 | OpenAI | `https://api.openai.com` |
+| Google Gemini | `https://generativelanguage.googleapis.com` |
 | User Alerts | Only webhook URLs configured via `--webhook`, `APINOT_WEBHOOK_URL`, `.apinot.yaml`, or `~/.config/apinot/config.yaml` |
 
 - **No network calls on dry-run:** Run `apinot check --dry-run` to inspect which providers would be checked locally without opening any sockets.
