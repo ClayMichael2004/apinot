@@ -13,7 +13,7 @@ apinot is a local-first, zero-trust developer watchdog and error translator desi
 ### 1.1 Architectural Philosophy: "Truth Over Comfort"
 Unlike tools that guess or scrape dashboards, apinot operates on two strict, non-negotiable operational modes:
 1. **Mode A (Live Balance Trackers):** Only for providers that expose a verified programmatic balance/units endpoint. Exact numbers and remaining credits are surfaced.
-2. **Mode B & C (Health, Auth & Rate-Limit Probes):** For providers that do not have balance APIs (e.g. OpenAI, Wasiliana, Gmail SMTP, M-Pesa Daraja). apinot explicitly verifies credential validity, token generation, gateway reachability, and rate-limit headers without fabricating quota metrics.
+2. **Mode B & C (Health, Auth & Rate-Limit Probes):** For providers that do not have balance APIs (e.g. OpenAI, Resend, Wasiliana, Gmail SMTP, M-Pesa Daraja). apinot explicitly verifies credential validity, token generation, gateway reachability, and rate-limit headers without fabricating quota metrics.
 
 ### 1.2 System Topology
 

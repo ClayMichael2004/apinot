@@ -80,7 +80,7 @@ templ Page() {
 							Live Balance &amp; Health Info
 						</h3>
 						<p class="text-xs sm:text-sm text-gray-400">
-							Live prepaid balances (7 platforms) and credential or gateway health checks (4 platforms) via
+							Live prepaid balances (7 platforms) and credential or gateway health checks (5 platforms) via
 							<code class="font-mono text-gray-200">apinot check</code>
 						</p>
 					</div>
@@ -138,6 +138,11 @@ templ Page() {
 
 						<div class="bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow">
 							@GeminiLogo()
+							<span class="text-[11px] font-medium text-gray-500">Health Check</span>
+						</div>
+
+						<div class="bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow">
+							@ResendLogo()
 							<span class="text-[11px] font-medium text-gray-500">Health Check</span>
 						</div>
 					</div>
