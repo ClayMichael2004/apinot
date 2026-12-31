@@ -175,6 +175,36 @@ func TestWebHandlerSecurityAndOfflineAssets(t *testing.T) {
 		}
 	}
 
+	for _, snippet := range []string{
+		`<a href="#main-content"`,
+		`Skip to main content`,
+		`id="main-content"`,
+		`tabindex="-1"`,
+		`<button`,
+		`type="button"`,
+		`aria-haspopup="true"`,
+		`aria-expanded="false"`,
+		`aria-controls="docs-menu"`,
+		`id="docs-menu"`,
+		`id="copy-status"`,
+		`role="status"`,
+		`aria-live="polite"`,
+		`Copied command to clipboard`,
+	} {
+		if !strings.Contains(homeBody, snippet) {
+			t.Fatalf("GET / missing accessibility snippet %q", snippet)
+		}
+	}
+	if strings.Contains(homeBody, `role="button"`) {
+		t.Fatalf("GET / Docs trigger must be a native <button>, not role=\"button\"")
+	}
+	stylesCSS := cssRec.Body.String()
+	for _, snippet := range []string{`.sr-only{`, `.focus\:not-sr-only:focus{`} {
+		if !strings.Contains(stylesCSS, snippet) {
+			t.Fatalf("GET /assets/styles.css missing accessibility utility %q", snippet)
+		}
+	}
+
 	learnReq := httptest.NewRequest(http.MethodGet, "/learn", nil)
 	learnRec := httptest.NewRecorder()
 	h.ServeHTTP(learnRec, learnReq)

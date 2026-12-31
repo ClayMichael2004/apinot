@@ -12,6 +12,7 @@ templ Layout(title string) {
 	<link rel="stylesheet" href={ StylesCSSURL() }/>
 </head>
 <body class="bg-go-dark text-white antialiased min-h-screen flex flex-col">
+	<a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-[#0f2d52] focus:text-white focus:px-4 focus:py-2 focus:rounded focus:outline focus:outline-2 focus:outline-[#29b6f6]">Skip to main content</a>
 
 	<!-- Top Navigation Bar -->
 	<header class="bg-go-blue border-b border-[#0b2240]">
@@ -32,18 +33,18 @@ templ Layout(title string) {
 				<a href="/learn" class="h-16 flex items-center hover:text-[#29b6f6] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#29b6f6] focus-visible:outline-offset-2 rounded-sm">Learn</a>
 
 				<div class="relative group h-16 flex items-center">
-					<span
-						tabindex="0"
-						role="button"
+					<button
+						type="button"
 						aria-haspopup="true"
 						aria-expanded="false"
+						aria-controls="docs-menu"
 						data-action="toggle-docs-menu"
 						class="h-16 px-4 flex items-center gap-1.5 cursor-pointer select-none transition-colors group-hover:bg-[#1f2229] group-hover:text-[#4fc3f7] group-focus-within:bg-[#1f2229] group-focus-within:text-[#4fc3f7] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#29b6f6] focus-visible:outline-offset-[-2px]"
 					>
 						<span>Docs</span>
 						<svg class="w-2.5 h-2.5 fill-current" viewBox="0 0 10 6" aria-hidden="true"><path d="M0 0l5 6 5-6H0z"></path></svg>
-					</span>
-					<div class="docs-menu hidden group-hover:block group-focus-within:block absolute right-0 top-full w-[300px] sm:w-[480px] z-50">
+					</button>
+					<div id="docs-menu" class="docs-menu hidden group-hover:block group-focus-within:block absolute right-0 top-full w-[300px] sm:w-[480px] z-50">
 						<div class="bg-[#1f2229] text-white shadow-2xl border-t-0 border border-[#2f333d] px-6 py-6 sm:px-7 sm:py-7">
 							<div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
 								<a href="/docs/user-manual" class="group/item block focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4fc3f7] rounded-sm">
@@ -68,11 +69,13 @@ templ Layout(title string) {
 		</div>
 	</header>
 
-	<main class="flex-1">
+	<main id="main-content" tabindex="-1" class="flex-1">
 		{ children... }
 	</main>
 
 	@FooterSection()
+
+	<div id="copy-status" class="sr-only" role="status" aria-live="polite"></div>
 
 	<script>
 		(function() {
@@ -162,6 +165,14 @@ templ Layout(title string) {
 					if (copySvg) copySvg.classList.add('hidden');
 					if (checkSvg) checkSvg.classList.remove('hidden');
 					copyBtn.setAttribute('aria-label', 'Copied');
+					var status = document.getElementById('copy-status');
+					if (status) {
+						status.textContent = 'Copied command to clipboard';
+						if (window.__apinotCopyStatusTimer) clearTimeout(window.__apinotCopyStatusTimer);
+						window.__apinotCopyStatusTimer = setTimeout(function() {
+							status.textContent = '';
+						}, 1500);
+					}
 					setTimeout(function() {
 						if (checkSvg) checkSvg.classList.add('hidden');
 						if (copySvg) copySvg.classList.remove('hidden');
