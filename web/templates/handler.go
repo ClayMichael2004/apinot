@@ -18,11 +18,15 @@ import (
 //go:embed assets/styles.css
 var embeddedStylesCSS []byte
 
+//go:embed assets/app.js
+var embeddedAppJS []byte
+
 //go:embed assets/logos/*.webp
 var embeddedLogosFS embed.FS
 
 var (
 	stylesCSSHash  string
+	appJSHash      string
 	logoFileHashes = make(map[string]string)
 )
 
@@ -33,6 +37,7 @@ func shortSHA256(data []byte) string {
 
 func init() {
 	stylesCSSHash = shortSHA256(embeddedStylesCSS)
+	appJSHash = shortSHA256(embeddedAppJS)
 	if entries, err := fs.ReadDir(embeddedLogosFS, "assets/logos"); err == nil {
 		for _, entry := range entries {
 			if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".webp") {
@@ -51,6 +56,14 @@ func StylesCSSURL() string {
 		return "/assets/styles.css"
 	}
 	return "/assets/styles.css?v=" + stylesCSSHash
+}
+
+// AppJSURL returns a cache-busted path to the embedded Web UI script.
+func AppJSURL() string {
+	if appJSHash == "" {
+		return "/assets/app.js"
+	}
+	return "/assets/app.js?v=" + appJSHash
 }
 
 // LogoURL returns a cache-busted path to an embedded provider WebP logo.
@@ -73,6 +86,11 @@ func NewWebHandler() http.Handler {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
 		w.Header().Set("Cache-Control", "public, max-age=86400, immutable")
 		_, _ = w.Write(embeddedStylesCSS)
+	})
+	mux.HandleFunc("GET /assets/app.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+		w.Header().Set("Cache-Control", "public, max-age=86400, immutable")
+		_, _ = w.Write(embeddedAppJS)
 	})
 	logosSubFS, _ := fs.Sub(embeddedLogosFS, "assets/logos")
 	mux.HandleFunc("GET /assets/logos/{file}", func(w http.ResponseWriter, r *http.Request) {
@@ -98,7 +116,7 @@ func NewWebHandler() http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Frame-Options", "DENY")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'self'; form-action 'self'; frame-ancestors 'none';")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'self'; form-action 'self'; frame-ancestors 'none';")
 		mux.ServeHTTP(w, r)
 	})
 }
