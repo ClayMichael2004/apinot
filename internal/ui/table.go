@@ -155,6 +155,9 @@ func RenderJSON(res *engine.EngineResult) error {
 
 // RenderExplanation renders a clean diagnostic card for `apinot explain`.
 func RenderExplanation(rule *translator.Rule, rawInput string) {
+	if rule == nil {
+		return
+	}
 	if !ShouldUseColor() {
 		fmt.Printf("[%s] %s\n", rule.Provider, rule.Title)
 		fmt.Printf("  What Happened: %s\n", rule.Explanation)
