@@ -51,6 +51,62 @@ By default the installer downloads `checksums.txt` from the same release and com
 
 `APINOT_SKIP_CHECKSUM=1` bypasses that verification and prints `Warning: skipping SHA-256 verification because APINOT_SKIP_CHECKSUM=1`. Use it only when the checksum file cannot be downloaded, for example in an offline sandbox where you already verified the archive another way. Do not use it on untrusted networks or in production runners.
 
+## Shell autocompletion
+
+`apinot` includes built-in completion generators for `bash`, `zsh`, `fish`, and `powershell`. Run `apinot completion --help` or `apinot completion <shell> --help` to see the exact flags; each shell also accepts `--no-descriptions` to disable completion descriptions.
+
+### bash
+
+```bash
+# Current shell session
+source <(apinot completion bash)
+
+# Every new session (Linux)
+apinot completion bash > /etc/bash_completion.d/apinot
+
+# Every new session (macOS)
+apinot completion bash > $(brew --prefix)/etc/bash_completion.d/apinot
+```
+
+This script depends on the `bash-completion` package. Start a new shell for persistent setup to take effect.
+
+### zsh
+
+```bash
+# Enable completion once if it is not already enabled
+echo "autoload -U compinit; compinit" >> ~/.zshrc
+
+# Current shell session
+source <(apinot completion zsh)
+
+# Every new session (Linux)
+apinot completion zsh > "${fpath[1]}/_apinot"
+
+# Every new session (macOS)
+apinot completion zsh > $(brew --prefix)/share/zsh/site-functions/_apinot
+```
+
+### fish
+
+```bash
+# Current shell session
+apinot completion fish | source
+
+# Every new session
+apinot completion fish > ~/.config/fish/completions/apinot.fish
+```
+
+### PowerShell
+
+```powershell
+# Current shell session
+apinot completion powershell | Out-String | Invoke-Expression
+
+# Every new session: add the output of the command above to your PowerShell profile
+```
+
+Start a new shell after installing completions for persistent sessions.
+
 ## Docker
 
 The repository ships a `Dockerfile` that compiles a static binary (`CGO_ENABLED=0`, `-trimpath`) into a distroless `nonroot` image, so the container needs no shell and runs unprivileged.

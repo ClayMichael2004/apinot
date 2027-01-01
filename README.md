@@ -89,6 +89,64 @@ apinot explain --json "ResultCode: 1037"   # machine-readable JSON for scripts a
 
 ---
 
+## Shell Autocompletion
+
+`apinot` ships with a built-in `apinot completion` command for `bash`, `zsh`, `fish`, and `powershell`. Run `apinot completion --help` (or `apinot completion <shell> --help`) to inspect the exact flags; each shell also accepts `--no-descriptions` to turn off completion descriptions.
+
+### bash
+
+```bash
+# Load completions in your current shell session
+source <(apinot completion bash)
+
+# Load completions for every new session (Linux)
+apinot completion bash > /etc/bash_completion.d/apinot
+
+# Load completions for every new session (macOS)
+apinot completion bash > $(brew --prefix)/etc/bash_completion.d/apinot
+```
+
+This script depends on the `bash-completion` package. Start a new shell after installing it for the first time.
+
+### zsh
+
+```bash
+# Enable shell completion once if it is not already enabled
+echo "autoload -U compinit; compinit" >> ~/.zshrc
+
+# Load completions in your current shell session
+source <(apinot completion zsh)
+
+# Load completions for every new session (Linux)
+apinot completion zsh > "${fpath[1]}/_apinot"
+
+# Load completions for every new session (macOS)
+apinot completion zsh > $(brew --prefix)/share/zsh/site-functions/_apinot
+```
+
+### fish
+
+```bash
+# Load completions in your current shell session
+apinot completion fish | source
+
+# Load completions for every new session
+apinot completion fish > ~/.config/fish/completions/apinot.fish
+```
+
+### PowerShell
+
+```powershell
+# Load completions in your current shell session
+apinot completion powershell | Out-String | Invoke-Expression
+
+# Load completions for every new session: add the output of the command above to your PowerShell profile
+```
+
+Start a new shell after installing completions for persistent sessions.
+
+---
+
 ## CI/CD Exit Codes & Copy-Paste Recipes
 
 Under `--strict` or `--fail-on`:

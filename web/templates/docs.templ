@@ -367,6 +367,62 @@ templ DocsUserManualPage() {
 						</div>
 					</div>
 				</div>
+
+				<!-- Shell Autocompletion -->
+				<div class="bg-white border border-gray-300 rounded-lg overflow-hidden">
+					<div class="bg-gray-50 border-b border-gray-200 px-5 py-3 flex flex-wrap items-baseline justify-between gap-2">
+						<code class="font-mono text-sm font-bold text-[#0f2d52]">apinot completion &lt;bash|zsh|fish|powershell&gt;</code>
+						<span class="text-xs text-gray-600">Generates shell completions for daily terminal use. Run apinot completion --help for exact flags; each shell also accepts --no-descriptions.</span>
+					</div>
+					<div class="overflow-x-auto">
+						<table class="w-full text-left border-collapse text-sm">
+							<thead>
+								<tr class="border-b border-gray-200 text-xs uppercase tracking-wider text-gray-500">
+									<th class="py-2.5 px-5 font-semibold w-40">Shell</th>
+									<th class="py-2.5 px-5 font-semibold w-64">Current shell session</th>
+									<th class="py-2.5 px-5 font-semibold">Every new session</th>
+								</tr>
+							</thead>
+							<tbody class="divide-y divide-gray-200">
+								<tr>
+									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">bash</td>
+									<td class="py-2.5 px-5 font-mono text-xs text-gray-700">source &lt;(apinot completion bash)</td>
+									<td class="py-2.5 px-5 font-mono text-xs text-gray-700">
+										<div>Linux: apinot completion bash &gt; /etc/bash_completion.d/apinot</div>
+										<div>macOS: apinot completion bash &gt; $(brew --prefix)/etc/bash_completion.d/apinot</div>
+										<div class="text-gray-600">Depends on the bash-completion package. Start a new shell after installing.</div>
+									</td>
+								</tr>
+								<tr>
+									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">zsh</td>
+									<td class="py-2.5 px-5 font-mono text-xs text-gray-700">source &lt;(apinot completion zsh)</td>
+									<td class="py-2.5 px-5 font-mono text-xs text-gray-700">
+										<div>Once if needed: echo "autoload -U compinit; compinit" &gt;&gt; ~/.zshrc</div>
+										<div>Linux: apinot completion zsh &gt; { "\"${fpath[1]}/_apinot\"" }</div>
+										<div>macOS: apinot completion zsh &gt; $(brew --prefix)/share/zsh/site-functions/_apinot</div>
+										<div class="text-gray-600">Start a new shell after installing.</div>
+									</td>
+								</tr>
+								<tr>
+									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">fish</td>
+									<td class="py-2.5 px-5 font-mono text-xs text-gray-700">apinot completion fish | source</td>
+									<td class="py-2.5 px-5 font-mono text-xs text-gray-700">
+										<div>apinot completion fish &gt; ~/.config/fish/completions/apinot.fish</div>
+										<div class="text-gray-600">Start a new shell after installing.</div>
+									</td>
+								</tr>
+								<tr>
+									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">powershell</td>
+									<td class="py-2.5 px-5 font-mono text-xs text-gray-700">apinot completion powershell | Out-String | Invoke-Expression</td>
+									<td class="py-2.5 px-5 font-mono text-xs text-gray-700">
+										<div>Add the output of the command above to your PowerShell profile.</div>
+										<div class="text-gray-600">Start a new shell after installing.</div>
+									</td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+				</div>
 			</div>
 		</section>
 
