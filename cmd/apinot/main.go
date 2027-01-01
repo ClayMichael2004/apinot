@@ -14,6 +14,7 @@ import (
 	_ "github.com/ClayMichael2004/apinot/internal/providers/mobilesasa"
 	_ "github.com/ClayMichael2004/apinot/internal/providers/openai"
 	_ "github.com/ClayMichael2004/apinot/internal/providers/paystack"
+	_ "github.com/ClayMichael2004/apinot/internal/providers/resend"
 	_ "github.com/ClayMichael2004/apinot/internal/providers/termii"
 	_ "github.com/ClayMichael2004/apinot/internal/providers/twilio"
 	_ "github.com/ClayMichael2004/apinot/internal/providers/wasiliana"

@@ -39,7 +39,7 @@ var (
 		Long: `apinot runs on your machine to check live API balances, verify API keys,
 and translate cryptic error responses into plain English — across Africa's Talking,
 Mobile Sasa, Paystack, Flutterwave, Termii, Twilio, Brevo, M-Pesa Daraja,
-Wasiliana, OpenAI, and Google Gemini.`,
+Wasiliana, OpenAI, Google Gemini, and Resend.`,
 	}
 )
 

@@ -38,7 +38,7 @@ func Page() templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!-- Hero Section (Flush-left alignment directly under apinot logo) --> <section class=\"bg-go-blue text-white pt-12 pb-20 overflow-hidden\"><div class=\"w-full px-6 sm:px-10\"><div class=\"max-w-3xl flex flex-col gap-6\"><h1 class=\"text-4xl sm:text-5xl lg:text-[3.25rem] font-bold tracking-tight leading-[1.15]\">Monitor API balances and decode gateway errors from one terminal</h1><!-- Checklist --><div class=\"flex flex-col gap-2.5 text-base text-white/95 font-normal pt-1\"><div class=\"flex items-center gap-3\"><span class=\"text-cyan-200 font-bold text-lg leading-none\" aria-hidden=\"true\">✓</span> <span>Live prepaid balance checks across 7 payment, SMS, and email APIs</span></div><div class=\"flex items-center gap-3\"><span class=\"text-cyan-200 font-bold text-lg leading-none\" aria-hidden=\"true\">✓</span> <span>Plain-English offline fixes for M-Pesa, SMS, AI, and email errors</span></div><div class=\"flex items-center gap-3\"><span class=\"text-cyan-200 font-bold text-lg leading-none\" aria-hidden=\"true\">✓</span> <span>Automated desktop, Discord, and Slack low-balance alerts</span></div><div class=\"flex items-center gap-3\"><span class=\"text-cyan-200 font-bold text-lg leading-none\" aria-hidden=\"true\">✓</span> <span>Local-first and private — API keys never leave your machine</span></div></div><!-- CTA Buttons --><div class=\"flex flex-wrap items-center gap-4 pt-4\"><a href=\"#get-started\" class=\"btn-yellow font-bold text-base px-8 py-3.5 rounded-sm shadow-sm transition-colors text-center min-w-[170px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2\">Get Started</a> <a href=\"/docs/user-manual\" class=\"border border-white/80 hover:bg-white/10 font-medium text-base px-8 py-3.5 rounded-sm transition-colors text-center text-white min-w-[170px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#29b6f6] focus-visible:outline-offset-2\">Read Docs</a></div><!-- Footnotes --><div class=\"flex flex-col gap-1.5 text-xs text-white/80 pt-2\"><p>Install in one terminal command on <a href=\"#get-started\" class=\"underline hover:text-white font-medium\">Linux</a>, <a href=\"#get-started\" class=\"underline hover:text-white font-medium\">macOS</a>, and <a href=\"#get-started\" class=\"underline hover:text-white font-medium\">Windows (WSL / Git Bash)</a> — no sudo or repository cloning required.</p><p class=\"text-white/70 max-w-xl leading-relaxed\">By default, apinot queries official provider endpoints directly in memory with zero third-party telemetry. <a href=\"/learn#privacy\" class=\"underline hover:text-white\">Learn more.</a></p></div></div></div></section><!-- Supported Platforms Section (Separated into Live Info & Offline Error Explainer) --> <section id=\"platforms\" class=\"bg-go-dark text-white py-16\"><div class=\"w-[92%] mx-auto\"><!-- Section Header --><div class=\"text-center mb-12\"><h2 class=\"text-3xl sm:text-4xl font-bold tracking-tight text-white mb-3\">Supported platforms</h2><p class=\"text-sm sm:text-base text-gray-400\">Platforms apinot provides live account insights and offline error explanations on. <a href=\"/docs/user-manual#providers\" class=\"link-light-blue hover:underline font-medium ml-1\">View supported variables</a></p></div><!-- Group 1: Live Info Cards --><div><div class=\"flex flex-wrap items-baseline justify-between gap-2 mb-5\"><h3 class=\"text-lg font-semibold text-white\">Live Balance &amp; Health Info</h3><p class=\"text-xs sm:text-sm text-gray-400\">Live prepaid balances (7 platforms) and credential or gateway health checks (4 platforms) via <code class=\"font-mono text-gray-200\">apinot check</code></p></div><div class=\"grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4\"><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!-- Hero Section (Flush-left alignment directly under apinot logo) --> <section class=\"bg-go-blue text-white pt-12 pb-20 overflow-hidden\"><div class=\"w-full px-6 sm:px-10\"><div class=\"max-w-3xl flex flex-col gap-6\"><h1 class=\"text-4xl sm:text-5xl lg:text-[3.25rem] font-bold tracking-tight leading-[1.15]\">Monitor API balances and decode gateway errors from one terminal</h1><!-- Checklist --><div class=\"flex flex-col gap-2.5 text-base text-white/95 font-normal pt-1\"><div class=\"flex items-center gap-3\"><span class=\"text-cyan-200 font-bold text-lg leading-none\" aria-hidden=\"true\">✓</span> <span>Live prepaid balance checks across 7 payment, SMS, and email APIs</span></div><div class=\"flex items-center gap-3\"><span class=\"text-cyan-200 font-bold text-lg leading-none\" aria-hidden=\"true\">✓</span> <span>Plain-English offline fixes for M-Pesa, SMS, AI, and email errors</span></div><div class=\"flex items-center gap-3\"><span class=\"text-cyan-200 font-bold text-lg leading-none\" aria-hidden=\"true\">✓</span> <span>Automated desktop, Discord, and Slack low-balance alerts</span></div><div class=\"flex items-center gap-3\"><span class=\"text-cyan-200 font-bold text-lg leading-none\" aria-hidden=\"true\">✓</span> <span>Local-first and private — API keys never leave your machine</span></div></div><!-- CTA Buttons --><div class=\"flex flex-wrap items-center gap-4 pt-4\"><a href=\"#get-started\" class=\"btn-yellow font-bold text-base px-8 py-3.5 rounded-sm shadow-sm transition-colors text-center min-w-[170px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2\">Get Started</a> <a href=\"/docs/user-manual\" class=\"border border-white/80 hover:bg-white/10 font-medium text-base px-8 py-3.5 rounded-sm transition-colors text-center text-white min-w-[170px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#29b6f6] focus-visible:outline-offset-2\">Read Docs</a></div><!-- Footnotes --><div class=\"flex flex-col gap-1.5 text-xs text-white/80 pt-2\"><p>Install in one terminal command on <a href=\"#get-started\" class=\"underline hover:text-white font-medium\">Linux</a>, <a href=\"#get-started\" class=\"underline hover:text-white font-medium\">macOS</a>, and <a href=\"#get-started\" class=\"underline hover:text-white font-medium\">Windows (WSL / Git Bash)</a> — no sudo or repository cloning required.</p><p class=\"text-white/70 max-w-xl leading-relaxed\">By default, apinot queries official provider endpoints directly in memory with zero third-party telemetry. <a href=\"/learn#privacy\" class=\"underline hover:text-white\">Learn more.</a></p></div></div></div></section><!-- Supported Platforms Section (Separated into Live Info & Offline Error Explainer) --> <section id=\"platforms\" class=\"bg-go-dark text-white py-16\"><div class=\"w-[92%] mx-auto\"><!-- Section Header --><div class=\"text-center mb-12\"><h2 class=\"text-3xl sm:text-4xl font-bold tracking-tight text-white mb-3\">Supported platforms</h2><p class=\"text-sm sm:text-base text-gray-400\">Platforms apinot provides live account insights and offline error explanations on. <a href=\"/docs/user-manual#providers\" class=\"link-light-blue hover:underline font-medium ml-1\">View supported variables</a></p></div><!-- Group 1: Live Info Cards --><div><div class=\"flex flex-wrap items-baseline justify-between gap-2 mb-5\"><h3 class=\"text-lg font-semibold text-white\">Live Balance &amp; Health Info</h3><p class=\"text-xs sm:text-sm text-gray-400\">Live prepaid balances (7 platforms) and credential or gateway health checks (5 platforms) via <code class=\"font-mono text-gray-200\">apinot check</code></p></div><div class=\"grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4\"><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -126,63 +126,7 @@ func Page() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<span class=\"text-[11px] font-medium text-gray-500\">Health Check</span></div></div></div><!-- Group 2: Offline Error Explainer Cards (Same Section, Clearly Separated) --><div class=\"mt-12 pt-10 border-t border-gray-800\"><div class=\"flex flex-wrap items-baseline justify-between gap-2 mb-5\"><h3 class=\"text-lg font-semibold text-white\">Offline Error Explainer</h3><p class=\"text-xs sm:text-sm text-gray-400\">Instant plain-English causes and fixes for cryptic provider error codes via <code class=\"font-mono text-gray-200\">apinot explain</code>. <a href=\"/docs/user-manual#errors\" class=\"link-light-blue hover:underline font-medium ml-1\">View error catalog</a></p></div><div class=\"grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4\"><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = MPesaLogo().Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<span class=\"text-[11px] font-medium text-gray-500\">STK Push codes</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = AfricasTalkingLogo().Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<span class=\"text-[11px] font-medium text-gray-500\">SMS &amp; DND errors</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = WasilianaLogo().Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<span class=\"text-[11px] font-medium text-gray-500\">Wallet &amp; Sender ID</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = PaystackLogo().Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<span class=\"text-[11px] font-medium text-gray-500\">Transfers &amp; cards</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = TwilioLogo().Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<span class=\"text-[11px] font-medium text-gray-500\">E.164 &amp; trial limits</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = OpenAILogo().Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<span class=\"text-[11px] font-medium text-gray-500\">Quota &amp; rate limits</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = GeminiLogo().Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<span class=\"text-[11px] font-medium text-gray-500\">Rate limit errors</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<span class=\"text-[11px] font-medium text-gray-500\">Health Check</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -190,7 +134,71 @@ func Page() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<span class=\"text-[11px] font-medium text-gray-500\">Sandbox domain</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "<span class=\"text-[11px] font-medium text-gray-500\">Health Check</span></div></div></div><!-- Group 2: Offline Error Explainer Cards (Same Section, Clearly Separated) --><div class=\"mt-12 pt-10 border-t border-gray-800\"><div class=\"flex flex-wrap items-baseline justify-between gap-2 mb-5\"><h3 class=\"text-lg font-semibold text-white\">Offline Error Explainer</h3><p class=\"text-xs sm:text-sm text-gray-400\">Instant plain-English causes and fixes for cryptic provider error codes via <code class=\"font-mono text-gray-200\">apinot explain</code>. <a href=\"/docs/user-manual#errors\" class=\"link-light-blue hover:underline font-medium ml-1\">View error catalog</a></p></div><div class=\"grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4\"><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = MPesaLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<span class=\"text-[11px] font-medium text-gray-500\">STK Push codes</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = AfricasTalkingLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "<span class=\"text-[11px] font-medium text-gray-500\">SMS &amp; DND errors</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = WasilianaLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "<span class=\"text-[11px] font-medium text-gray-500\">Wallet &amp; Sender ID</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = PaystackLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<span class=\"text-[11px] font-medium text-gray-500\">Transfers &amp; cards</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = TwilioLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<span class=\"text-[11px] font-medium text-gray-500\">E.164 &amp; trial limits</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = OpenAILogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<span class=\"text-[11px] font-medium text-gray-500\">Quota &amp; rate limits</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = GeminiLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<span class=\"text-[11px] font-medium text-gray-500\">Rate limit errors</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = ResendLogo().Render(ctx, templ_7745c5c3_Buffer)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<span class=\"text-[11px] font-medium text-gray-500\">Sandbox domain</span></div><div class=\"bg-white rounded-lg min-h-[92px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 shadow-sm hover:shadow-md transition-shadow\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -198,7 +206,7 @@ func Page() templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "<span class=\"text-[11px] font-medium text-gray-500\">App Passwords</span></div></div></div></div></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "<span class=\"text-[11px] font-medium text-gray-500\">App Passwords</span></div></div></div></div></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

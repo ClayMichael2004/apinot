@@ -57,6 +57,10 @@ providers:
     enabled: false
     api_key_env: "GEMINI_API_KEY"
 
+  resend:
+    enabled: false
+    api_key_env: "RESEND_API_KEY"
+
 # Alerting destinations for headless daemon mode
 alerts:
   webhook:
