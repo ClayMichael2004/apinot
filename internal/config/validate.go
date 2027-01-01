@@ -106,6 +106,7 @@ var AllProviderOrder = []string{
 	"daraja",
 	"wasiliana",
 	"openai",
+	"gemini",
 }
 
 var providerCredentialSpecs = map[string][]credentialSlot{
@@ -204,6 +205,14 @@ var providerCredentialSpecs = map[string][]credentialSlot{
 			FieldName:   "api_key_env",
 			Label:       "API key",
 			DefaultEnvs: []string{"OPENAI_API_KEY", "OPENAI_KEY"},
+			GetOverride: func(p ProviderConfig) string { return p.APIKeyEnv },
+		},
+	},
+	"gemini": {
+		{
+			FieldName:   "api_key_env",
+			Label:       "API key",
+			DefaultEnvs: []string{"GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GEMINI_API_KEY"},
 			GetOverride: func(p ProviderConfig) string { return p.APIKeyEnv },
 		},
 	},

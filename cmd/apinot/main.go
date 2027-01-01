@@ -10,6 +10,7 @@ import (
 	_ "github.com/ClayMichael2004/apinot/internal/providers/brevo"
 	_ "github.com/ClayMichael2004/apinot/internal/providers/daraja"
 	_ "github.com/ClayMichael2004/apinot/internal/providers/flutterwave"
+	_ "github.com/ClayMichael2004/apinot/internal/providers/gemini"
 	_ "github.com/ClayMichael2004/apinot/internal/providers/mobilesasa"
 	_ "github.com/ClayMichael2004/apinot/internal/providers/openai"
 	_ "github.com/ClayMichael2004/apinot/internal/providers/paystack"

@@ -559,6 +559,7 @@ func DefaultConfig() *Config {
 			"wasiliana":       {},
 			"daraja":          {},
 			"openai":          {},
+			"gemini":          {},
 		},
 	}
 }
@@ -953,6 +954,8 @@ func NormalizeProviderID(raw string) string {
 		return "wasiliana"
 	case "openai":
 		return "openai"
+	case "gemini", "google", "google_gemini", "google_ai":
+		return "gemini"
 	default:
 		return clean
 	}
@@ -961,7 +964,7 @@ func NormalizeProviderID(raw string) string {
 // IsValidProviderID returns true for built-in apinot provider IDs (and test_* fixtures).
 func IsValidProviderID(id string) bool {
 	switch NormalizeProviderID(id) {
-	case "africas_talking", "mobilesasa", "paystack", "flutterwave", "termii", "twilio", "brevo", "daraja", "wasiliana", "openai":
+	case "africas_talking", "mobilesasa", "paystack", "flutterwave", "termii", "twilio", "brevo", "daraja", "wasiliana", "openai", "gemini":
 		return true
 	default:
 		return strings.HasPrefix(id, "test_")
@@ -1064,7 +1067,7 @@ func ApplyThreshold(cfg *Config, providerName string, value float64, currency st
 		if pCfg.MinCredits <= 0 {
 			return "", fmt.Errorf("brevo credit threshold must be at least 1")
 		}
-	case "daraja", "wasiliana", "openai":
+	case "daraja", "wasiliana", "openai", "gemini":
 		return "", fmt.Errorf("provider %q is a health probe and does not have a balance threshold", id)
 	default:
 		return "", fmt.Errorf("unknown provider %q (supported balance providers: africas_talking, mobilesasa, paystack, flutterwave, termii, twilio, brevo)", providerName)
