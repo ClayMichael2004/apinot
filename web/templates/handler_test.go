@@ -43,6 +43,20 @@ func TestWebHandlerSecurityAndOfflineAssets(t *testing.T) {
 		if !strings.Contains(csp, "frame-ancestors 'none'") {
 			t.Fatalf("GET %s CSP missing frame-ancestors 'none': %s", route, csp)
 		}
+		var scriptSrc string
+		for _, directive := range strings.Split(csp, ";") {
+			d := strings.TrimSpace(directive)
+			if strings.HasPrefix(d, "script-src ") || d == "script-src" {
+				scriptSrc = d
+				break
+			}
+		}
+		if scriptSrc != "script-src 'self'" {
+			t.Fatalf("GET %s CSP script-src = %q, want \"script-src 'self'\"", route, scriptSrc)
+		}
+		if strings.Contains(scriptSrc, "'unsafe-inline'") {
+			t.Fatalf("GET %s CSP script-src must not allow 'unsafe-inline': %s", route, scriptSrc)
+		}
 		if strings.Contains(csp, "cdn.tailwindcss.com") || strings.Contains(csp, "fonts.googleapis.com") {
 			t.Fatalf("GET %s CSP must not reference third-party CDNs: %s", route, csp)
 		}
@@ -53,6 +67,36 @@ func TestWebHandlerSecurityAndOfflineAssets(t *testing.T) {
 		}
 		if !strings.Contains(body, `/assets/styles.css?v=`) {
 			t.Fatalf("GET %s rendered HTML missing cache-busted /assets/styles.css?v= link", route)
+		}
+		wantScriptTag := `<script src="` + templates.AppJSURL() + `" defer></script>`
+		if !strings.Contains(body, wantScriptTag) {
+			t.Fatalf("GET %s rendered HTML missing cache-busted script tag %s", route, wantScriptTag)
+		}
+		if strings.Contains(body, "<script>") || strings.Count(body, "<script") != 1 {
+			t.Fatalf("GET %s rendered HTML must not contain inline <script> blocks (found %d <script occurrences)", route, strings.Count(body, "<script"))
+		}
+	}
+
+	appJSURL := templates.AppJSURL()
+	if !strings.HasPrefix(appJSURL, "/assets/app.js?v=") {
+		t.Fatalf("AppJSURL() = %q, want /assets/app.js?v=<hash>", appJSURL)
+	}
+	jsReq := httptest.NewRequest(http.MethodGet, appJSURL, nil)
+	jsRec := httptest.NewRecorder()
+	h.ServeHTTP(jsRec, jsReq)
+	if jsRec.Code != http.StatusOK {
+		t.Fatalf("GET %s returned status %d, want 200", appJSURL, jsRec.Code)
+	}
+	if ct := jsRec.Header().Get("Content-Type"); !strings.Contains(ct, "application/javascript") {
+		t.Fatalf("GET %s Content-Type = %q, want application/javascript", appJSURL, ct)
+	}
+	if cc := jsRec.Header().Get("Cache-Control"); !strings.Contains(cc, "immutable") {
+		t.Fatalf("GET %s Cache-Control = %q, want immutable", appJSURL, cc)
+	}
+	jsBody := jsRec.Body.String()
+	for _, hook := range []string{"toggle-docs-menu", "dismiss-privacy", "copy-cmd", "toggle-theme"} {
+		if !strings.Contains(jsBody, hook) {
+			t.Fatalf("GET %s missing expected UI hook %q", appJSURL, hook)
 		}
 	}
 
