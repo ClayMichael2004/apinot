@@ -13,7 +13,7 @@ apinot is a local-first, zero-trust developer watchdog and error translator desi
 ### 1.1 Architectural Philosophy: "Truth Over Comfort"
 Unlike tools that guess or scrape dashboards, apinot operates on two strict, non-negotiable operational modes:
 1. **Mode A (Live Balance Trackers):** Only for providers that expose a verified programmatic balance/units endpoint. Exact numbers and remaining credits are surfaced.
-2. **Mode B & C (Health, Auth & Rate-Limit Probes):** For providers that do not have balance APIs (e.g. OpenAI, Wasiliana, Gmail SMTP, M-Pesa Daraja). apinot explicitly verifies credential validity, token generation, gateway reachability, and rate-limit headers without fabricating quota metrics.
+2. **Mode B & C (Health, Auth & Rate-Limit Probes):** For providers that do not have balance APIs (e.g. OpenAI, Resend, Wasiliana, Gmail SMTP, M-Pesa Daraja). apinot explicitly verifies credential validity, token generation, gateway reachability, and rate-limit headers without fabricating quota metrics.
 
 ### 1.2 System Topology
 
@@ -211,7 +211,7 @@ flowchart TD
 ### 2.8 OpenAI & Google Gemini (Mode B: Key Health & Rate-Limit Probe)
 * **Endpoints:**
   * OpenAI: `GET https://api.openai.com/v1/models` (`Authorization: Bearer <KEY>`)
-  * Gemini: `GET https://generativelanguage.googleapis.com/v1beta/models?key=<KEY>`
+  * Gemini: `GET https://generativelanguage.googleapis.com/v1beta/models` (`x-goog-api-key: <KEY>`, read-only; key never placed in URL)
 * **Technical Reality:** Neither provider exposes customer credit/dollar balances over basic API keys.
 * **What apinot Surfaces:**
   * HTTP status (`200 OK` vs `401 Invalid Key` vs `403 Forbidden`).

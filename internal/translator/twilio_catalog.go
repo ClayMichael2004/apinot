@@ -184,7 +184,24 @@ func matchTwilioCodes(clean, lower string) []Rule {
 	if len(longCandidates) == 0 && len(shortCandidates) == 0 {
 		return nil
 	}
+	return matchTwilioCandidates(longCandidates, shortCandidates)
+}
 
+// matchTwilioCodesScoped is the explicit --provider twilio lookup: a bare short
+// code like 400 is unambiguous once the caller names Twilio, so it does not
+// need the "twilio" mention the unscoped scanner requires.
+func matchTwilioCodesScoped(clean, lower string) []Rule {
+	longCandidates, shortCandidates := extractTwilioCandidates(clean, lower)
+	if len(longCandidates) == 0 && len(shortCandidates) == 0 {
+		shortCandidates = collectCandidateCodes(clean, twilioShortTokenRe)
+	}
+	if len(longCandidates) == 0 && len(shortCandidates) == 0 {
+		return nil
+	}
+	return matchTwilioCandidates(longCandidates, shortCandidates)
+}
+
+func matchTwilioCandidates(longCandidates, shortCandidates []int) []Rule {
 	loadTwilioCatalog()
 	if len(twilioIdx) == 0 {
 		return nil
