@@ -90,7 +90,7 @@ func FooterSection() templ.Component {
 		}
 		templ_7745c5c3_Err = FAQItem(
 			"Which providers return exact live balances versus health probes?",
-			"Africa's Talking, Mobile Sasa, Paystack, Flutterwave, Termii, Twilio, and Brevo expose official balance endpoints and return exact monetary or unit balances. M-Pesa Daraja, Wasiliana, and OpenAI do not expose public wallet balance APIs, so apinot runs transparent credential, OAuth, or gateway reachability checks without fabricating balance data. Platforms such as Gemini, Resend, and Gmail SMTP are supported offline in apinot explain.",
+			"Africa's Talking, Mobile Sasa, Paystack, Flutterwave, Termii, Twilio, and Brevo expose official balance endpoints and return exact monetary or unit balances. M-Pesa Daraja, Wasiliana, OpenAI, Google Gemini, and Resend do not expose public wallet balance APIs, so apinot runs transparent credential, OAuth, or gateway reachability checks without fabricating balance data. Platforms such as Gmail SMTP are supported offline in apinot explain.",
 		).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err

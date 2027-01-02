@@ -240,7 +240,7 @@ func (e *Engine) Run(parentCtx context.Context, opts CheckOptions) (*EngineResul
 			continue
 		}
 		if !config.IsValidProviderID(clean) && !namedChecks[clean] {
-			return nil, fmt.Errorf("unknown provider %q (supported: africas_talking [at], mobilesasa [mbs], paystack, flutterwave [flw], termii, twilio, brevo [sib], daraja [mpesa], wasiliana, openai)", raw)
+			return nil, fmt.Errorf("unknown provider %q (supported: africas_talking [at], mobilesasa [mbs], paystack, flutterwave [flw], termii, twilio, brevo [sib], daraja [mpesa], wasiliana, openai, gemini [google], resend)", raw)
 		}
 		filterSet[clean] = true
 		if norm := config.NormalizeProviderID(clean); norm != "" {

@@ -14,6 +14,7 @@ func runExplain(t *testing.T, stdin string, args ...string) (string, error) {
 	flagExplainList = false
 	flagExplainAll = false
 	flagExplainJSON = false
+	flagExplainProvider = ""
 
 	oldStdin := os.Stdin
 	r, w, err := os.Pipe()
@@ -30,6 +31,7 @@ func runExplain(t *testing.T, stdin string, args ...string) (string, error) {
 		flagExplainList = false
 		flagExplainAll = false
 		flagExplainJSON = false
+		flagExplainProvider = ""
 		r.Close()
 		os.Stdin = oldStdin
 		rootCmd.SetOut(nil)
@@ -180,6 +182,7 @@ func TestExplainJSONSummary(t *testing.T) {
 type explainListDoc struct {
 	Command     string `json:"command"`
 	Scope       string `json:"scope"`
+	Provider    string `json:"provider"`
 	Filter      string `json:"filter"`
 	Count       int    `json:"count"`
 	TwilioCount int    `json:"twilio_count"`
