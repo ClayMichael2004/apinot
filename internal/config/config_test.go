@@ -299,8 +299,7 @@ func TestStrictYAMLKnownFieldsAndExampleValid(t *testing.T) {
 }
 
 func TestStrictYAMLRejectsSecondDocument(t *testing.T) {
-	fakeHome := t.TempDir()
-	t.Setenv("HOME", fakeHome)
+	setTempHome(t)
 	projDir := t.TempDir()
 
 	// A second YAML document must not be silently ignored: everything after
@@ -553,8 +552,7 @@ func TestQAConfigAndSecurityRegressions(t *testing.T) {
 }
 
 func TestLoadConfigRejectsDuplicateProviderAliases(t *testing.T) {
-	fakeHome := t.TempDir()
-	t.Setenv("HOME", fakeHome)
+	fakeHome := setTempHome(t)
 	projDir := t.TempDir()
 	dupYAML := "version: 1\nproviders:\n  at:\n    min_balance_kes: 111\n  africas_talking:\n    min_balance_kes: 222\n"
 	if err := os.WriteFile(filepath.Join(projDir, ".apinot.yaml"), []byte(dupYAML), 0644); err != nil {
@@ -581,8 +579,7 @@ func TestLoadConfigRejectsDuplicateProviderAliases(t *testing.T) {
 }
 
 func TestThresholdCommandsCanonicalizeProviderAlias(t *testing.T) {
-	fakeHome := t.TempDir()
-	t.Setenv("HOME", fakeHome)
+	setTempHome(t)
 	projDir := t.TempDir()
 	aliasYAML := "version: 1\nproviders:\n  at:\n    min_balance_kes: 111\n    api_key_env: CUSTOM_AT_KEY\n"
 	if err := os.WriteFile(filepath.Join(projDir, ".apinot.yaml"), []byte(aliasYAML), 0644); err != nil {
