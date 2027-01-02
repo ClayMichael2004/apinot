@@ -11,7 +11,9 @@ import (
 func TestAllRulesCompileAndHaveUniqueIDs(t *testing.T) {
 	ensureCoreLoaded()
 	expectedCore := len(darajaRules) + len(africasTalkingRules) + len(wasilianaRules) +
-		len(paystackRules) + len(openaiRules) + len(resendRules) + len(sharedFallbackRules)
+		len(paystackRules) + len(openaiRules) + len(resendRules) +
+		len(flutterwaveRules) + len(termiiRules) + len(brevoRules) + len(mobileSasaRules) +
+		len(sharedFallbackRules)
 
 	if len(compiledCoreRules) != expectedCore {
 		t.Fatalf("expected %d compiled core regex rules, got %d (some regex failed to compile!)", expectedCore, len(compiledCoreRules))
