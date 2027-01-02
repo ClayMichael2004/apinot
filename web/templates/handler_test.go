@@ -235,4 +235,26 @@ func TestWebHandlerSecurityAndOfflineAssets(t *testing.T) {
 			t.Fatalf("GET /learn missing expected content %q", snippet)
 		}
 	}
+
+	manualReq := httptest.NewRequest(http.MethodGet, "/docs/user-manual", nil)
+	manualRec := httptest.NewRecorder()
+	h.ServeHTTP(manualRec, manualReq)
+	manualBody := manualRec.Body.String()
+	for _, snippet := range []string{
+		`Lints .apinot.yaml`,
+		`-c, --config`,
+		`--env-file`,
+		`--no-dotenv`,
+		`-s, --strict`,
+		`-j, --json`,
+		`"matched"`,
+		`APINOT_INSTALL_DIR`,
+		`APINOT_VERSION`,
+		`APINOT_LOCAL_BIN`,
+		`APINOT_SKIP_CHECKSUM`,
+	} {
+		if !strings.Contains(manualBody, snippet) {
+			t.Fatalf("GET /docs/user-manual missing expected content %q", snippet)
+		}
+	}
 }

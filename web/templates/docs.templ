@@ -271,6 +271,11 @@ templ DocsUserManualPage() {
 									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">--all</td>
 									<td class="py-2.5 px-5 text-gray-700">Removes all saved webhooks; adding --all also resets all global custom thresholds to defaults.</td>
 								</tr>
+								<tr>
+									<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">validate</td>
+									<td class="py-2.5 px-5 font-mono text-xs text-gray-600">-c, --config, -d, --dir, --env-file, --no-dotenv, -s, --strict, -j, --json</td>
+									<td class="py-2.5 px-5 text-gray-700">Lints .apinot.yaml, global config, webhook URLs, and provider credentials completely offline without printing raw secrets. Exits 0 when valid, 1 on errors, and 2 with --strict when warnings or missing credentials are found; -j, --json prints the same findings as JSON.</td>
+								</tr>
 							</tbody>
 						</table>
 					</div>
@@ -334,6 +339,10 @@ templ DocsUserManualPage() {
 									<tr>
 										<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-l, --list [filter]</td>
 										<td class="py-2.5 px-5 text-gray-700">Lists curated diagnostic rules, or filters the full catalog by provider/keyword (e.g. --list twilio or --list gmail). Add --all to dump all 3,000+ Twilio dictionary codes.</td>
+									</tr>
+									<tr>
+										<td class="py-2.5 px-5 font-mono text-xs font-semibold text-[#0f2d52]">-j, --json</td>
+										<td class="py-2.5 px-5 text-gray-700">Prints one JSON object instead of terminal text for lookups, --list, and the catalog summary. Exit status stays 0 whether or not a rule matches; read "matched" from the JSON output.</td>
 									</tr>
 								</tbody>
 							</table>
@@ -468,6 +477,46 @@ templ DocsUserManualPage() {
 							</tr>
 						</tbody>
 					</table>
+				</div>
+
+				<div class="mt-6">
+					<h2 class="text-xl font-bold text-[#0f2d52] mb-1">Installer Environment Variables</h2>
+					<p class="text-sm text-gray-600 mb-4">
+						Read by install.sh to control where and which apinot release is installed. The installer never needs root.
+					</p>
+					<div class="overflow-x-auto bg-white border border-gray-300 rounded-lg">
+						<table class="w-full text-left border-collapse text-sm">
+							<thead>
+								<tr class="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wider text-gray-600">
+									<th class="py-3 px-4 font-semibold w-64">Variable</th>
+									<th class="py-3 px-4 font-semibold">Effect</th>
+									<th class="py-3 px-4 font-semibold w-64">Default</th>
+								</tr>
+							</thead>
+							<tbody class="divide-y divide-gray-200">
+								<tr>
+									<td class="py-2.5 px-4 font-mono text-xs font-semibold text-[#171a21]">APINOT_INSTALL_DIR</td>
+									<td class="py-2.5 px-4 text-gray-700">Directory the binary is written to. Created with mkdir -p if missing.</td>
+									<td class="py-2.5 px-4 font-mono text-xs text-gray-600">$HOME/.local/bin</td>
+								</tr>
+								<tr>
+									<td class="py-2.5 px-4 font-mono text-xs font-semibold text-[#171a21]">APINOT_VERSION</td>
+									<td class="py-2.5 px-4 text-gray-700">Release tag to install. A leading v is added when missing, so 0.1.3 and v0.1.3 are equivalent.</td>
+									<td class="py-2.5 px-4 font-mono text-xs text-gray-600">latest release</td>
+								</tr>
+								<tr>
+									<td class="py-2.5 px-4 font-mono text-xs font-semibold text-[#171a21]">APINOT_LOCAL_BIN</td>
+									<td class="py-2.5 px-4 text-gray-700">With 1, and only when ./bin/apinot (or ./bin/apinot.exe on Windows) exists in the current directory, installs that binary instead of downloading a release. Falls back to a normal download when missing.</td>
+									<td class="py-2.5 px-4 font-mono text-xs text-gray-600">unset (download a release)</td>
+								</tr>
+								<tr>
+									<td class="py-2.5 px-4 font-mono text-xs font-semibold text-[#171a21]">APINOT_SKIP_CHECKSUM</td>
+									<td class="py-2.5 px-4 text-gray-700">With 1, skips SHA-256 verification of the downloaded archive and prints a warning. Use only when the checksum file cannot be downloaded.</td>
+									<td class="py-2.5 px-4 font-mono text-xs text-gray-600">unset (verify)</td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
 				</div>
 			</div>
 		</section>
