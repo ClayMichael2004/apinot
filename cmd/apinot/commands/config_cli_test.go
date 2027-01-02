@@ -2,6 +2,8 @@ package commands
 
 import (
 	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -50,8 +52,10 @@ func TestConfigWebhookSetUnsetClearValidationAndRedaction(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected global config file: %v", err)
 	}
-	if perm := info.Mode().Perm(); perm != 0600 {
-		t.Fatalf("global config permissions = %o, want 0600", perm)
+	if runtime.GOOS != "windows" {
+		if perm := info.Mode().Perm(); perm != 0600 {
+			t.Fatalf("global config permissions = %o, want 0600", perm)
+		}
 	}
 
 	out, err = runConfigMutation(t, "config", "set", "webhook", urlTwo)
@@ -206,13 +210,15 @@ func TestConfigThresholdSetUnsetGlobalAndLocal(t *testing.T) {
 	if !strings.Contains(out, "Saved project-local threshold for twilio in") {
 		t.Fatalf("expected local threshold confirmation, got:\n%s", out)
 	}
-	localPath := dir + "/.apinot.yaml"
+	localPath := filepath.Join(dir, ".apinot.yaml")
 	info, err := os.Stat(localPath)
 	if err != nil {
 		t.Fatalf("expected local .apinot.yaml: %v", err)
 	}
-	if perm := info.Mode().Perm(); perm != 0600 {
-		t.Fatalf("local .apinot.yaml permissions = %o, want 0600", perm)
+	if runtime.GOOS != "windows" {
+		if perm := info.Mode().Perm(); perm != 0600 {
+			t.Fatalf("local .apinot.yaml permissions = %o, want 0600", perm)
+		}
 	}
 	localCfg, err := config.LoadLocalConfigFile(dir)
 	if err != nil || localCfg == nil {

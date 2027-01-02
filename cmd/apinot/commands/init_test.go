@@ -3,6 +3,7 @@ package commands
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -117,8 +118,10 @@ func TestInitGeneratesConfigWith0600AndDetectsEnvProviders(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected generated config: %v", err)
 	}
-	if perm := info.Mode().Perm(); perm != 0600 {
-		t.Fatalf(".apinot.yaml permissions = %o, want 0600", perm)
+	if runtime.GOOS != "windows" {
+		if perm := info.Mode().Perm(); perm != 0600 {
+			t.Fatalf(".apinot.yaml permissions = %o, want 0600", perm)
+		}
 	}
 	data, err := os.ReadFile(configPath)
 	if err != nil {
