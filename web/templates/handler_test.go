@@ -235,4 +235,26 @@ func TestWebHandlerSecurityAndOfflineAssets(t *testing.T) {
 			t.Fatalf("GET /learn missing expected content %q", snippet)
 		}
 	}
+
+	manualReq := httptest.NewRequest(http.MethodGet, "/docs/user-manual", nil)
+	manualRec := httptest.NewRecorder()
+	h.ServeHTTP(manualRec, manualReq)
+	manualBody := manualRec.Body.String()
+	for _, snippet := range []string{
+		`apinot completion &lt;bash|zsh|fish|powershell&gt;`,
+		`source &lt;(apinot completion bash)`,
+		`apinot completion bash &gt; /etc/bash_completion.d/apinot`,
+		`apinot completion bash &gt; $(brew --prefix)/etc/bash_completion.d/apinot`,
+		`source &lt;(apinot completion zsh)`,
+		`apinot completion zsh &gt; &#34;${fpath[1]}/_apinot&#34;`,
+		`apinot completion zsh &gt; $(brew --prefix)/share/zsh/site-functions/_apinot`,
+		`apinot completion fish | source`,
+		`apinot completion fish &gt; ~/.config/fish/completions/apinot.fish`,
+		`apinot completion powershell | Out-String | Invoke-Expression`,
+		`--no-descriptions`,
+	} {
+		if !strings.Contains(manualBody, snippet) {
+			t.Fatalf("GET /docs/user-manual missing expected shell completion content %q", snippet)
+		}
+	}
 }

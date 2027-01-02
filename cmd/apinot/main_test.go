@@ -76,4 +76,95 @@ func TestCompiledCLIEndToEnd(t *testing.T) {
 	if code != 1 {
 		t.Fatalf("expected invalid YAML key to fail with exit 1, got code=%d:\n%s", code, out)
 	}
+
+	// 6. shell completion generators exist for all supported shells
+	completionHelp, code := runCLI(t, binPath, workDir, "completion", "--help")
+	if code != 0 {
+		t.Fatalf("completion --help failed (code=%d): %s", code, completionHelp)
+	}
+	for _, shell := range []string{"bash", "zsh", "fish", "powershell"} {
+		if !strings.Contains(completionHelp, shell) {
+			t.Fatalf("completion --help missing shell %q:\n%s", shell, completionHelp)
+		}
+		scriptOut, scriptCode := runCLI(t, binPath, workDir, "completion", shell)
+		if scriptCode != 0 || strings.TrimSpace(scriptOut) == "" {
+			t.Fatalf("completion %s failed (code=%d): %s", shell, scriptCode, scriptOut)
+		}
+		helpOut, helpCode := runCLI(t, binPath, workDir, "completion", shell, "--help")
+		if helpCode != 0 || !strings.Contains(helpOut, "--no-descriptions") {
+			t.Fatalf("completion %s --help missing --no-descriptions (code=%d): %s", shell, helpCode, helpOut)
+		}
+	}
+}
+
+func TestShellCompletionDocsMatchCLIHelp(t *testing.T) {
+	binPath := buildTestBinary(t)
+	workDir := t.TempDir()
+
+	documented := map[string][]string{
+		"bash": {
+			"source <(apinot completion bash)",
+			"apinot completion bash > /etc/bash_completion.d/apinot",
+			"apinot completion bash > $(brew --prefix)/etc/bash_completion.d/apinot",
+		},
+		"zsh": {
+			"source <(apinot completion zsh)",
+			`apinot completion zsh > "${fpath[1]}/_apinot"`,
+			"apinot completion zsh > $(brew --prefix)/share/zsh/site-functions/_apinot",
+		},
+		"fish": {
+			"apinot completion fish | source",
+			"apinot completion fish > ~/.config/fish/completions/apinot.fish",
+		},
+		"powershell": {
+			"apinot completion powershell | Out-String | Invoke-Expression",
+		},
+	}
+
+	normalize := func(s string) string {
+		return strings.Join(strings.Fields(s), " ")
+	}
+
+	for shell, commands := range documented {
+		helpOut, code := runCLI(t, binPath, workDir, "completion", shell, "--help")
+		if code != 0 {
+			t.Fatalf("completion %s --help failed (code=%d): %s", shell, code, helpOut)
+		}
+		normalizedHelp := normalize(helpOut)
+		for _, cmd := range commands {
+			if !strings.Contains(normalizedHelp, normalize(cmd)) {
+				t.Fatalf("completion %s --help does not contain documented command %q:\n%s", shell, cmd, helpOut)
+			}
+		}
+	}
+
+	for _, docPath := range []string{
+		filepath.Join("..", "..", "README.md"),
+		filepath.Join("..", "..", "docs", "INSTALL.md"),
+	} {
+		data, err := os.ReadFile(docPath)
+		if err != nil {
+			t.Fatalf("failed to read %s: %v", docPath, err)
+		}
+		content := string(data)
+		for _, heading := range []string{"## Shell Autocompletion", "## Shell autocompletion"} {
+			if strings.Contains(content, heading) {
+				content = content[strings.Index(content, heading):]
+				break
+			}
+		}
+		if !strings.Contains(content, "apinot completion") {
+			t.Fatalf("%s missing shell completion documentation", docPath)
+		}
+		for shell, commands := range documented {
+			for _, cmd := range commands {
+				if !strings.Contains(content, cmd) {
+					t.Fatalf("%s missing documented %s completion command %q", docPath, shell, cmd)
+				}
+			}
+		}
+		if !strings.Contains(content, "--no-descriptions") {
+			t.Fatalf("%s missing --no-descriptions note", docPath)
+		}
+	}
 }
