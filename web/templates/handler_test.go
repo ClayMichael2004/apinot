@@ -94,7 +94,7 @@ func TestWebHandlerSecurityAndOfflineAssets(t *testing.T) {
 		t.Fatalf("GET %s Cache-Control = %q, want immutable", appJSURL, cc)
 	}
 	jsBody := jsRec.Body.String()
-	for _, hook := range []string{"toggle-docs-menu", "dismiss-privacy", "copy-cmd", "toggle-theme"} {
+	for _, hook := range []string{"toggle-docs-menu", "dismiss-privacy", "copy-cmd", "toggle-theme", "Copied command to clipboard"} {
 		if !strings.Contains(jsBody, hook) {
 			t.Fatalf("GET %s missing expected UI hook %q", appJSURL, hook)
 		}
@@ -216,6 +216,35 @@ func TestWebHandlerSecurityAndOfflineAssets(t *testing.T) {
 	} {
 		if !strings.Contains(homeBody, snippet) {
 			t.Fatalf("GET / missing Docs dropdown snippet %q", snippet)
+		}
+	}
+
+	for _, snippet := range []string{
+		`<a href="#main-content"`,
+		`Skip to main content`,
+		`id="main-content"`,
+		`tabindex="-1"`,
+		`<button`,
+		`type="button"`,
+		`aria-haspopup="true"`,
+		`aria-expanded="false"`,
+		`aria-controls="docs-menu"`,
+		`id="docs-menu"`,
+		`id="copy-status"`,
+		`role="status"`,
+		`aria-live="polite"`,
+	} {
+		if !strings.Contains(homeBody, snippet) {
+			t.Fatalf("GET / missing accessibility snippet %q", snippet)
+		}
+	}
+	if strings.Contains(homeBody, `role="button"`) {
+		t.Fatalf("GET / Docs trigger must be a native <button>, not role=\"button\"")
+	}
+	stylesCSS := cssRec.Body.String()
+	for _, snippet := range []string{`.sr-only{`, `.focus\:not-sr-only:focus{`} {
+		if !strings.Contains(stylesCSS, snippet) {
+			t.Fatalf("GET /assets/styles.css missing accessibility utility %q", snippet)
 		}
 	}
 

@@ -86,6 +86,14 @@
 				if (copySvg) copySvg.classList.add('hidden');
 				if (checkSvg) checkSvg.classList.remove('hidden');
 				copyBtn.setAttribute('aria-label', 'Copied');
+				var status = document.getElementById('copy-status');
+				if (status) {
+					status.textContent = 'Copied command to clipboard';
+					if (window.__apinotCopyStatusTimer) clearTimeout(window.__apinotCopyStatusTimer);
+					window.__apinotCopyStatusTimer = setTimeout(function() {
+						status.textContent = '';
+					}, 1500);
+				}
 				setTimeout(function() {
 					if (checkSvg) checkSvg.classList.add('hidden');
 					if (copySvg) copySvg.classList.remove('hidden');
