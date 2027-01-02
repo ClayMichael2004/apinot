@@ -5,11 +5,21 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/ClayMichael2004/apinot/internal/config"
 )
+
+func setTempHome(t *testing.T) string {
+	t.Helper()
+	fakeHome := t.TempDir()
+	t.Setenv("HOME", fakeHome)
+	t.Setenv("USERPROFILE", fakeHome)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(fakeHome, ".config"))
+	return fakeHome
+}
 
 func TestRedact(t *testing.T) {
 	tests := []struct {
@@ -137,8 +147,7 @@ func TestValidateWebhookURLErrorDoesNotEchoSecret(t *testing.T) {
 }
 
 func TestDeleteWebhookDoesNotResurrectAndPermissions(t *testing.T) {
-	fakeHome := t.TempDir()
-	t.Setenv("HOME", fakeHome)
+	setTempHome(t)
 
 	discordURL := "https://discord.com/api/webhooks/111/secret_discord"
 	slackURL := "https://hooks.slack.com/services/T11/B11/secret_slack"
@@ -155,8 +164,10 @@ func TestDeleteWebhookDoesNotResurrectAndPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat global config failed: %v", err)
 	}
-	if perm := info.Mode().Perm(); perm != 0600 {
-		t.Fatalf("expected global config permissions 0600, got %o", perm)
+	if runtime.GOOS != "windows" {
+		if perm := info.Mode().Perm(); perm != 0600 {
+			t.Fatalf("expected global config permissions 0600, got %o", perm)
+		}
 	}
 
 	deleted, err := config.DeleteGlobalWebhook("slack")
@@ -174,8 +185,7 @@ func TestDeleteWebhookDoesNotResurrectAndPermissions(t *testing.T) {
 }
 
 func TestThresholdFallbackAndPrecedence(t *testing.T) {
-	fakeHome := t.TempDir()
-	t.Setenv("HOME", fakeHome)
+	setTempHome(t)
 	projDir := t.TempDir()
 
 	// 1. No custom config -> built-in defaults
@@ -263,8 +273,7 @@ func TestThresholdFallbackAndPrecedence(t *testing.T) {
 }
 
 func TestStrictYAMLKnownFieldsAndExampleValid(t *testing.T) {
-	fakeHome := t.TempDir()
-	t.Setenv("HOME", fakeHome)
+	setTempHome(t)
 	projDir := t.TempDir()
 
 	// Typo in config key should fail loudly under KnownFields(true)
@@ -290,8 +299,7 @@ func TestStrictYAMLKnownFieldsAndExampleValid(t *testing.T) {
 }
 
 func TestStrictYAMLRejectsSecondDocument(t *testing.T) {
-	fakeHome := t.TempDir()
-	t.Setenv("HOME", fakeHome)
+	setTempHome(t)
 	projDir := t.TempDir()
 
 	// A second YAML document must not be silently ignored: everything after
@@ -370,8 +378,7 @@ func TestResolveFirstNonSecretNotScrubbed(t *testing.T) {
 }
 
 func TestConfigAndEnvOptionsAndCurrencyThresholds(t *testing.T) {
-	fakeHome := t.TempDir()
-	t.Setenv("HOME", fakeHome)
+	setTempHome(t)
 	projDir := t.TempDir()
 
 	// Write .env file, verify --no-dotenv ignores it and falls back only to host env
@@ -427,8 +434,7 @@ providers:
 }
 
 func TestNamedChecksValidation(t *testing.T) {
-	fakeHome := t.TempDir()
-	t.Setenv("HOME", fakeHome)
+	setTempHome(t)
 	projDir := t.TempDir()
 
 	validYAML := `version: 1
@@ -473,8 +479,7 @@ checks:
 }
 
 func TestQAConfigAndSecurityRegressions(t *testing.T) {
-	fakeHome := t.TempDir()
-	t.Setenv("HOME", fakeHome)
+	setTempHome(t)
 	projDir := t.TempDir()
 
 	// 1. SaveLocalThreshold when .apinot.yaml does not exist must NOT enable unrelated providers
@@ -547,8 +552,7 @@ func TestQAConfigAndSecurityRegressions(t *testing.T) {
 }
 
 func TestLoadConfigRejectsDuplicateProviderAliases(t *testing.T) {
-	fakeHome := t.TempDir()
-	t.Setenv("HOME", fakeHome)
+	fakeHome := setTempHome(t)
 	projDir := t.TempDir()
 	dupYAML := "version: 1\nproviders:\n  at:\n    min_balance_kes: 111\n  africas_talking:\n    min_balance_kes: 222\n"
 	if err := os.WriteFile(filepath.Join(projDir, ".apinot.yaml"), []byte(dupYAML), 0644); err != nil {
@@ -575,8 +579,7 @@ func TestLoadConfigRejectsDuplicateProviderAliases(t *testing.T) {
 }
 
 func TestThresholdCommandsCanonicalizeProviderAlias(t *testing.T) {
-	fakeHome := t.TempDir()
-	t.Setenv("HOME", fakeHome)
+	setTempHome(t)
 	projDir := t.TempDir()
 	aliasYAML := "version: 1\nproviders:\n  at:\n    min_balance_kes: 111\n    api_key_env: CUSTOM_AT_KEY\n"
 	if err := os.WriteFile(filepath.Join(projDir, ".apinot.yaml"), []byte(aliasYAML), 0644); err != nil {
