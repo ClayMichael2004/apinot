@@ -12,8 +12,10 @@ import (
 )
 
 var (
-	flagInitDir   string
-	flagInitForce bool
+	flagInitDir      string
+	flagInitForce    bool
+	flagInitEnvFile  string
+	flagInitNoDotenv bool
 )
 
 var initCmd = &cobra.Command{
@@ -32,7 +34,7 @@ var initCmd = &cobra.Command{
 			return nil
 		}
 
-		resolver, err := config.NewSecretResolverWithOptions(dir, "", false)
+		resolver, err := config.NewSecretResolverWithOptions(dir, flagInitEnvFile, flagInitNoDotenv)
 		if err != nil {
 			return err
 		}
@@ -78,4 +80,6 @@ var initCmd = &cobra.Command{
 func init() {
 	initCmd.Flags().StringVarP(&flagInitDir, "dir", "d", ".", "Directory containing .env to initialize")
 	initCmd.Flags().BoolVarP(&flagInitForce, "force", "f", false, "Overwrite existing .apinot.yaml")
+	initCmd.Flags().StringVar(&flagInitEnvFile, "env-file", "", "Path to a specific .env file")
+	initCmd.Flags().BoolVar(&flagInitNoDotenv, "no-dotenv", false, "Ignore .env files and read system environment variables only")
 }
