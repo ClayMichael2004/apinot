@@ -6,7 +6,7 @@ import (
 )
 
 func TestExplainProviderSlugsAndNormalization(t *testing.T) {
-	wantSlugs := []string{"daraja", "africastalking", "paystack", "twilio", "wasiliana", "openai", "gemini", "resend", "gmail"}
+	wantSlugs := []string{"daraja", "africastalking", "paystack", "twilio", "wasiliana", "openai", "gemini", "resend", "gmail", "flutterwave", "termii", "brevo", "mobilesasa"}
 	got := ExplainProviderSlugs()
 	if strings.Join(got, ",") != strings.Join(wantSlugs, ",") {
 		t.Fatalf("ExplainProviderSlugs() = %v, want %v", got, wantSlugs)
@@ -35,6 +35,14 @@ func TestExplainProviderSlugsAndNormalization(t *testing.T) {
 		"gmail":            "gmail",
 		"gmailsmtp":        "gmail",
 		"smtp":             "gmail",
+		"flutterwave":      "flutterwave",
+		"flw":              "flutterwave",
+		"termii":           "termii",
+		"brevo":            "brevo",
+		"sib":              "brevo",
+		"mobilesasa":       "mobilesasa",
+		"Mobile Sasa":      "mobilesasa",
+		"mbs":              "mobilesasa",
 	}
 	for raw, want := range aliases {
 		gotSlug, ok := NormalizeExplainProvider(raw)

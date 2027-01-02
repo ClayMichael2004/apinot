@@ -30,7 +30,8 @@ var explainCmd = &cobra.Command{
 	Use:   "explain [error string]",
 	Short: "Translate cryptic API errors into plain-English fixes",
 	Long: `Diagnoses error codes from M-Pesa Daraja, Africa's Talking, Paystack,
-Twilio, Wasiliana, OpenAI, Gemini, Resend, and Gmail SMTP. Reads from arguments or piped stdin.
+Twilio, Wasiliana, OpenAI, Gemini, Resend, Gmail SMTP, Flutterwave,
+Termii, Brevo, and Mobile Sasa. Reads from arguments or piped stdin.
 
 With --provider (-p), only rules for that provider are matched or listed, which
 makes short numeric codes unambiguous. With --json it prints one JSON object
@@ -296,7 +297,7 @@ func runExplainList(cmd *cobra.Command, args []string) error {
 		fmt.Printf("Matching diagnostic %s for %q (%d found):\n\n", noun, filter, len(filtered))
 		if len(filtered) == 0 {
 			fmt.Println("Try one of the supported providers:")
-			fmt.Println("  daraja (mpesa), africas (at), paystack, twilio, wasiliana, openai, gemini, resend, gmail (smtp)")
+			fmt.Println("  daraja (mpesa), africas (at), paystack, twilio, wasiliana, openai, gemini, resend, gmail (smtp), flutterwave (flw), termii, brevo (sib), mobilesasa (mbs)")
 			return nil
 		}
 		for _, r := range filtered {
@@ -447,5 +448,5 @@ func init() {
 	explainCmd.Flags().BoolVarP(&flagExplainList, "list", "l", false, "List built-in diagnostic rules (optionally filter by provider/keyword)")
 	explainCmd.Flags().BoolVar(&flagExplainAll, "all", false, "With --list, include all 3,000+ official Twilio error codes")
 	explainCmd.Flags().BoolVarP(&flagExplainJSON, "json", "j", false, "Print machine-readable JSON instead of terminal text (exit status stays 0 for matched and unmatched input)")
-	explainCmd.Flags().StringVarP(&flagExplainProvider, "provider", "p", "", "Only match diagnostic rules for this provider (daraja, africastalking, paystack, twilio, wasiliana, openai, gemini, resend, gmail)")
+	explainCmd.Flags().StringVarP(&flagExplainProvider, "provider", "p", "", "Only match diagnostic rules for this provider (daraja, africastalking, paystack, twilio, wasiliana, openai, gemini, resend, gmail, flutterwave, termii, brevo, mobilesasa)")
 }

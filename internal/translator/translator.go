@@ -24,6 +24,10 @@ var explainProviderSlugs = []string{
 	"gemini",
 	"resend",
 	"gmail",
+	"flutterwave",
+	"termii",
+	"brevo",
+	"mobilesasa",
 }
 
 // ExplainProviderSlugs returns the canonical provider slugs accepted by explain --provider.
@@ -58,6 +62,14 @@ func NormalizeExplainProvider(raw string) (string, bool) {
 		return "resend", true
 	case "gmail", "gmailsmtp", "smtp":
 		return "gmail", true
+	case "flutterwave", "flw":
+		return "flutterwave", true
+	case "termii":
+		return "termii", true
+	case "brevo", "sib", "sendinblue":
+		return "brevo", true
+	case "mobilesasa", "mbs":
+		return "mobilesasa", true
 	default:
 		return "", false
 	}
@@ -178,9 +190,12 @@ func extractASTHints(node *syntax.Regexp, digitsOnly bool) []string {
 func ensureCoreLoaded() {
 	coreOnce.Do(func() {
 		total := len(darajaRules) + len(openaiRules) + len(resendRules) +
-			len(paystackRules) + len(africasTalkingRules) + len(wasilianaRules) + len(sharedFallbackRules)
+			len(paystackRules) + len(africasTalkingRules) + len(wasilianaRules) +
+			len(flutterwaveRules) + len(termiiRules) + len(brevoRules) + len(mobileSasaRules) +
+			len(sharedFallbackRules)
 
-		// Order: Daraja -> OpenAI -> Resend -> Paystack -> Africa's Talking -> Wasiliana -> shared fallbacks
+		// Order: Daraja -> OpenAI -> Resend -> Paystack -> Africa's Talking -> Wasiliana ->
+		// Flutterwave -> Termii -> Brevo -> Mobile Sasa -> shared fallbacks
 		// so provider-specific errors (like Resend statusCode 403) take priority over generic AT statusCode rules.
 		all := make([]Rule, 0, total)
 		all = append(all, darajaRules...)
@@ -189,6 +204,10 @@ func ensureCoreLoaded() {
 		all = append(all, paystackRules...)
 		all = append(all, africasTalkingRules...)
 		all = append(all, wasilianaRules...)
+		all = append(all, flutterwaveRules...)
+		all = append(all, termiiRules...)
+		all = append(all, brevoRules...)
+		all = append(all, mobileSasaRules...)
 		all = append(all, sharedFallbackRules...)
 
 		compiledCoreRules = make([]Rule, 0, len(all))
