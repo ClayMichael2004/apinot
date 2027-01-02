@@ -20,9 +20,10 @@ import (
 const maxExplainStdinBytes = 2 * 1024 * 1024 // 2 MiB safety cap
 
 var (
-	flagExplainList bool
-	flagExplainAll  bool
-	flagExplainJSON bool
+	flagExplainList     bool
+	flagExplainAll      bool
+	flagExplainJSON     bool
+	flagExplainProvider string
 )
 
 var explainCmd = &cobra.Command{
@@ -31,17 +32,31 @@ var explainCmd = &cobra.Command{
 	Long: `Diagnoses error codes from M-Pesa Daraja, Africa's Talking, Paystack,
 Twilio, Wasiliana, OpenAI, Gemini, Resend, and Gmail SMTP. Reads from arguments or piped stdin.
 
-With --json it prints one JSON object instead of terminal text. The exit status
-is 0 whether or not a rule matches; read "matched" from the JSON output.`,
+With --provider (-p), only rules for that provider are matched or listed, which
+makes short numeric codes unambiguous. With --json it prints one JSON object
+instead of terminal text. The exit status is 0 whether or not a rule matches;
+read "matched" from the JSON output.`,
 	Example: `  apinot explain "ResultCode: 1037"
   apinot explain "401.002.01"
   apinot explain "550 5.7.26"
+  apinot explain --provider daraja 1037
+  apinot explain -p twilio 21211
   apinot explain --json "ResultCode: 1037"
   apinot explain --list
+  apinot explain --list --provider africastalking
   apinot explain --list twilio
   apinot explain --list --json
   cat app.log | apinot explain --json`,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		providerSlug := ""
+		if flagExplainProvider != "" {
+			slug, err := validateExplainProvider(flagExplainProvider)
+			if err != nil {
+				return err
+			}
+			providerSlug = slug
+		}
+
 		if flagExplainList {
 			return runExplainList(cmd, args)
 		}
@@ -84,7 +99,12 @@ is 0 whether or not a rule matches; read "matched" from the JSON output.`,
 			return nil
 		}
 
-		matches := translator.ExplainAll(cleanInput)
+		var matches []translator.Rule
+		if providerSlug != "" {
+			matches = translator.ExplainAllForProvider(cleanInput, providerSlug)
+		} else {
+			matches = translator.ExplainAll(cleanInput)
+		}
 		// The input can be a log line, a header or a webhook URL holding a live
 		// credential, so every path that echoes it prints the scrubbed form: the
 		// JSON document, the unmatched message and its tips, and the rendered
@@ -105,6 +125,11 @@ is 0 whether or not a rule matches; read "matched" from the JSON output.`,
 			return writeExplainJSON(cmd, payload)
 		}
 		if len(matches) == 0 {
+			if providerSlug != "" {
+				fmt.Printf("❓ No matching diagnostic rule found for: %q in provider %q\n", echoInput, providerSlug)
+				fmt.Printf("Tip: Run 'apinot explain --list --provider %s' to see the rules supported for that provider.\n", providerSlug)
+				return nil
+			}
 			fmt.Printf("❓ No matching diagnostic rule found for: %q\n", echoInput)
 			if isShortNumericCode(cleanInput) {
 				fmt.Println("Tip: Short numbers need provider or field context to avoid false matches in logs.")
@@ -163,29 +188,16 @@ func normalizeExplainToken(s string) string {
 	return replacer.Replace(s)
 }
 
-func resolveExplainProviderAlias(filterNorm string) (string, bool) {
-	switch filterNorm {
-	case "at", "africas", "africastalking":
-		return "africastalking", true
-	case "mpesa", "daraja":
-		return "daraja", true
-	case "twilio", "tw":
-		return "twilio", true
-	case "paystack", "ps":
-		return "paystack", true
-	case "wasiliana", "was":
-		return "wasiliana", true
-	case "openai", "gpt", "chatgpt":
-		return "openai", true
-	case "gemini", "google":
-		return "gemini", true
-	case "resend":
-		return "resend", true
-	case "gmail", "smtp":
-		return "gmailsmtp", true
-	default:
-		return "", false
+func validateExplainProvider(raw string) (string, error) {
+	slug, ok := translator.NormalizeExplainProvider(raw)
+	if !ok {
+		return "", fmt.Errorf("unknown provider %q for apinot explain (supported providers: %s)", raw, strings.Join(translator.ExplainProviderSlugs(), ", "))
 	}
+	return slug, nil
+}
+
+func resolveExplainProviderAlias(filterNorm string) (string, bool) {
+	return translator.NormalizeExplainProvider(filterNorm)
 }
 
 func filterMatchesRule(filterLower, filterNorm string, r translator.Rule) bool {
@@ -222,6 +234,42 @@ func needsTwilioCatalogForFilter(filterLower, filterNorm string) bool {
 
 func runExplainList(cmd *cobra.Command, args []string) error {
 	filter := strings.ToLower(strings.TrimSpace(strings.Join(args, " ")))
+	if flagExplainProvider != "" {
+		slug, err := validateExplainProvider(flagExplainProvider)
+		if err != nil {
+			return err
+		}
+		rules, ok := translator.RulesForProvider(slug)
+		if !ok {
+			return fmt.Errorf("unknown provider %q for apinot explain (supported providers: %s)", flagExplainProvider, strings.Join(translator.ExplainProviderSlugs(), ", "))
+		}
+		if filter != "" {
+			filterNorm := normalizeExplainToken(filter)
+			filtered := make([]translator.Rule, 0, len(rules))
+			for _, r := range rules {
+				if filterMatchesRule(filter, filterNorm, r) {
+					filtered = append(filtered, r)
+				}
+			}
+			rules = filtered
+		}
+		if flagExplainJSON {
+			return writeExplainJSON(cmd, explainListJSON{Command: "list", Provider: slug, Filter: filter, Count: len(rules), Rules: nonNilRules(rules)})
+		}
+		noun := "rules"
+		if len(rules) == 1 {
+			noun = "rule"
+		}
+		if filter != "" {
+			fmt.Printf("Matching diagnostic %s for provider %q and filter %q (%d found):\n\n", noun, slug, filter, len(rules))
+		} else {
+			fmt.Printf("Diagnostic %s for provider %q (%d total):\n\n", noun, slug, len(rules))
+		}
+		for _, r := range rules {
+			fmt.Printf("  • %-64s [%s]\n", r.Title, r.Provider)
+		}
+		return nil
+	}
 	if filter != "" {
 		filterNorm := normalizeExplainToken(filter)
 		_, isProviderAlias := resolveExplainProviderAlias(filterNorm)
@@ -301,6 +349,7 @@ type explainLookupJSON struct {
 type explainListJSON struct {
 	Command     string            `json:"command"`
 	Scope       string            `json:"scope,omitempty"`
+	Provider    string            `json:"provider,omitempty"`
 	Filter      string            `json:"filter,omitempty"`
 	Count       int               `json:"count"`
 	TwilioCount int               `json:"twilio_count,omitempty"`
@@ -398,4 +447,5 @@ func init() {
 	explainCmd.Flags().BoolVarP(&flagExplainList, "list", "l", false, "List built-in diagnostic rules (optionally filter by provider/keyword)")
 	explainCmd.Flags().BoolVar(&flagExplainAll, "all", false, "With --list, include all 3,000+ official Twilio error codes")
 	explainCmd.Flags().BoolVarP(&flagExplainJSON, "json", "j", false, "Print machine-readable JSON instead of terminal text (exit status stays 0 for matched and unmatched input)")
+	explainCmd.Flags().StringVarP(&flagExplainProvider, "provider", "p", "", "Only match diagnostic rules for this provider (daraja, africastalking, paystack, twilio, wasiliana, openai, gemini, resend, gmail)")
 }
