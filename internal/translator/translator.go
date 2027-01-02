@@ -8,10 +8,71 @@ import (
 )
 
 var (
-	coreOnce          sync.Once
-	compiledCoreRules []Rule
-	digitHints        = make(map[*regexp.Regexp][]string)
+	coreOnce            sync.Once
+	compiledCoreRules   []Rule
+	coreRulesByProvider map[string][]Rule
+	digitHints          = make(map[*regexp.Regexp][]string)
 )
+
+var explainProviderSlugs = []string{
+	"daraja",
+	"africastalking",
+	"paystack",
+	"twilio",
+	"wasiliana",
+	"openai",
+	"gemini",
+	"resend",
+	"gmail",
+}
+
+// ExplainProviderSlugs returns the canonical provider slugs accepted by explain --provider.
+func ExplainProviderSlugs() []string {
+	return append([]string(nil), explainProviderSlugs...)
+}
+
+func normalizeExplainProviderToken(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	replacer := strings.NewReplacer("'", "", "-", "", "_", "", " ", "")
+	return replacer.Replace(s)
+}
+
+// NormalizeExplainProvider maps a provider slug or common alias to its canonical explain slug.
+func NormalizeExplainProvider(raw string) (string, bool) {
+	switch normalizeExplainProviderToken(raw) {
+	case "daraja", "mpesa":
+		return "daraja", true
+	case "at", "africas", "africastalking":
+		return "africastalking", true
+	case "paystack", "ps":
+		return "paystack", true
+	case "twilio", "tw":
+		return "twilio", true
+	case "wasiliana", "was":
+		return "wasiliana", true
+	case "openai", "gpt", "chatgpt":
+		return "openai", true
+	case "gemini", "google", "googlegemini":
+		return "gemini", true
+	case "resend":
+		return "resend", true
+	case "gmail", "gmailsmtp", "smtp":
+		return "gmail", true
+	default:
+		return "", false
+	}
+}
+
+func ruleExplainProviderSlugs(r Rule) []string {
+	norm := normalizeExplainProviderToken(r.Provider)
+	var slugs []string
+	for _, slug := range explainProviderSlugs {
+		if strings.Contains(norm, slug) {
+			slugs = append(slugs, slug)
+		}
+	}
+	return slugs
+}
 
 func asciiLowerSafe(s string) (string, bool) {
 	b := make([]byte, len(s))
@@ -142,6 +203,12 @@ func ensureCoreLoaded() {
 					digitHints[re] = digits
 				}
 				compiledCoreRules = append(compiledCoreRules, r)
+			}
+		}
+		coreRulesByProvider = make(map[string][]Rule, len(explainProviderSlugs))
+		for _, r := range compiledCoreRules {
+			for _, slug := range ruleExplainProviderSlugs(r) {
+				coreRulesByProvider[slug] = append(coreRulesByProvider[slug], r)
 			}
 		}
 	})
@@ -355,6 +422,143 @@ func ExplainAll(raw string) []Rule {
 		appendMatch(rule)
 	}
 	return matches
+}
+
+// ExplainForProvider finds the best matching diagnostic rule scoped strictly to provider.
+// provider may be a canonical slug from ExplainProviderSlugs or a supported alias.
+// Unknown providers return nil, false instead of falling back to all providers.
+func ExplainForProvider(raw, provider string) (*Rule, bool) {
+	slug, ok := NormalizeExplainProvider(provider)
+	if !ok {
+		return nil, false
+	}
+	clean := strings.TrimSpace(raw)
+	if clean == "" {
+		return nil, false
+	}
+	lower := strings.ToLower(clean)
+
+	switch slug {
+	case "gmail":
+		if matches := matchGmailSMTP(clean); len(matches) > 0 {
+			match := matches[0]
+			return &match, true
+		}
+		return nil, false
+	case "gemini":
+		if matches := matchGeminiCodes(clean); len(matches) > 0 {
+			match := matches[0]
+			return &match, true
+		}
+		return nil, false
+	case "twilio":
+		if matches := matchTwilioCodesScoped(clean, lower); len(matches) > 0 {
+			match := matches[0]
+			return &match, true
+		}
+		return nil, false
+	}
+
+	ensureCoreLoaded()
+	cache := newHintCache(clean, lower)
+	resendJSON := isResendJSONError(lower)
+	for _, rule := range coreRulesByProvider[slug] {
+		if slug != "africastalking" && resendJSON && rule.Provider == "Africa's Talking (SMS)" && strings.Contains(rule.PatternRaw, "statusCode") {
+			continue
+		}
+		if matchRuleWithHints(rule, clean, lower, cache) {
+			match := rule
+			return &match, true
+		}
+	}
+	return nil, false
+}
+
+// ExplainAllForProvider returns all rules matching raw that are supported for provider.
+// Unknown providers return nil instead of falling back to all providers.
+func ExplainAllForProvider(raw, provider string) []Rule {
+	slug, ok := NormalizeExplainProvider(provider)
+	if !ok {
+		return nil
+	}
+	clean := strings.TrimSpace(raw)
+	if clean == "" {
+		return nil
+	}
+	lower := strings.ToLower(clean)
+
+	switch slug {
+	case "gmail":
+		return matchGmailSMTP(clean)
+	case "gemini":
+		return matchGeminiCodes(clean)
+	case "twilio":
+		return matchTwilioCodesScoped(clean, lower)
+	}
+
+	ensureCoreLoaded()
+	cache := newHintCache(clean, lower)
+	resendJSON := isResendJSONError(lower)
+
+	var matches []Rule
+	var seen map[string]bool
+	matchedIDs := make(map[string]bool)
+	hasResendMatch := false
+
+	appendMatch := func(r Rule) {
+		if seen != nil && seen[r.ID] {
+			return
+		}
+		if seen == nil && len(matches) == 1 {
+			seen = map[string]bool{matches[0].ID: true}
+			if seen[r.ID] {
+				return
+			}
+		}
+		if seen != nil {
+			seen[r.ID] = true
+		}
+		matchedIDs[r.ID] = true
+		if r.Provider == "Resend" {
+			hasResendMatch = true
+		}
+		matches = append(matches, r)
+	}
+
+	for _, rule := range coreRulesByProvider[slug] {
+		if rule.ID == "rate_limit_exceeded_shared" && (matchedIDs["openai_rate_limit"] || matchedIDs["resend_rate_limit_exceeded"]) {
+			continue
+		}
+		if rule.ID == "validation_error_shared" && (matchedIDs["paystack_validation_error"] || matchedIDs["paystack_missing_params"] || matchedIDs["resend_test_domain"] || matchedIDs["resend_unverified_domain"]) {
+			continue
+		}
+		if slug != "africastalking" && (hasResendMatch || resendJSON) && rule.Provider == "Africa's Talking (SMS)" && strings.Contains(rule.PatternRaw, "statusCode") {
+			continue
+		}
+		if matchRuleWithHints(rule, clean, lower, cache) {
+			appendMatch(rule)
+		}
+	}
+	return matches
+}
+
+// RulesForProvider returns all embedded rules supported for the given explain provider.
+// It returns nil and false for an unknown provider.
+func RulesForProvider(provider string) ([]Rule, bool) {
+	slug, ok := NormalizeExplainProvider(provider)
+	if !ok {
+		return nil, false
+	}
+	switch slug {
+	case "twilio":
+		return GetTwilioRules(), true
+	case "gmail":
+		return append([]Rule(nil), gmailSMTPRules...), true
+	case "gemini":
+		return append([]Rule(nil), geminiRules...), true
+	}
+	ensureCoreLoaded()
+	return append([]Rule(nil), coreRulesByProvider[slug]...), true
 }
 
 // ProviderCount represents the number of rules available for one provider group.
